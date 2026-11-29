@@ -458,7 +458,7 @@ if __name__ == "__main__":
     BASE_MANIFEST_PATH = Path.cwd() / "base_manifest.json"
     base_manifest = read_json(BASE_MANIFEST_PATH)
 
-    COMMIT_SHA = "46a948a9b0fd42c22c641063a860faf72664a90e"
+    COMMIT_SHA = "a02895fc01d36ba2f6256d5c10ae3ed4c1ca6d7b"
     SHORT_SHA = COMMIT_SHA[:7]
 
     TEST_RESULTS_PATH = Path.cwd() / "results" / SHORT_SHA

@@ -227,7 +227,7 @@ def launch_workers(
 
 def run_batch_test(commit_sha: str) -> Path:
 
-    WORKER_COUNT = 4    # match to number of CPU cores
+    WORKER_COUNT = 6    # match to number of CPU cores
 
     COMMIT_SHA = commit_sha
     SHORT_SHA = COMMIT_SHA[:7]
@@ -297,7 +297,7 @@ if __name__ == "__main__":
 
         start_time = time.time()
 
-        run_batch_test(commit_sha="b155be21ee55cffe7240ab54bd39e5a2ced12ab2")
+        run_batch_test(commit_sha="a02895fc01d36ba2f6256d5c10ae3ed4c1ca6d7b")
 
         end_time = time.time()
 
