@@ -307,6 +307,8 @@
  * @property {number} SATURATION_THREAT_THRESHOLD
  * @property {number} CAS_SUPPORT_RADIUS
  * @property {number} UNITS_FOR_ADA_STRIKE
+ * @property {number} BASE_DEFENCE_RADIUS
+ * @property {number} BASE_DEFENCE_LEASH_RADIUS
  */
 
 /**

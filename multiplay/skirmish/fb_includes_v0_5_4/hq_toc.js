@@ -297,7 +297,7 @@ class TacticalOperationsCenter {
 				AVIATION MISSIONS
 			*/
 			case MISSION_TYPE.VTOL_STAGING_MISSION:
-				md = aviation.createVtolStagingMission({missionType: missionType});		
+				md = aviation.createVtolStagingMission({missionType: missionType, parameters: args[0]});
 				break;
 			case MISSION_TYPE.CAS_STRIKE:
 				md = aviation.createAirStrikeMission({missionType: missionType, target: args[0], numRaidAircraft: args[1], tickUID: args[2], type: "CAS_STRIKE"});
@@ -361,11 +361,12 @@ class TacticalOperationsCenter {
 
 	/**
 	 * Sets the default behaviours of the bot for the specified `missionTypes`.
-	 * @param {worldState} state 
+	 * @param {worldState} state
+	 * @param {AviationParameters} aviationParameters
 	 */
-	setDefaultMissions(state) {
+	setDefaultMissions(state, aviationParameters) {
 
-		const md1 = this.createNewMission({missionType: MISSION_TYPE.VTOL_STAGING_MISSION, priority: MISSION_PRIORITY.LOW});		
+		const md1 = this.createNewMission({missionType: MISSION_TYPE.VTOL_STAGING_MISSION, priority: MISSION_PRIORITY.LOW}, aviationParameters);
 
 		const md2 = this.createNewMission({missionType: MISSION_TYPE.HELP_CONSTRUCT, priority: MISSION_PRIORITY.LOW});
 		

@@ -110,6 +110,8 @@ class CommandCenter {
 			SATURATION_THREAT_THRESHOLD: 0,
 			CAS_SUPPORT_RADIUS: 12,
 			UNITS_FOR_ADA_STRIKE: 3,
+			BASE_DEFENCE_RADIUS: 40,				// idle VTOLs scramble at enemies within this many tiles of the base
+			BASE_DEFENCE_LEASH_RADIUS: 45,			// a scrambled VTOL beyond this returns to rearm, whatever it is doing
 		};
 
 		// Construction parameters
@@ -199,7 +201,7 @@ class CommandCenter {
 	 * @param {worldState} state 
 	 */
 	initialise(state) {
-		this.toc.setDefaultMissions(state);			
+		this.toc.setDefaultMissions(state, this.AVIATION_PARAMETERS);			
 		this.toc.setSchedulerParameters(state, this.TASK_SCHEDULE);
 		this.updateStrategicParameters(state);		// initialises all strategic parameters to realistic values
 	}
