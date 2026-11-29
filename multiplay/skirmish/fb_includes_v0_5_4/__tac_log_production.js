@@ -253,22 +253,45 @@ function produceLightCavalry(factory) {
 }
 
 /**
+ * Heavy rockets are tracked, heavy body rocket vehicles. Designed to add some survivability to the rocket platform.
+ * @param {*} factory
+ * @returns
+ */
+function produceHeavyRocket(factory) {
+	const body = chooseVehicleBody2(factory, BODY_WEIGHT.HEAVY);
+
+	// Order these by tech level if you want the most technologically advanced weapon to be used
+	const heavyCavalryWeapons = [
+		WEAPONS["Lancer"],
+		WEAPONS["Tank Killer"],
+		WEAPONS["Scourge Missile"]
+	].reverse();
+
+	const heavyCavalryPropulsions = [
+		PROPULSIONS["Wheels"],
+		PROPULSIONS["Half-tracks"],
+		PROPULSIONS["Tracks"]
+	].reverse();
+
+	return produceVehicle2(factory, body, heavyCavalryWeapons, heavyCavalryPropulsions);
+}
+
+/**
  * Heavy cavalry has heavy armour, heavy armament but has slow speed. Requires combined arms to be truly effective.
- * @param {*} factory 
- * @returns 
+ * @param {*} factory
+ * @returns
  */
 function produceHeavyCavalry(factory) {
 	const body = chooseVehicleBody2(factory, BODY_WEIGHT.HEAVY);
 
-	// Order these by tech level if you want the most technologically advanced body to be used
+	// Order these by tech level if you want the most technologically advanced weapon to be used
 	const heavyCavalryWeapons = [
 		WEAPONS["Light Cannon"],
 		WEAPONS["Medium Cannon"],
-		WEAPONS["Hyper Velocity Cannon"],
 		WEAPONS["Assault Cannon"],
 		WEAPONS["Heavy Cannon"],
 		WEAPONS["Twin Assault Cannon"],
-		// WEAPONS["Needle Gun"],
+		WEAPONS["Needle Gun"],
 		WEAPONS["Rail Gun"],
 		WEAPONS["Gauss Cannon"],
 	].reverse();
@@ -439,7 +462,7 @@ function produceLandUnitCategory(category, factory) {
 	
 	switch (category) {
 		case DIVISION.HEAVY_CAV_RESERVE:
-			productionStarted = productionStarted || produceHeavyCavalry(factory);
+			productionStarted = productionStarted || produceHeavyRocket(factory);
 			break;
 		case DIVISION.LIGHT_CAV_RESERVE:
 			productionStarted = productionStarted || produceLightCavalry(factory);
@@ -490,7 +513,7 @@ function getDroidFbGroupClassification(droid) {
 		return DIVISION.INFANTRY_RESERVE;
 	}
 	
-	if (flags & (OBJ_FLAGS.CANNON_WEAPON)) {        // TODO: future support for other weapon types
+	if (flags & (OBJ_FLAGS.CANNON_WEAPON | OBJ_FLAGS.AT_ROCKET_WEAPON)) {        // TODO: future support for other weapon types
 		return DIVISION.HEAVY_CAV_RESERVE;
 	}
 
