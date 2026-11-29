@@ -1044,17 +1044,18 @@ class CommandCenter {
 
 		// New mission planning system has implemented .gx, .gy grid references for all missions
 		// This allows the following algorithm:
-		// 	1. Check threat @ grid ref
-		//	2. Check truck distances to grid ref 
-		//	3. Cancel mission
+		// 	1. Check threat @ grid ref and @ each truck's own cell
+		//	2. Check truck distances to grid ref
+		//	3. Cancel mission if any truck is in danger, or if the site is threatened and no truck has reached it yet
 		activeRemoteMissions.forEach(md => {
-			// Check unit threat at grid ref
-			if (enemyUnitThreat[md.gx][md.gy] === 0 && enemyStaticDefenceThreat[md.gx][md.gy] === 0) {
+			const assignedTrucks = state.g.enumGroup(md.id);
+			const TRUCK_IN_DANGER = assignedTrucks.some(truck => enemyUnitThreat[Math.floor(truck.x / cellSize)][Math.floor(truck.y / cellSize)] >= 1);
+			const SITE_IS_SAFE = enemyUnitThreat[md.gx][md.gy] < 1 && enemyStaticDefenceThreat[md.gx][md.gy] === 0;
+			if (SITE_IS_SAFE && !TRUCK_IN_DANGER) {
 				return;
 			}
-			
+
 			// Check truck locations relative to grid ref
-			const assignedTrucks = state.g.enumGroup(md.id);
 			const moreThanOneCellAway = assignedTrucks.every(truck => {
 				const tgx = Math.floor(truck.x / cellSize);
 				const tgy = Math.floor(truck.y / cellSize);
@@ -1066,7 +1067,7 @@ class CommandCenter {
 				}
 			});
 
-			if (moreThanOneCellAway) {
+			if (TRUCK_IN_DANGER || moreThanOneCellAway) {
 				// debug(`aborted (${md.id}) @ (~ tileco ${md.gx * cellSize} ${md.gy * cellSize}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
