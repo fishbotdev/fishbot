@@ -153,7 +153,7 @@ class armyEngineering {
 
 		const makePrimaryDefence = (derrickObj) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
-			structureData: STRUCTURES["Rotary MG Bunker"],
+			structureData: STRUCTURES["Assault Gun Hardpoint"],
 			payload: derrickObj
 		});
 		const makeSecondaryDefence = (derrickObj) => this.translateIntoBuildRequest({
