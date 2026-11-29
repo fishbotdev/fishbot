@@ -79,6 +79,7 @@ class CommandCenter {
 			ADJACENCY_WEIGHT: 0.25,					// promotes further-away targets which are part of the same fight (e.g. the rest of an enemy base)
 			KNOCKOUT_WEIGHT: 0.56,					// promotes targets which the brigade has already damaged
 			LOW_HEALTH_THRESHOLD: 50,				// a target below this health percentage is considered worth finishing off
+			THREAT_WEIGHT: 0.44,					// promotes targets which can hurt the brigade: armour, indirect fire, infantry & defences
 			BLOCKED_APPROACH_WEIGHT: 2.0,			// demotes targets with terrain in the way; a target with a clear approach wins from ~1.4x further away
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
@@ -671,6 +672,9 @@ class CommandCenter {
 			if (obj.health < parameters.LOW_HEALTH_THRESHOLD) {
 				// Opportunity 1: Prefers weak targets if available
 				cost *= parameters.KNOCKOUT_WEIGHT;
+			}
+			if (c.target.flags & (OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY | OBJ_FLAGS.DEFENSIVE_STRUCTURE)) {
+				cost *= parameters.THREAT_WEIGHT;
 			}
 			if (lineIsBlocked(x, y, obj.x, obj.y, isWalkable)) {
 				// Terrain 1: Demotes targets the brigade cannot drive straight at. 
