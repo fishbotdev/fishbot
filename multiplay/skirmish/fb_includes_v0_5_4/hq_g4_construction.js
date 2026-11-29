@@ -410,17 +410,16 @@ class armyEngineering {
 		const baseBuildOrder_T2NoBase = [
 			STRUCTURES["Factory"],
 			STRUCTURES["Command Center"],
-			STRUCTURES["Factory"],
+			STRUCTURES["Cyborg Factory"],	
 			STRUCTURES["Power Generator"],	
 			STRUCTURES["Power Module"],		// The script will automatically find a place to put this module.	
 			STRUCTURES["Power Generator"],	
 			STRUCTURES["Power Module"],	
 			STRUCTURES["Factory Module"],
 			STRUCTURES["Factory Module"],		
-			STRUCTURES["Repair Facility"],
-			STRUCTURES["Cyborg Factory"],	
 			STRUCTURES["Power Generator"],		
 			STRUCTURES["Power Module"],
+			STRUCTURES["Repair Facility"],
 			// STRUCTURES["Research Facility"],
 			// STRUCTURES["Factory"],
 			// STRUCTURES["Power Generator"],
@@ -433,7 +432,7 @@ class armyEngineering {
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 			// STRUCTURES["Cyborg Factory"],
-
+			STRUCTURES["Factory"],
 			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
 			STRUCTURES["Power Module"],
 
