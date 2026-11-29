@@ -1543,6 +1543,10 @@ class CommandCenter {
 				if (productionStarted) {
 					const landUnitCategory = landUnitQueue.shift();
 					this.toc.addToActiveProductionJobs(state, {'factory': factory, 'type': landUnitCategory});
+
+					// temporary: numbered like `python_helper_scripts / production_scheduling.py`, to compare against its prediction
+					this.landUnitsOrdered = (this.landUnitsOrdered ?? 0) + 1;
+					deb(`${this.landUnitsOrdered}. ${landUnitCategory}: ${Object.keys(DIVISION).find(k => DIVISION[k] === landUnitCategory)}`);
 				}
 				continue;
 			} else {
