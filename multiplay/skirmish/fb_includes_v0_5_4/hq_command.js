@@ -1338,10 +1338,6 @@ class CommandCenter {
 			RESERVE_CATEGORY_GROUP_IDS.forEach(id => {reserveUnits.set(id, state.g.enumGroup(id))});
 		}
 
-		// Count the reserve only once its damaged units have been sent away, so that production sees the units
-		// resupply can actually hand out.
-		this.toc.updateBrigadeSupplyStatus(state, DIVISION.BCT_RESERVE, this.PRODUCTION_RESUPPLY_PARAMETERS);
-
 		// Reinforce & replace damaged units for existing brigades
 		for (const brigadeID of this.BRIGADE_DESIGNATIONS) {
 			const brigadeComposition = state.brigades[brigadeID]["composition"];
@@ -1365,10 +1361,15 @@ class CommandCenter {
 					const damagedUnitCount = btnComposition['damagedUnitList'].length;
 					const replacements = battalionReserve.splice(0, damagedUnitCount);
 					this.toc.assignUnitsToBrigade(state, replacements, category, brigadeID);
-					this.toc.assignUnitsToBrigade(state, btnComposition['damagedUnitList'], brigadeID, DIVISION.RETURNING_FOR_REPAIR);		
+					this.toc.assignUnitsToBrigade(state, btnComposition['damagedUnitList'], brigadeID, DIVISION.RETURNING_FOR_REPAIR);
 				}
 			}
 		}
+
+		// Count after the hand-out (and after damaged units are sent away), so that production sees what each brigade now holds.
+		[...this.BRIGADE_DESIGNATIONS, DIVISION.BCT_RESERVE].forEach(brigadeID => {
+			this.toc.updateBrigadeSupplyStatus(state, brigadeID, this.PRODUCTION_RESUPPLY_PARAMETERS);
+		});
 	}
 
 	/**
@@ -1406,6 +1407,9 @@ class CommandCenter {
 			});
 			return;
 		}
+
+		// Hands out and counts units finished since the last resupply, so that a factory does not re-order the unit it just built.
+		this.runResupplyLogistics(state);
 
 		// Extract parameters
 		
