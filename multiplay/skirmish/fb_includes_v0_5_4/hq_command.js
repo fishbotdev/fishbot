@@ -87,6 +87,14 @@ class CommandCenter {
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
+			GUARD_POSTS: [],						// per-map: locations hard to reach from base, one guard each; empty = every guard guards the base
+			GUARD_POST_RADIUS: 10,					// a posted guard attacks enemies within this many tiles of its post
+			GUARD_POST_LEASH_RADIUS: 12,			// a posted guard beyond this is recalled, whatever it is doing
+			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
+			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to a post sends its guard back to base
+			BASE_GUARD_RADIUS: 30,					// a guard without a post attacks enemies within this many tiles of the base
+			BASE_GUARD_LEASH_RADIUS: 35,			// a base guard beyond this is recalled, whatever it is doing
+			BASE_GUARD_IDLE_RADIUS: 4,				// how far an idle base guard may sit from the base repair facility
 		};
 
 		// Aviation parameters
@@ -978,10 +986,74 @@ class CommandCenter {
 	}
 
 	/**
+	 * Puts one base guard on each unfortified guard post, closest pairs first, so a guard keeps its post when another
+	 * one dies. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
+	 * @param {worldState} state
+	 * @param {GroundForceParameters} parameters
+	 */
+	#manGuardPosts(state, parameters) {
+		const isReachable = state.mapData.isReachable;
+		const FINISHED_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+
+		/** @param {FbObject} t */
+		const isFinishedDefence = (t) => (t.flags & FINISHED_DEFENCE) === FINISHED_DEFENCE;
+
+		/** @param {FbObject[]} candidates */
+		const findFirstReachable = (candidates) => {
+			for (const c of candidates) {
+				const obj = getObject(c.type, c.player, c.id);
+				if (obj != null && isReachable[obj.x][obj.y]) return obj;
+			}
+			return null;
+		};
+
+		const findTarget = (x, y, radius) => {
+			const nearby = state.grid.enumRangeLazy(x, y, radius, true, false);
+			const groundUnits = nearby['targetUnits'].filter(t => !(t.flags & OBJ_FLAGS.AVIATION));
+			const softStructures = nearby['targetStructures'].filter(t => !isFinishedDefence(t));
+			return findFirstReachable(groundUnits) ?? findFirstReachable(softStructures);
+		};
+
+		const isFortified = (post) => state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
+		const openPosts = parameters.GUARD_POSTS.filter(post => !isFortified(post));
+		const guards = state.g.enumGroup(DIVISION.BASE_GUARD);
+
+		const pairs = [];
+		openPosts.forEach(post => guards.forEach(guard => {
+			pairs.push({'post': post, 'guard': guard, 'distSq': distSq(guard.x, post.x, guard.y, post.y)});
+		}));
+		pairs.sort((a, b) => a.distSq - b.distSq);
+
+		const manned = new Set();
+		pairs.forEach(({post, guard}) => {
+			if (manned.has(post) || manned.has(guard)) {
+				return;
+			}
+			manned.add(post).add(guard);
+			const target = findTarget(post.x, post.y, parameters.GUARD_POST_RADIUS);
+			guardLocation([guard], post.x, post.y, target, parameters.GUARD_POST_LEASH_RADIUS, parameters.GUARD_POST_IDLE_RADIUS);
+		});
+
+		const unpostedGuards = guards.filter(guard => !manned.has(guard));
+		if (unpostedGuards.length === 0) {
+			return;
+		}
+
+		// Remote repair centres are never built within 14 tiles of base, so a facility this close is the base one.
+		const bx = baseLocation.x, by = baseLocation.y;
+		const baseRepairFacility = state.playerInfo[me]["repairFacilityFbObjects"].find(f => distSq(f.x, bx, f.y, by) <= 14 ** 2);
+		const anchor = baseRepairFacility ?? baseLocation;
+		const target = findTarget(bx, by, parameters.BASE_GUARD_RADIUS);
+		guardLocation(unpostedGuards, anchor.x, anchor.y, target, parameters.BASE_GUARD_LEASH_RADIUS, parameters.BASE_GUARD_IDLE_RADIUS);
+	}
+
+	/**
 	 * Directs brigades to maneuver to and attack land targets, as well as directing aircraft to support land efforts.
 	 * @param {worldState} state 
 	 */
 	runCombatOperations(state) {
+
+		this.#manGuardPosts(state, this.GROUND_FORCE_PARAMETERS);
 
 		const READY_TO_ATTACK = groundForces.isReadyToAttack(state);
 		if (!READY_TO_ATTACK) {

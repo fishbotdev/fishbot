@@ -322,6 +322,14 @@
  * @property {number} BLOCKED_APPROACH_WEIGHT
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
+ * @property {{x: number, y: number}[]} GUARD_POSTS
+ * @property {number} GUARD_POST_RADIUS
+ * @property {number} GUARD_POST_LEASH_RADIUS
+ * @property {number} GUARD_POST_IDLE_RADIUS
+ * @property {number} GUARD_POST_FORTIFIED_RADIUS
+ * @property {number} BASE_GUARD_RADIUS
+ * @property {number} BASE_GUARD_LEASH_RADIUS
+ * @property {number} BASE_GUARD_IDLE_RADIUS
  */
 
 /**
