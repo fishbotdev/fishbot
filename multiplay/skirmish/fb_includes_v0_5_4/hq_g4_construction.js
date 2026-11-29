@@ -422,10 +422,11 @@ class armyEngineering {
 			STRUCTURES["Power Generator"],		
 			STRUCTURES["Power Module"],
 			STRUCTURES["Repair Facility"],
-			// STRUCTURES["Research Facility"],
+			STRUCTURES["Research Facility"],
+			STRUCTURES["Research Module"],
 			// STRUCTURES["Factory"],
 			// STRUCTURES["Power Generator"],
-			// STRUCTURES["Research Module"],
+
 			STRUCTURES["VTOL Factory"],
 			// STRUCTURES["Factory Module"],
 			// STRUCTURES["Factory Module"],
@@ -434,7 +435,6 @@ class armyEngineering {
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 			// STRUCTURES["Cyborg Factory"],
-			STRUCTURES["Factory"],
 			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
 			STRUCTURES["Power Module"],
 
@@ -445,7 +445,7 @@ class armyEngineering {
 
 			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
 				STRUCTURES["Power Module"],
-			// STRUCTURES["Factory"],
+			STRUCTURES["Factory"],
 			STRUCTURES["Factory Module"],
 			STRUCTURES["Factory Module"],
 
