@@ -44,6 +44,7 @@ class CommandCenter {
 
 		// Oil strategic parameters
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
+		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
 
 		// Intelligence parameters
 		this.TARGET_SEARCH_RADIUS = 25;				// how many tiles away from the brigadeLocation to look for enemies (impacts computational performance)
@@ -370,7 +371,12 @@ class CommandCenter {
 		const SHOULD_PRODUCE_VTOLS = CAN_DESIGN_UNITS && !HIT_AIR_UNIT_LIMIT;
 
 		// Decide on whether or not to produce trucks
-		const MAX_TRUCKS_THIS_TICK = TRUCK_SOFT_LIMIT - MY_TRUCK_COUNT;
+		if (HIT_TRUCK_LIMIT) this.hasReachedTruckCapOnce = true;
+		const GROUND_ARMY_SIZE = MY_LAND_VEHICLE_COUNT + (MY_INFANTRY_COUNT > 3 ? MY_INFANTRY_COUNT : 0);
+		const ARMY_CAN_SPARE_TRUCK = GROUND_ARMY_SIZE >= 9 || MY_TRUCK_COUNT < BASE_BUILDER_TRUCK_COUNT;
+		const TRUCK_DEFICIT = TRUCK_SOFT_LIMIT - MY_TRUCK_COUNT;
+		const SLOW_REPLENISHMENT_CAP = ARMY_CAN_SPARE_TRUCK ? 1 : 0;
+		const MAX_TRUCKS_THIS_TICK = this.hasReachedTruckCapOnce ? Math.min(SLOW_REPLENISHMENT_CAP, TRUCK_DEFICIT) : TRUCK_DEFICIT;
 
 		const INITIAL_TRUCK_RUSH_PERIOD = gameTime < 60000;
 
@@ -1400,19 +1406,19 @@ class CommandCenter {
 		}
 
 		// Run production
-		let trucksThisTick = 0;
+		let trucksInProduction = activeProductionJobs.filter(job => job.type === ENGINEERING.ENGINEERING_RESERVE).length;
 		const DEBUG_PRODUCTION = false;
 
 		// Note: for now, we will directly call the tactical level functions
 		for (let i=0; i<idleCyborgFactories.length; i++) {
 			const f = idleCyborgFactories[i];
 
-			if (SHOULD_PRODUCE_TRUCK_CYBORGS && trucksThisTick < MAX_TRUCKS_THIS_TICK) {
+			if (SHOULD_PRODUCE_TRUCK_CYBORGS && trucksInProduction < MAX_TRUCKS_THIS_TICK) {
 				if (DEBUG_PRODUCTION) debug(`	${gameTime}: produced Combat Engineer`);
 				const productionStarted = produceCombatEngineer(f);
 				if (productionStarted) {
 					this.toc.addToActiveProductionJobs(state, {'factory': f, 'type': ENGINEERING.ENGINEERING_RESERVE});
-					trucksThisTick += 1;
+					trucksInProduction += 1;
 				}
 				continue;
 			}
@@ -1443,13 +1449,13 @@ class CommandCenter {
 		for (let i=0; i<idleFactories.length; i++) {
 			const factory = idleFactories[i];
 
-			if (SHOULD_PRODUCE_TRUCK_VEHICLES && trucksThisTick < MAX_TRUCKS_THIS_TICK) {
+			if (SHOULD_PRODUCE_TRUCK_VEHICLES && trucksInProduction < MAX_TRUCKS_THIS_TICK) {
 				if (DEBUG_PRODUCTION) debug(`	${gameTime}: produced Truck`);
 				// Note: CAN_DESIGN_UNITS prevents FishBot from producing any other trucks other than `Truck Viper Wheels` until the command center is built
 				const productionStarted = produceTruck(factory, CAN_DESIGN_UNITS);
 				if (productionStarted) {
 					this.toc.addToActiveProductionJobs(state, {'factory': factory, 'type': ENGINEERING.ENGINEERING_RESERVE});
-					trucksThisTick += 1;
+					trucksInProduction += 1;
 				}		
 				continue;
 			}
