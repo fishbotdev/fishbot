@@ -538,16 +538,6 @@ class armyEngineering {
 					continue;
 				}	
 			}
-			if (["Factory", "Cyborg Factory", "VTOL Factory"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_FACTORY_CAP) {
-					continue;
-				}
-			}
-			if (["Research Facility", "Research Module"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_RESEARCH_LAB_CAP) {
-					continue;
-				}
-			}
 			// 2. Remove VTOLs if unused
 			if (["VTOL Factory", "VTOL Rearming Pad"].includes(STRUCTURE_NAME)) {
 				if (!parameters.SHOULD_BUILD_VTOLS) {	
