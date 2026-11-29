@@ -87,7 +87,8 @@ class CommandCenter {
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
-			GUARD_POSTS: [],						// per-map: locations hard to reach from base, one guard each; empty = every guard guards the base
+			// temporary: 3c-Vision derricks hard to reach from each base (top-left: player 2, bottom-right: player 1); one guard each
+			GUARD_POSTS: (me === 2) ? [{x: 53, y: 9}, {x: 10, y: 56}] : [{x: 85, y: 37}, {x: 40, y: 85}],
 			GUARD_POST_RADIUS: 10,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_LEASH_RADIUS: 12,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
