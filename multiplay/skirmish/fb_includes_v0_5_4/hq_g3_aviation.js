@@ -36,10 +36,10 @@ class armyAviation {
 	 */
 	translateIntoCASRequest(targetObject, priority) {
 		return this.#createAirStrikeRequest({
-			'missionType': MISSION_TYPE.CAS_STRIKE, 
+			'missionType': MISSION_TYPE.CAS_STRIKE,
 			'target': targetObject,
 			'priority': priority,
-			'numAircraft': 2		
+			'numAircraft': 1
 		});
 	}
 	
