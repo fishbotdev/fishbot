@@ -355,7 +355,8 @@
  * @property {boolean} SHOULD_PRODUCE_TRUCK_VEHICLES
  * @property {number} MAX_TRUCKS_THIS_TICK
  * @property {boolean} SHOULD_PRODUCE_TRUCK_CYBORGS
- * @property {number} DYNAMIC_TRUCK_CAP	
+ * @property {number} DYNAMIC_TRUCK_CAP
+ * @property {boolean} SHOULD_PRODUCE_BASE_GUARD
  * 
  * @property {Map<number, number>} BRIGADE_WEIGHTS
  * @property {Object} BRIGADE_COMPOSITION
@@ -472,6 +473,7 @@ const DIVISION = {
 	BCT_RESERVE: 3016,
 
 	RETURNING_FOR_REPAIR: 4000,
+	BASE_GUARD: 4001,
 };
 Object.freeze(DIVISION);
 
