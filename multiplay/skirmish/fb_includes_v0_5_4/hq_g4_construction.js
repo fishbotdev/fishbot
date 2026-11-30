@@ -425,7 +425,7 @@ class armyEngineering {
 			// STRUCTURES["Factory"],
 			// STRUCTURES["Power Generator"],
 			// STRUCTURES["Research Module"],
-			STRUCTURES["VTOL Factory"],
+			// STRUCTURES["VTOL Factory"],
 			// STRUCTURES["Factory Module"],
 			// STRUCTURES["Factory Module"],
 
@@ -446,7 +446,7 @@ class armyEngineering {
 				STRUCTURES["Power Module"],
 			// STRUCTURES["Factory"],
 			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
+			// STRUCTURES["Factory Module"],
 
 			// STRUCTURES["Research Facility"],
 			// STRUCTURES["Research Module"],
@@ -460,7 +460,7 @@ class armyEngineering {
 			// STRUCTURES["Research Module"],
 
 			// STRUCTURES["Factory"],
-			STRUCTURES["Factory Module"],
+			// STRUCTURES["Factory Module"],
 			// STRUCTURES["Factory Module"],
 			// STRUCTURES["VTOL Rearming Pad"],
 			// STRUCTURES["VTOL Rearming Pad"],
