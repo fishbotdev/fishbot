@@ -30,6 +30,7 @@ DERRICKS_PER_POWER_GENERATOR = 4
 
 INK, INK_SECONDARY, GRIDLINE, BASELINE = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 SERIES_COLOURS = {"income": "#257de0", "expenditure": "#f47230", "bank": "#00b894", "queued": "#f2a600"}
+RUN_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
 
 def read_oil_lines(path: Path) -> dict[str, list[dict[str, float]]]:
@@ -56,16 +57,20 @@ def style_panel(ax, y_label: str) -> None:
         ax.spines[side].set_color(BASELINE)
 
 
-def plot_series_pair(ax, minutes: list[float], rows: list[dict[str, float]], keys: tuple[str, str], is_flow: bool) -> None:
+def draw_line(ax, minutes: list[float], values: list[float], is_flow: bool, **style) -> None:
     """Flows cover the 20 s block ending at each sample, so they are drawn as steps; stocks are point readings."""
+    if is_flow:
+        first_block_start = minutes[0] - BLOCK_MINUTES
+        ax.step([first_block_start] + minutes, [values[0]] + values, where="pre", linewidth=2, **style)
+    else:
+        ax.plot(minutes, values, linewidth=2, **style)
+
+
+def plot_series_pair(ax, minutes: list[float], rows: list[dict[str, float]], keys: tuple[str, str], is_flow: bool) -> None:
     lower_at_end = min(keys, key=lambda key: rows[-1][key])
     for key in keys:
         values = [row[key] for row in rows]
-        if is_flow:
-            first_block_start = minutes[0] - BLOCK_MINUTES
-            ax.step([first_block_start] + minutes, [values[0]] + values, where="pre", color=SERIES_COLOURS[key], linewidth=2, label=key)
-        else:
-            ax.plot(minutes, values, color=SERIES_COLOURS[key], linewidth=2, label=key)
+        draw_line(ax, minutes, values, is_flow, color=SERIES_COLOURS[key], label=key)
         ax.annotate(key, (minutes[-1], values[-1]), xytext=(6, 0), textcoords="offset points",
                     va="top" if key == lower_at_end else "bottom", color=INK_SECONDARY, fontsize=9)
     ax.legend(loc="upper right", frameon=False, labelcolor=INK_SECONDARY, ncols=2)
@@ -97,8 +102,45 @@ def plot_player(path: Path, player: str, rows: list[dict[str, float]]) -> Path:
     return png_path
 
 
+def plot_comparison(map_name: str, runs: dict[str, list[dict[str, float]]]) -> Path:
+    """Overlays every run of one map: income, power queued for want of income, and derricks."""
+    fig, axes = plt.subplots(3, 1, sharex=True, figsize=(11, 8), height_ratios=[3, 2, 1])
+    panels = [("income", "Income per 20 s block", True), ("queued", "Queued power", False), ("derricks", "Connected\nderricks", False)]
+
+    for ax, (key, y_label, is_flow) in zip(axes, panels):
+        for colour, (run_name, rows) in zip(RUN_COLOURS, runs.items()):
+            minutes = [row["minutes"] for row in rows]
+            values = [row[key] for row in rows]
+            draw_line(ax, minutes, values, is_flow, color=colour, label=run_name)
+            ax.annotate(run_name.removeprefix(f"{map_name}_"), (minutes[-1], values[-1]), xytext=(6, 0),
+                        textcoords="offset points", va="center", color=INK_SECONDARY, fontsize=9)
+        style_panel(ax, y_label)
+
+    axes[0].legend(loc="upper left", frameon=False, labelcolor=INK_SECONDARY)
+    axes[2].yaxis.set_major_locator(MultipleLocator(DERRICKS_PER_POWER_GENERATOR))
+    axes[2].set_ylim(bottom=0)
+    axes[2].set_xlabel("Game time (min)", color=INK_SECONDARY)
+
+    fig.suptitle(f"{map_name}: FishBot oil accounting by run", color=INK, x=0.07, ha="left")
+    fig.tight_layout()
+
+    png_path = LOG_DIR / f"{map_name}_comparison.png"
+    fig.savefig(png_path, dpi=150)
+    plt.close(fig)
+    return png_path
+
+
 if __name__ == "__main__":
     plt.rcParams["font.family"] = ["Segoe UI", "sans-serif"]
+    runs_by_map = {}
     for log_path in sorted(LOG_DIR.glob("*.txt")):
-        for player, rows in read_oil_lines(log_path).items():
+        rows_by_player = read_oil_lines(log_path)
+        for player, rows in rows_by_player.items():
             print(f"Saved {plot_player(log_path, player, rows)}")
+        if rows_by_player:
+            # shortcut: compares each log's first FishBot only; split by player if FishBot ever plays itself
+            runs_by_map.setdefault(log_path.stem.split("_")[0], {})[log_path.stem] = next(iter(rows_by_player.values()))
+
+    for map_name, runs in runs_by_map.items():
+        if len(runs) > 1:
+            print(f"Saved {plot_comparison(map_name, runs)}")
