@@ -754,7 +754,7 @@ class CommandCenter {
 		*/
 		/** @type {Map<number, number>} object ID -> owning player, for every enemy object the brigade can currently see */
 		const visibleEnemies = new Map();
-		enumRange(x, y, parameters.EFFECTIVE_FIRE_SUPPORT_RADIUS, ENEMIES, true).forEach(obj => visibleEnemies.set(obj.id, obj.player));
+		enumRange(x, y, 25, ENEMIES, true).forEach(obj => visibleEnemies.set(obj.id, obj.player));
 
 		/** @type {(DroidObject | StructureObject | FeatureObject)[]} */
 		const visibleFireSupportTargets = [];
