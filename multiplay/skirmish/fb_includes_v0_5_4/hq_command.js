@@ -64,7 +64,7 @@ class CommandCenter {
 			'MAX_ADA': 1,
 			'MAX_SENSOR': 1,
 			'MAX_REPAIR': 0,
-			'MAX_INFANTRY': 0,
+			'MAX_INFANTRY': 3,
 		};
 
 		const TOTAL_UNITS_PER_BRIGADE = Object.values(DEFAULT_FISHBOT_BRIGADE_COMPOSITION).reduce((a, b) => a + b, 0);

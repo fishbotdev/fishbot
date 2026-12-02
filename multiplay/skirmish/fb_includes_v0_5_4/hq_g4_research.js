@@ -28,11 +28,11 @@ class FishBotResearchOrders {
 		const FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES = [
 			"R-Struc-Power",
 			RESEARCHES["Tank Killer Rocket"].id,
-			RESEARCHES["HEAT Rocket Warhead Mk3"].id,
 			RESEARCHES["HEAP Mortar Shells Mk2"].id,
+			RESEARCHES["HEAT Rocket Warhead Mk3"].id,
+			RESEARCHES["HEAP Mortar Shells Mk3"].id,
 			RESEARCHES["Thermal Imaging Rockets"].id,
 			RESEARCHES["Super Tank-Killer Cyborg"].id,
-			RESEARCHES["HEAP Mortar Shells Mk3"].id,
 			"R-Wpn-Mortar-ROF",
 			RESEARCHES["Dense Composite Alloys Mk2"].id,
 			"R-Wpn-Rocket-Damage",
