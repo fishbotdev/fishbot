@@ -226,11 +226,11 @@ function produceBombDrone(factory) {
 	const body = chooseVehicleBody2(factory, BODY_WEIGHT.MEDIUM);
 
 	const fishBotDASWeapons = [
-		WEAPONS["Cluster Bomb"],
-		WEAPONS["HEAP Bomb"],
-		WEAPONS["Phosphor Bomb"],
-		WEAPONS["Thermite Bomb"],
-		WEAPONS["Plasmite Bomb"]
+		WEAPONS["VTOL Cluster Bomb Bay"],
+		WEAPONS["VTOL Heap Bomb Bay"],
+		WEAPONS["VTOL Phosphor Bomb Bay"],
+		WEAPONS["VTOL Thermite Bomb Bay"],
+		WEAPONS["VTOL Plasmite Bomb Bay"]
 	].reverse();
 
 	const vtolPropulsions = [
