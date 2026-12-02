@@ -177,7 +177,7 @@ function guardLocation(guards, x, y, target, leashRadius, idleRadius) {
 		}
 		if (target != null) {
 			// temporary: flags enemies raiding, or building near, the guarded location
-			deb(`guard ${guard.id} at (${x}, ${y}) attacking ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
+			// deb(`guard ${guard.id} at (${x}, ${y}) attacking ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
 			attackTarget(guard, target);
 			return;
 		}

@@ -89,7 +89,7 @@ function scrambleVtolGroup(taskForceID, radius, leashRadius) {
 		}
 		if (!BEYOND_LEASH && target != null && vtolArmed(droid, 85)) {
 			// temporary: flags enemies building in, or raiding, the base
-			deb(`VTOL ${droid.id} scrambling at ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
+			// deb(`VTOL ${droid.id} scrambling at ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
 			attackTarget(droid, target);
 			return;
 		}
