@@ -191,7 +191,7 @@ function produceATRocketDrone(factory) {
 	const body = chooseVehicleBody2(factory, BODY_WEIGHT.MEDIUM);
 
 	const fishBotCASWeapons = [
-		WEAPONS["VTOL Lancer"],
+		WEAPONS["VTOL Assault Cannon"],
 		WEAPONS["VTOL Tank Killer"],
 		WEAPONS["VTOL Scourge Missile"]
 	].reverse();
