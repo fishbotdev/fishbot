@@ -174,7 +174,7 @@ class CommandCenter {
 		};
 		
 		// Research parameters
-		this.DEFAULT_RESEARCH_PATH = rnd.researchOrders.getT2CannonResearchPath();
+		this.DEFAULT_RESEARCH_PATH = rnd.researchOrders.getFocusedT2RocketResearchPath();
 		this.FOCUSED_COMBAT_RESEARCH_PATH = rnd.researchOrders.getFocusedT2RocketResearchPath();
 
 		/** @type {ResearchParameters} */
