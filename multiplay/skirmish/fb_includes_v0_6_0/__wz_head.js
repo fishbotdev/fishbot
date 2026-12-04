@@ -28,6 +28,20 @@ const WZ2100_TILERANGE_SCALING_FACTOR = 1 / 128;
 const DORDER_DROIDREPAIR = 26;
 
 /*
+    POWER INFORMATION
+    Mirrors `src/power.cpp`: every second, each built derrick connected to a built generator earns POWER_MODIFIER_PCT% of the generator's power points %.
+*/
+const DERRICKS_PER_POWER_GENERATOR = 4;     // `NUM_POWER_MODULES` in `src/structuredef.h`
+
+/** Mirrors `setupPowerModifier()` in the game's `rules/setup/powermodifier.js`. */
+const POWER_MODIFIER_PCT = (() => {
+    if (difficulty === INSANE)  return 200 + 15 * powerType;
+    if (difficulty === HARD)    return 150 + 10 * powerType;
+    if (difficulty === EASY)    return 70 + 5 * powerType;
+    return [85, 100, 125][powerType];
+})();
+
+/*
     RESEARCH INFORMATION
 */
 const RESEARCHES = {};
