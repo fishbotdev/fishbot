@@ -310,6 +310,9 @@ class worldState {
          */
         this.playerInfo;
 
+        /** @type {{sampledAt: number, bank: number, incomePerSec: number}} FishBot's oil balance at the previous accounting sample */
+        this.oilAccounts = {sampledAt: -1, bank: 0, incomePerSec: 0};
+
         ////////////////////////// FISHBOT METADATA (CONSIDER MOVING THIS TO HQ_COMMAND) //////////////////////////
 
         // Combat targeting

@@ -521,8 +521,17 @@ class CommandCenter {
 	 * @param {worldState} state
 	 * @returns {void}
 	 */
-	runIntelligence(state) {	
-		this.toc.updateCoreIntel(state);	
+	runIntelligence(state) {
+		this.toc.updateCoreIntel(state);
+	}
+
+	/**
+	 * Logs FishBot's oil income & expenditure for the accounting period just ended.
+	 * @param {worldState} state
+	 * @returns {void}
+	 */
+	runOilAccounting(state) {
+		this.toc.updateOilAccounts(state);
 	}
 
 	/////////////////////////////////////////////////// G3: COMBAT OPERATIONS ///////////////////////////////////////////////////

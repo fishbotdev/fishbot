@@ -100,6 +100,25 @@ These values are defined:
 declare const Stats: Object;
 
 /**
+ * ```Upgrades``` Per-player rules information for game entity types, including research upgrades, e.g. `Upgrades[me].Building["Power Generator"].PowerPoints`.
+ */
+declare const Upgrades: any;
+
+/**
+ * ```powerType``` The power level set for this game: 0 (low), 1 (medium) or 2 (high).
+ */
+declare const powerType: number;
+
+/**
+ * ```difficulty``` The current AI's difficulty setting: ```EASY```, ```MEDIUM```, ```HARD``` or ```INSANE```.
+ */
+declare const difficulty: number;
+declare const EASY: number;
+declare const MEDIUM: number;
+declare const HARD: number;
+declare const INSANE: number;
+
+/**
  * ```playerData```:
  *  An array of information about the players in a game. Each item in the array is an object containing the following variables:
  *  - ```difficulty``` (see ```difficulty``` global constant)

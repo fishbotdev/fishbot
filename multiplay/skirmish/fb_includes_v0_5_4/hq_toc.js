@@ -666,6 +666,37 @@ class TacticalOperationsCenter {
 	}
 
 	/**
+	 * Logs FishBot's oil income & expenditure since the previous call; expenditure is whatever income did not reach the bank.
+	 * @param {worldState} state
+	 * @returns {void}
+	 */
+	updateOilAccounts(state) {
+		const generators = enumStruct(me, POWER_GEN).filter(s => s.status === BUILT);
+		const builtDerrickCount = enumStruct(me, RESOURCE_EXTRACTOR).filter(s => s.status === BUILT).length;
+		const CONNECTED_DERRICKS = Math.min(builtDerrickCount, DERRICKS_PER_POWER_GENERATOR * generators.length);
+
+		// The engine does not expose which generator each derrick feeds, so every derrick is credited the mean generator output
+		const generatorPoints = Upgrades[me].Building["Power Generator"];
+		const MEAN_MODULES = generators.reduce((sum, g) => sum + g.modules, 0) / Math.max(generators.length, 1);
+		const GENERATOR_OUTPUT_PCT = generatorPoints.PowerPoints + generatorPoints.ModulePowerPoints * MEAN_MODULES;
+		const INCOME_PER_SEC = CONNECTED_DERRICKS * (POWER_MODIFIER_PCT / 100) * (GENERATOR_OUTPUT_PCT / 100);
+
+		const accounts = state.oilAccounts;
+		const BANK = playerPower(me);
+
+		if (accounts.sampledAt >= 0) {
+			const ELAPSED_SEC = (gameTime - accounts.sampledAt) / 1000;
+			const INCOME = (accounts.incomePerSec + INCOME_PER_SEC) / 2 * ELAPSED_SEC;		// trapezoid: derricks connect part-way through a period
+			const EXPENDITURE = INCOME - (BANK - accounts.bank);
+			deb(`oil income=${Math.round(INCOME)} expenditure=${Math.round(EXPENDITURE)} bank=${BANK} queued=${queuedPower(me)} derricks=${CONNECTED_DERRICKS}`);
+		}
+
+		accounts.sampledAt = gameTime;
+		accounts.bank = BANK;
+		accounts.incomePerSec = INCOME_PER_SEC;
+	}
+
+	/**
 	 * 	This function:
 	 * 	1. Gets all droids & structures on the map (like taking a satellite image of the whole map).
 	 * 	2. Classifies all droids & structures, writing a new `state.playerInfo` as well as `state.grid.grid`. 

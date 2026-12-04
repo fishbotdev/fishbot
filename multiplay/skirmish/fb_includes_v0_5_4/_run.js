@@ -94,13 +94,22 @@ function scheduleCoreFunctions() {
 }
 
 
+function runOilAccounting() {
+	if (state.botIsActive) {
+		hq.runOilAccounting(state);
+	}
+}
+
+
 /**
- * This function starts the timers for all FishBot functions. 
+ * This function starts the timers for all FishBot functions.
  * @returns {void}
  */
-function setupFishBot() {       
+function setupFishBot() {
 	setTimer("scheduleCoreFunctions", state.TIME_BLOCK_MS);
 	setTimer("runGameEndedWatchdog", 60000);
+	setTimer("runOilAccounting", 20000);
+	hq.runOilAccounting(state);		// opening balance
 }
 
 /**
