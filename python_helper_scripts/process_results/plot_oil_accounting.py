@@ -21,11 +21,12 @@ import re
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MaxNLocator
+from matplotlib.ticker import MultipleLocator
 
 LOG_DIR = Path(__file__).resolve().parents[2] / ".claude" / "oil-accounting"
 OIL_LINE = re.compile(r"F(\d+):\s+(\d+):(\d+):\s+oil (income=.*)")
 BLOCK_MINUTES = 20 / 60     # FishBot's accounting period
+DERRICKS_PER_POWER_GENERATOR = 4
 
 INK, INK_SECONDARY, GRIDLINE, BASELINE = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 SERIES_COLOURS = {"income": "#257de0", "expenditure": "#f47230", "bank": "#00b894", "queued": "#f2a600"}
@@ -82,7 +83,7 @@ def plot_player(path: Path, player: str, rows: list[dict[str, float]]) -> Path:
     style_panel(stock_ax, "Power")
 
     derrick_ax.plot(minutes, [row["derricks"] for row in rows], color=INK, linewidth=2)
-    derrick_ax.yaxis.set_major_locator(MaxNLocator(nbins=4, integer=True))
+    derrick_ax.yaxis.set_major_locator(MultipleLocator(DERRICKS_PER_POWER_GENERATOR))
     derrick_ax.set_ylim(bottom=0)
     style_panel(derrick_ax, "Connected\nderricks")
     derrick_ax.set_xlabel("Game time (min)", color=INK_SECONDARY)
