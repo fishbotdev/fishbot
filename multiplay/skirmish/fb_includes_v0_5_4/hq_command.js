@@ -60,13 +60,13 @@ class CommandCenter {
 		this.BASE_GUARD_SIZE = 2;					// units held at base, outside the force budget
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
-			'MAX_HEAVY_CAVALRY': 6,
-			'MAX_LIGHT_CAVALRY': 3,
-			'MAX_MORTAR': 5,
+			'MAX_HEAVY_CAVALRY': 5,
+			'MAX_LIGHT_CAVALRY': 6,
+			'MAX_MORTAR': 6,
 			'MAX_ADA': 1,
 			'MAX_SENSOR': 1,
 			'MAX_REPAIR': 0,
-			'MAX_INFANTRY': 0,
+			'MAX_INFANTRY': 2,
 		};
 
 		const TOTAL_UNITS_PER_BRIGADE = Object.values(DEFAULT_FISHBOT_BRIGADE_COMPOSITION).reduce((a, b) => a + b, 0);
@@ -145,10 +145,10 @@ class CommandCenter {
 		const DEFAULT_UNIT_WEIGHTS = new Map([
 			// Production weights (which influences production order) are tuned using `python_helper_scripts / production_scheduling.py`.
 			// Must be rebalanced each time the brigade composition is changed.	
-			[DIVISION.HEAVY_CAV_RESERVE, 0.9],
+			[DIVISION.HEAVY_CAV_RESERVE, 0.65],
 			[DIVISION.LIGHT_CAV_RESERVE, 0.95],
-			[DIVISION.SHORT_RANGE_FIRE_SUPPORT_RESERVE, 0.8],
-			[DIVISION.AIR_DEFENCE_RESERVE, 0.35],
+			[DIVISION.SHORT_RANGE_FIRE_SUPPORT_RESERVE, 0.75],
+			[DIVISION.AIR_DEFENCE_RESERVE, 0.45],
 			[DIVISION.SENSOR_RESERVE, 0.45],
 			[DIVISION.MAINTENANCE_RESERVE, 0.1],
 		]);
@@ -398,11 +398,11 @@ class CommandCenter {
 		const UNIT_WEIGHTS = new Map([
 			// Production weights (which influences production order) are tuned using `python_helper_scripts / production_scheduling.py`.
 			// Must be rebalanced each time the brigade composition is changed.	
-			[DIVISION.HEAVY_CAV_RESERVE, 0.55],
+			[DIVISION.HEAVY_CAV_RESERVE, 0.65],
 			[DIVISION.LIGHT_CAV_RESERVE, 0.95],
-			[DIVISION.SHORT_RANGE_FIRE_SUPPORT_RESERVE, 0.6],
-			[DIVISION.AIR_DEFENCE_RESERVE, 0.35],
-			[DIVISION.SENSOR_RESERVE, 0.2],
+			[DIVISION.SHORT_RANGE_FIRE_SUPPORT_RESERVE, 0.75],
+			[DIVISION.AIR_DEFENCE_RESERVE, 0.45],
+			[DIVISION.SENSOR_RESERVE, 0.45],
 			[DIVISION.MAINTENANCE_RESERVE, 0.1],
 		]);
 
