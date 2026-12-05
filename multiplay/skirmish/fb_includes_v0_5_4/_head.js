@@ -344,7 +344,8 @@
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
  * @property {number} MAX_VTOL_REARMING_PADS 
- * @property {boolean} SHOULD_BUILD_VTOLS 
+ * @property {boolean} SHOULD_BUILD_VTOLS
+ * @property {boolean} HAS_SURPLUS_POWER	net power is above the deadband, so new production & research capacity may be built
  */
 
 /** 

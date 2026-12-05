@@ -792,6 +792,15 @@ Instead, it returns parameters similar to the `Stats.Research` global.
 declare function enumResearch(): BaseObject[];
 
 /**
+## getResearch(researchName[, player])
+
+Fetch information about a given technology item, given by a string that matches
+its definition in "research.json". If not found, returns null.
+`power` is the power needed to start the research; `points` the research points needed to complete it.
+ */
+declare function getResearch(researchName: string, player?: number): {power: number, points: number, started: boolean, done: boolean, name: string, id: string};
+
+/**
 ## chat(playerFilter, message)
 
 Send a message to playerFilter. playerFilter may also be ```ALL_PLAYERS``` or ```ALLIES```.

@@ -508,6 +508,9 @@ class armyEngineering {
 			// STRUCTURES["Cyborg Factory"],
 		];
 
+		const OPENING_LENGTH = baseBuildOrder_T2NoBase.indexOf(STRUCTURES["Research Facility"]);
+		const CAPACITY_STRUCTURES = ["Factory", "Factory Module", "Cyborg Factory", "VTOL Factory", "Research Facility", "Research Module"];
+
 		// Put each task into an appropriate format for approval ("buildTask", which is internal to g4_construction)
 		let buildTasks = [];
 
@@ -580,6 +583,12 @@ class armyEngineering {
 			// 4. Match rearming pads to the number of VTOLs
 			if (["VTOL Rearming Pad"].includes(STRUCTURE_NAME)) {
 				if (structCount >= parameters.MAX_VTOL_REARMING_PADS) {
+					continue;
+				}
+			}
+			// 5. After the opening, new production & research capacity waits for surplus power
+			if (i >= OPENING_LENGTH && CAPACITY_STRUCTURES.includes(STRUCTURE_NAME)) {
+				if (!parameters.HAS_SURPLUS_POWER) {
 					continue;
 				}
 			}
