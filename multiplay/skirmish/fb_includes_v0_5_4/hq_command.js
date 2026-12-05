@@ -357,29 +357,28 @@ class CommandCenter {
 		// Decide on whether or not to produce combat units
 		// Note: FishBot will not build combat vehicles, combat cyborgs or VTOLs before it can design them, on any difficulty (in line with human player rules).	
 		const CAN_DESIGN_UNITS = HQ_IS_CONSTRUCTED;
+		const SUFFICIENT_LAND_VEHICLES = MY_LAND_VEHICLE_COUNT >= TOTAL_UNITS_PER_BRIGADE;
+
 		const SHOULD_PRODUCE_LAND_VEHICLES = CAN_DESIGN_UNITS && !HIT_LAND_VEHICLE_LIMIT;
 		const SHOULD_PRODUCE_INFANTRY = CAN_DESIGN_UNITS && !HIT_INFANTRY_LIMIT;
 		const SHOULD_PRODUCE_VTOLS = CAN_DESIGN_UNITS && !HIT_AIR_UNIT_LIMIT;
 
-		// Decide on whether or not to produce trucks
-		if (HIT_TRUCK_LIMIT) this.hasReachedTruckCapOnce = true;
-		const GROUND_ARMY_SIZE = MY_LAND_VEHICLE_COUNT + (MY_INFANTRY_COUNT > 3 ? MY_INFANTRY_COUNT : 0);
-		const ARMY_IS_ESTABLISHED = GROUND_ARMY_SIZE >= 9;
-		const ARMY_CAN_SPARE_TRUCK = ARMY_IS_ESTABLISHED || MY_TRUCK_COUNT < BASE_BUILDER_TRUCK_COUNT;
-		const TRUCK_DEFICIT = TRUCK_SOFT_LIMIT - MY_TRUCK_COUNT;
-		const SLOW_REPLENISHMENT_CAP = ARMY_CAN_SPARE_TRUCK ? 1 : 0;
-		const MAX_TRUCKS_THIS_TICK = this.hasReachedTruckCapOnce ? Math.min(SLOW_REPLENISHMENT_CAP, TRUCK_DEFICIT) : TRUCK_DEFICIT;
-
 		// Decide on whether or not to produce base guards: fill early, then replace losses only while the army can spare them
 		if (BASE_GUARD_COUNT >= this.BASE_GUARD_SIZE) this.hasFilledBaseGuardOnce = true;
-		const ARMY_CAN_SPARE_GUARD = !this.hasFilledBaseGuardOnce || ARMY_IS_ESTABLISHED;
+		const ARMY_CAN_SPARE_GUARD = !this.hasFilledBaseGuardOnce || SUFFICIENT_LAND_VEHICLES;
 		const SHOULD_PRODUCE_BASE_GUARD = CAN_DESIGN_UNITS && ARMY_CAN_SPARE_GUARD;		// production checks the guard's live size
 
-		const INITIAL_TRUCK_RUSH_PERIOD = gameTime < 60000;
+		// Decide on whether or not to produce trucks
+		if (HIT_TRUCK_LIMIT) this.hasReachedTruckCapOnce = true;
+		const ARMY_CAN_SPARE_TRUCK = SUFFICIENT_LAND_VEHICLES;
+		const TRUCK_DEFICIT = TRUCK_SOFT_LIMIT - MY_TRUCK_COUNT;
+		const MAX_TRUCKS_THIS_TICK = this.hasReachedTruckCapOnce ? 1 : TRUCK_DEFICIT;
 
-		// TODO: wire this to deficits in both types of units.
-		const SHOULD_PRODUCE_TRUCK_VEHICLES = !HIT_TRUCK_LIMIT && (!CYBORG_CONSTRUCTOR_AVAILABLE || INITIAL_TRUCK_RUSH_PERIOD);
-		const SHOULD_PRODUCE_TRUCK_CYBORGS = !HIT_TRUCK_LIMIT && (CYBORG_CONSTRUCTOR_AVAILABLE || INITIAL_TRUCK_RUSH_PERIOD);
+		const INITIAL_TRUCK_RUSH_PERIOD = gameTime < 90000;
+
+		const SHOULD_PRODUCE_TRUCK_VEHICLES = !HIT_TRUCK_LIMIT && (ARMY_CAN_SPARE_TRUCK || INITIAL_TRUCK_RUSH_PERIOD);
+		const SHOULD_PRODUCE_TRUCK_CYBORGS = !HIT_TRUCK_LIMIT && CYBORG_CONSTRUCTOR_AVAILABLE && !INITIAL_TRUCK_RUSH_PERIOD && (!ARMY_CAN_SPARE_TRUCK);
+		// Note: power is short at the start of the game. The !INITIAL_TRUCK_RUSH_PERIOD flag on cyborgs reserves cyborg construction for base guards / energy for other units.
 
 		// Brigade production priorities
 		/** @type {Map<number, number>} */
@@ -403,8 +402,8 @@ class CommandCenter {
 		this.PRODUCTION_RESUPPLY_PARAMETERS.CAN_DESIGN_UNITS = CAN_DESIGN_UNITS;
 
 		this.PRODUCTION_RESUPPLY_PARAMETERS.MAX_TRUCKS_THIS_TICK = MAX_TRUCKS_THIS_TICK;
-		this.PRODUCTION_RESUPPLY_PARAMETERS.SHOULD_PRODUCE_TRUCK_VEHICLES = true;
-		this.PRODUCTION_RESUPPLY_PARAMETERS.SHOULD_PRODUCE_TRUCK_CYBORGS = false;
+		this.PRODUCTION_RESUPPLY_PARAMETERS.SHOULD_PRODUCE_TRUCK_VEHICLES = SHOULD_PRODUCE_TRUCK_VEHICLES;
+		this.PRODUCTION_RESUPPLY_PARAMETERS.SHOULD_PRODUCE_TRUCK_CYBORGS = SHOULD_PRODUCE_TRUCK_CYBORGS;
 		this.PRODUCTION_RESUPPLY_PARAMETERS.SHOULD_PRODUCE_BASE_GUARD = SHOULD_PRODUCE_BASE_GUARD;
 
 		this.PRODUCTION_RESUPPLY_PARAMETERS.SHOULD_PRODUCE_INFANTRY = SHOULD_PRODUCE_INFANTRY;
