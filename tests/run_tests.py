@@ -304,7 +304,7 @@ if __name__ == "__main__":
 
         start_time = time.time()
 
-        run_batch_test(commit_sha="a02895fc01d36ba2f6256d5c10ae3ed4c1ca6d7b")
+        run_batch_test(commit_sha="a92ad09367b14890637663b23613ebd9a8098755")
 
         end_time = time.time()
 
