@@ -35,9 +35,11 @@ RUN_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17",
 
 
 def read_oil_lines(path: Path) -> dict[str, list[dict[str, float]]]:
-    """Returns each FishBot player's `oil` lines as rows of {'minutes', 'income', 'expenditure', 'bank', 'queued', 'net', 'derricks'}."""
+    """Returns each FishBot player's `oil` lines, from the last game in the log, as rows of {'minutes', 'income', 'expenditure', 'bank', 'queued', 'net', 'derricks'}."""
     rows_by_player = {}
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if "FISHBOT DEBUG MODE" in line:
+            rows_by_player = {}     # a paste can carry the previous game's console output
         match = OIL_LINE.match(line.strip())
         if match:
             player, mins, secs, fields = match.groups()
@@ -117,7 +119,7 @@ def plot_player(path: Path, player: str, rows: list[dict[str, float]]) -> Path:
 
 def plot_comparison(map_name: str, runs: dict[str, list[dict[str, float]]]) -> Path:
     """Overlays every run of one map: income, net power (the regulated quantity), and derricks."""
-    fig, axes = plt.subplots(3, 1, sharex=True, figsize=(11, 8), height_ratios=[3, 2, 1])
+    fig, axes = plt.subplots(3, 1, sharex=True, figsize=(15, 8), height_ratios=[3, 2, 1])
     panels = [("income", "Income per 20 s block", True), ("net", "Net power\n(bank − queued)", False), ("derricks", "Connected\nderricks", False)]
 
     shade_deadband(axes[1])
@@ -126,7 +128,7 @@ def plot_comparison(map_name: str, runs: dict[str, list[dict[str, float]]]) -> P
             draw_line(ax, [row["minutes"] for row in rows], [row[key] for row in rows], is_flow, color=colour, label=run_name)
         style_panel(ax, y_label)
 
-    axes[0].legend(loc="upper left", frameon=False, labelcolor=INK_SECONDARY)
+    axes[0].legend(loc="upper left", bbox_to_anchor=(1.01, 1), frameon=False, labelcolor=INK_SECONDARY)
     axes[2].yaxis.set_major_locator(MultipleLocator(DERRICKS_PER_POWER_GENERATOR))
     axes[2].set_ylim(bottom=0)
     axes[2].set_xlabel("Game time (min)", color=INK_SECONDARY)
