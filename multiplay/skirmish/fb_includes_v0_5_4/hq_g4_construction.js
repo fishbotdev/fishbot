@@ -508,7 +508,7 @@ class armyEngineering {
 			// STRUCTURES["Cyborg Factory"],
 		];
 
-		const OPENING_LENGTH = baseBuildOrder_T2NoBase.indexOf(STRUCTURES["Research Module"]) + 1;
+		const OPENING_LENGTH = baseBuildOrder_T2NoBase.indexOf(STRUCTURES["Research Facility"]);
 		const CAPACITY_STRUCTURES = ["Factory", "Factory Module", "Cyborg Factory", "VTOL Factory", "Research Facility", "Research Module"];
 
 		// Put each task into an appropriate format for approval ("buildTask", which is internal to g4_construction)
