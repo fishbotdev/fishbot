@@ -239,6 +239,13 @@ def run_batch_test(commit_sha: str) -> Path:
     base_manifest = read_json(BASE_MANIFEST_PATH)
     all_test_ids = list(base_manifest["tests"].keys())
 
+    # The results folder keeps the manifest it was run with, so it stays readable after base_manifest.json is regenerated.
+    RUN_BASE_MANIFEST_PATH = TEST_RESULTS_PATH / "base_manifest.json"
+    if RUN_BASE_MANIFEST_PATH.exists() and read_json(RUN_BASE_MANIFEST_PATH) != base_manifest:
+        sys.exit(f"{TEST_RESULTS_PATH} was run with a different base_manifest.json: use a new results folder, or delete its copy to start over.")
+    TEST_RESULTS_PATH.mkdir(parents=True, exist_ok=True)
+    write_json(RUN_BASE_MANIFEST_PATH, base_manifest)
+
     remaining_test_ids = filter_completed_tests(
         all_test_ids,
         TEST_RESULTS_PATH,
@@ -252,7 +259,7 @@ def run_batch_test(commit_sha: str) -> Path:
     run_manifest_path = write_run_manifest(
         short_sha=SHORT_SHA,
         runs_per_test=RUNS_PER_TEST,
-        base_manifest_path=BASE_MANIFEST_PATH,
+        base_manifest_path=RUN_BASE_MANIFEST_PATH,
         test_result_path=TEST_RESULTS_PATH,
         worker_assignments=worker_assignments,
     )

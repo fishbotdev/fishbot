@@ -463,6 +463,12 @@ if __name__ == "__main__":
 
     TEST_RESULTS_PATH = Path.cwd() / "results" / SHORT_SHA
 
+    RUN_BASE_MANIFEST_PATH = TEST_RESULTS_PATH / "base_manifest.json"
+    if RUN_BASE_MANIFEST_PATH.exists():
+        base_manifest = read_json(RUN_BASE_MANIFEST_PATH)
+    else:
+        print(f"No base_manifest.json in {TEST_RESULTS_PATH.name} (run before it was kept): labelling with the current base_manifest.json\n")
+
     console_recorder = ConsoleRecorder(sys.stdout)
 
     with contextlib.redirect_stdout(console_recorder):
