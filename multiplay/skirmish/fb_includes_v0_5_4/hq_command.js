@@ -338,8 +338,6 @@ class CommandCenter {
 		const MY_LAND_VEHICLE_COUNT = (state.playerInfo[me]["numArmourUnits"] + state.playerInfo[me]["numADAUnits"] + 
 									   state.playerInfo[me]["numShortRangeIndirectUnits"] + state.playerInfo[me]["numLongRangeIndirectUnits"]);
 			
-		// const MY_VTOL_COUNT = state.playerInfo[me]["numAirUnits"];		// declared above
-
 		// Compare to limits
 		const HIT_TRUCK_LIMIT = MY_TRUCK_COUNT >= TRUCK_SOFT_LIMIT;
 		const HIT_INFANTRY_LIMIT = MY_INFANTRY_COUNT >= INFANTRY_UNIT_SOFT_LIMIT;
@@ -1483,7 +1481,7 @@ class CommandCenter {
 			const f = idleCyborgFactories[i];
 
 			if (SHOULD_PRODUCE_TRUCK_CYBORGS && trucksInProduction < MAX_TRUCKS_THIS_TICK) {
-				if (DEBUG_PRODUCTION) debug(`	${gameTime}: produced Combat Engineer`);
+				if (DEBUG_PRODUCTION) deb(`produced Combat Engineer`);
 				const productionStarted = produceCombatEngineer(f);
 				if (productionStarted) {
 					this.toc.addToActiveProductionJobs(state, {'factory': f, 'type': ENGINEERING.ENGINEERING_RESERVE});
@@ -1494,7 +1492,7 @@ class CommandCenter {
 
 			// Falls through to infantry if the guard unit cannot be built, so the guard never idles the factory.
 			if (SHOULD_PRODUCE_BASE_GUARD && baseGuardsQueued < this.BASE_GUARD_SIZE && produceBaseGuard(f)) {
-				if (DEBUG_PRODUCTION) debug(`	${gameTime}: produced Base Guard`);
+				if (DEBUG_PRODUCTION) deb(`produced Base Guard`);
 				this.toc.addToActiveProductionJobs(state, {'factory': f, 'type': DIVISION.BASE_GUARD});
 				baseGuardsQueued += 1;
 				continue;
