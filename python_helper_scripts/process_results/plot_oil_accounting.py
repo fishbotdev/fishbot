@@ -27,14 +27,15 @@ LOG_DIR = Path(__file__).resolve().parents[2] / ".claude" / "oil-accounting"
 OIL_LINE = re.compile(r"F(\d+):\s+(\d+):(\d+):\s+oil (income=.*)")
 BLOCK_MINUTES = 20 / 60     # FishBot's accounting period
 DERRICKS_PER_POWER_GENERATOR = 4
+NET_DEADBAND = 250          # net power FishBot lets drift either side of 0 before it acts
 
-INK, INK_SECONDARY, GRIDLINE, BASELINE = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+INK, INK_SECONDARY, GRIDLINE, BASELINE, DEADBAND_FILL = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#efefef"
 SERIES_COLOURS = {"income": "#257de0", "expenditure": "#f47230", "bank": "#00b894", "queued": "#f2a600"}
 RUN_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 
 
 def read_oil_lines(path: Path) -> dict[str, list[dict[str, float]]]:
-    """Returns each FishBot player's `oil` lines as rows of {'minutes', 'income', 'expenditure', 'bank', 'queued', 'derricks'}."""
+    """Returns each FishBot player's `oil` lines as rows of {'minutes', 'income', 'expenditure', 'bank', 'queued', 'net', 'derricks'}."""
     rows_by_player = {}
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         match = OIL_LINE.match(line.strip())
@@ -42,6 +43,7 @@ def read_oil_lines(path: Path) -> dict[str, list[dict[str, float]]]:
             player, mins, secs, fields = match.groups()
             row = {key: float(value) for key, value in (field.split("=") for field in fields.split())}
             row["minutes"] = int(mins) + int(secs) / 60
+            row["net"] = row["bank"] - row["queued"]
             rows_by_player.setdefault(player, []).append(row)
     return rows_by_player
 
@@ -55,6 +57,13 @@ def style_panel(ax, y_label: str) -> None:
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         ax.spines[side].set_color(BASELINE)
+
+
+def shade_deadband(ax) -> None:
+    ax.axhspan(-NET_DEADBAND, NET_DEADBAND, color=DEADBAND_FILL, linewidth=0, zorder=0)
+    ax.axhline(0, color=BASELINE, linewidth=0.8)
+    ax.annotate(f"±{NET_DEADBAND} deadband", (0, NET_DEADBAND), xycoords=("axes fraction", "data"), xytext=(4, -2),
+                textcoords="offset points", va="top", color=INK_SECONDARY, fontsize=8)
 
 
 def draw_line(ax, minutes: list[float], values: list[float], is_flow: bool, **style) -> None:
@@ -78,7 +87,7 @@ def plot_series_pair(ax, minutes: list[float], rows: list[dict[str, float]], key
 
 def plot_player(path: Path, player: str, rows: list[dict[str, float]]) -> Path:
     minutes = [row["minutes"] for row in rows]
-    fig, (flow_ax, stock_ax, derrick_ax) = plt.subplots(3, 1, sharex=True, figsize=(11, 8), height_ratios=[3, 2, 1])
+    fig, (flow_ax, stock_ax, net_ax, derrick_ax) = plt.subplots(4, 1, sharex=True, figsize=(11, 10), height_ratios=[3, 2, 2, 1])
 
     plot_series_pair(flow_ax, minutes, rows, ("income", "expenditure"), is_flow=True)
     flow_ax.axhline(0, color=BASELINE, linewidth=0.8)
@@ -86,6 +95,10 @@ def plot_player(path: Path, player: str, rows: list[dict[str, float]]) -> Path:
 
     plot_series_pair(stock_ax, minutes, rows, ("bank", "queued"), is_flow=False)
     style_panel(stock_ax, "Power")
+
+    shade_deadband(net_ax)
+    net_ax.plot(minutes, [row["net"] for row in rows], color=INK, linewidth=2)
+    style_panel(net_ax, "Net power\n(bank − queued)")
 
     derrick_ax.plot(minutes, [row["derricks"] for row in rows], color=INK, linewidth=2)
     derrick_ax.yaxis.set_major_locator(MultipleLocator(DERRICKS_PER_POWER_GENERATOR))
@@ -103,10 +116,11 @@ def plot_player(path: Path, player: str, rows: list[dict[str, float]]) -> Path:
 
 
 def plot_comparison(map_name: str, runs: dict[str, list[dict[str, float]]]) -> Path:
-    """Overlays every run of one map: income, power queued for want of income, and derricks."""
+    """Overlays every run of one map: income, net power (the regulated quantity), and derricks."""
     fig, axes = plt.subplots(3, 1, sharex=True, figsize=(11, 8), height_ratios=[3, 2, 1])
-    panels = [("income", "Income per 20 s block", True), ("queued", "Queued power", False), ("derricks", "Connected\nderricks", False)]
+    panels = [("income", "Income per 20 s block", True), ("net", "Net power\n(bank − queued)", False), ("derricks", "Connected\nderricks", False)]
 
+    shade_deadband(axes[1])
     for ax, (key, y_label, is_flow) in zip(axes, panels):
         for colour, (run_name, rows) in zip(RUN_COLOURS, runs.items()):
             draw_line(ax, [row["minutes"] for row in rows], [row[key] for row in rows], is_flow, color=colour, label=run_name)
