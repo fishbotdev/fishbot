@@ -265,8 +265,8 @@ class armyEngineering {
 		}
 
 
-		return [...normalPrioOil, ...highPrioOil];		// hack for vision only - high cost to go to contested oil far from me
-		// return [...highPrioOil, ...normalPrioOil];
+		// return [...normalPrioOil, ...highPrioOil];		// hack for vision only - high cost to go to contested oil far from me
+		return [...highPrioOil, ...normalPrioOil];
 	}
 
 	/**
