@@ -109,11 +109,7 @@ def plot_comparison(map_name: str, runs: dict[str, list[dict[str, float]]]) -> P
 
     for ax, (key, y_label, is_flow) in zip(axes, panels):
         for colour, (run_name, rows) in zip(RUN_COLOURS, runs.items()):
-            minutes = [row["minutes"] for row in rows]
-            values = [row[key] for row in rows]
-            draw_line(ax, minutes, values, is_flow, color=colour, label=run_name)
-            ax.annotate(run_name.removeprefix(f"{map_name}_"), (minutes[-1], values[-1]), xytext=(6, 0),
-                        textcoords="offset points", va="center", color=INK_SECONDARY, fontsize=9)
+            draw_line(ax, [row["minutes"] for row in rows], [row[key] for row in rows], is_flow, color=colour, label=run_name)
         style_panel(ax, y_label)
 
     axes[0].legend(loc="upper left", frameon=False, labelcolor=INK_SECONDARY)
