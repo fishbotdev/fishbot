@@ -149,7 +149,8 @@ if __name__ == "__main__":
             print(f"Saved {plot_player(log_path, player, rows)}")
         if rows_by_player:
             # shortcut: compares each log's first FishBot only; split by player if FishBot ever plays itself
-            runs_by_map.setdefault(log_path.stem.split("_")[0], {})[log_path.stem] = next(iter(rows_by_player.values()))
+            map_name = re.match(r"[a-z-]+", log_path.stem, re.IGNORECASE).group()     # "gamma1_..." and "gamma_1_..." are both Gamma
+            runs_by_map.setdefault(map_name, {})[log_path.stem] = next(iter(rows_by_player.values()))
 
     for map_name, runs in runs_by_map.items():
         if len(runs) > 1:
