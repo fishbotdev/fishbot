@@ -589,7 +589,8 @@ class armyEngineering {
 				}
 			}
 			// 5. After the opening, new production & research capacity waits for surplus power
-			if (i >= OPENING_LENGTH && CAPACITY_STRUCTURES.includes(STRUCTURE_NAME)) {
+			const IS_FIRST_VISION_VTOL_FACTORY = /vision/i.test(mapName) && STRUCTURE_NAME === "VTOL Factory" && structCount === 0;	// temporary: Vision leans on close air support
+			if (i >= OPENING_LENGTH && CAPACITY_STRUCTURES.includes(STRUCTURE_NAME) && !IS_FIRST_VISION_VTOL_FACTORY) {
 				if (!parameters.HAS_SURPLUS_POWER) {
 					continue;
 				}
