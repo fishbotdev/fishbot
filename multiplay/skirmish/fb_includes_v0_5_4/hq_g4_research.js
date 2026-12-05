@@ -26,8 +26,8 @@ class FishBotResearchOrders {
 	 */
 	getFocusedT2RocketResearchPath() {
 		const FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES = [
-			"R-Struc-Power",
 			RESEARCHES["Tank Killer Rocket"].id,
+			"R-Struc-Power",
 			RESEARCHES["HEAP Mortar Shells Mk2"].id,
 			RESEARCHES["HEAT Rocket Warhead Mk3"].id,
 			RESEARCHES["HEAP Mortar Shells Mk3"].id,
