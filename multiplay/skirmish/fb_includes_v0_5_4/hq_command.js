@@ -46,7 +46,7 @@ class CommandCenter {
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
 		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
 		this.hasFilledBaseGuardOnce = false;		// once true, base guards are replaced only while the army can spare them
-		this.NET_POWER_DEADBAND = 250;				// net power (bank − queued) may drift this far either side of 0 before investments wait or come sooner
+		this.NET_POWER_DEADBAND = 400;				// net power (bank − queued) may drift this far either side of 0 before investments wait or come sooner
 		this.hasStartedResearch = false;			// the opening research always starts, whatever the power
 
 		// Intelligence parameters
