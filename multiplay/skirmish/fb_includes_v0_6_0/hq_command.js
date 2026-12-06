@@ -1131,6 +1131,7 @@ class CommandCenter {
 				const gx = Math.floor(truck.x / cellSize); 
 				const gy = Math.floor(truck.y / cellSize);
 				enemyUnitThreat[gx][gy] >= 1;
+				return true;
 			});
 			const SITE_IS_SAFE = enemyUnitThreat[md.gx][md.gy] < 1 && enemyStaticDefenceThreat[md.gx][md.gy] === 0;
 			if (SITE_IS_SAFE && !TRUCK_CURRENTLY_IN_DANGER) {
