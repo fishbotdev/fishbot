@@ -334,9 +334,6 @@ class TacticalOperationsCenter {
 			case MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE:
 				md = engineering.createBuildNearbyDefenceTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});		
 				break;
-			case MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR:
-				md = engineering.createBuildAllDerricksInSectorTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});
-				break;
 			case MISSION_TYPE.CONSTRUCT_REPAIR_CENTER:
 				md = engineering.createBuildRepairCenterTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});		
 				break;

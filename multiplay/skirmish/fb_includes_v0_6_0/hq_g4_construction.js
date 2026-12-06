@@ -587,7 +587,6 @@ class armyEngineering {
 				buildRequest = this.#createBuildRequest({missionType: mt, structureData: structureData, payload: payload});
 				break;
 			case MISSION_TYPE.CONSTRUCT_OIL_DERRICK:
-			case MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR:
 			case MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE:
 			case MISSION_TYPE.CONSTRUCT_REPAIR_CENTER:
 			case MISSION_TYPE.DEMOLISH_REPAIR_CENTER:
@@ -754,48 +753,6 @@ class armyEngineering {
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});		
 		md.orders = () => buildOilDerrick(md.taskForceID, buildTask.structureID, derrick);		
-		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
-
-		return md;
-	}
-
-	/**
-	 * Creates a task to build all derricks in a grid cell.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires the `.derricks` property (e.g. `gridCell` contains `.derricks`).
-	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
-	 */
-	createBuildAllDerricksInSectorTask({missionType, buildTask, tickUID}) {				
-		const sector = buildTask.payload;
-		const sectorDerricks = buildTask.payload.derricks;
-
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
-		if (engineeringReserve.length === 0) {
-			return undefined;
-		}
-		
-		let MAX_TRUCKS = 1;
-		
-		// Select closest trucks to sector
-		engineeringReserve.sort((a,b) => distSq(a.x, buildTask.x, a.y, buildTask.y) - distSq(b.x, buildTask.x, b.y, buildTask.y));	
-		const taskForceUnits = engineeringReserve.slice(0, MAX_TRUCKS);
-
-		if (!isStructureAvailable(buildTask.structureID, me)) {
-			warn(`createBuildAllDerricksInSectorTask(): Structure not available: "${buildTask.structureID}" - were oil derricks disabled?`);
-			return undefined;
-		}
-
-		// Create mission details
-		const id = gameTime + "_CONSTRUCT_SECTOR_DERRICKS_" + tickUID;
-		const sectorID = sector.id;				// this is used for this function as it is used to avoid doubling up
-		const gx = sector.gx;
-		const gy = sector.gy;
-		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
-		taskForceUnits.forEach((droid) => {
-			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
-			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
-		});		
-		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, sectorDerricks);		
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
 
 		return md;
