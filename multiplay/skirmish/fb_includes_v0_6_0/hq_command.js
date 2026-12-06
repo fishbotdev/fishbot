@@ -793,7 +793,7 @@ class CommandCenter {
 		const secondaryCASTargets = [...enemyADA, ...enemyArmor, ...enemyDefenses];
 
 		const isHealthy = (obj) => obj.health > 25;
-		
+
 		secondaryCASTargets.forEach(c => {
 			if (outsideOfRadius(c.targetObj, this.AVIATION_PARAMETERS.CAS_SUPPORT_RADIUS)) {
 				return;
@@ -938,10 +938,9 @@ class CommandCenter {
 		} else {
 			targetCandidates = casPriorityTargets;
 		}
-		targetCandidates = casTargets;
+		targetCandidates = casTargets;		// NOTE: temporary - currently overrides all VTOL raiding, CAS only.
 
 		if (targetCandidates.length === 0) {
-			// debug(`${gameTime}: no target candidates; (CAS/RAID/IND = ${prioritiseIndustrialTargets}, ${prioritiseCasTargets}, ${prioritiseRaidTargets})`);
 			return aviationTargets;
 		} 
 		
