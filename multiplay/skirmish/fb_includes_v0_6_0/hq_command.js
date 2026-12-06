@@ -751,7 +751,7 @@ class CommandCenter {
 		*/
 		/** @type {Map<number, number>} object ID -> owning player, for every enemy object the brigade can currently see */
 		const visibleEnemies = new Map();
-		enumRange(x, y, 25, ENEMIES, true).forEach(obj => visibleEnemies.set(obj.id, obj.player));
+		enumRange(x, y, 22, ENEMIES, true).forEach(obj => visibleEnemies.set(obj.id, obj.player));
 
 		/** @type {(DroidObject | StructureObject | FeatureObject)[]} */
 		const visibleFireSupportTargets = [];
@@ -775,7 +775,7 @@ class CommandCenter {
 		primaryIndirectFireTargets.forEach(c => addFireSupportTarget(c.targetObj));
 		secondaryIndirectFireTargets.forEach(c => addFireSupportTarget(c.targetObj));
 
-		brigadeTargets["fireSupportTargets"].push(...visibleFireSupportTargets, ...hiddenFireSupportTargets);		// prefers already-visible
+		brigadeTargets["fireSupportTargets"].push(...visibleFireSupportTargets, ...hiddenFireSupportTargets);		// prefers visible & in range
 
 		const FALLBACK_TO_DIRECT_FIRE_TARGETS = (brigadeTargets["fireSupportTargets"].length === 0);
 		if (FALLBACK_TO_DIRECT_FIRE_TARGETS) {
