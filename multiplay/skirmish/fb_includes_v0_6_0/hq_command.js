@@ -1116,9 +1116,14 @@ class CommandCenter {
 		//	3. Cancel mission if any truck is in danger, or if the site is threatened and no truck has reached it yet
 		activeRemoteMissions.forEach(md => {
 			const assignedTrucks = state.g.enumGroup(md.id);
-			const TRUCK_IN_DANGER = assignedTrucks.some(truck => enemyUnitThreat[Math.floor(truck.x / cellSize)][Math.floor(truck.y / cellSize)] >= 1);
+			
+			const TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(truck => {
+				const gx = Math.floor(truck.x / cellSize); 
+				const gy = Math.floor(truck.y / cellSize);
+				enemyUnitThreat[gx][gy] >= 1;
+			});
 			const SITE_IS_SAFE = enemyUnitThreat[md.gx][md.gy] < 1 && enemyStaticDefenceThreat[md.gx][md.gy] === 0;
-			if (SITE_IS_SAFE && !TRUCK_IN_DANGER) {
+			if (SITE_IS_SAFE && !TRUCK_CURRENTLY_IN_DANGER) {
 				return;
 			}
 
@@ -1134,7 +1139,7 @@ class CommandCenter {
 				}
 			});
 
-			if (TRUCK_IN_DANGER || moreThanOneCellAway) {
+			if (TRUCK_CURRENTLY_IN_DANGER || moreThanOneCellAway) {
 				// debug(`aborted (${md.id}) @ (~ tileco ${md.gx * cellSize} ${md.gy * cellSize}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
