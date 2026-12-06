@@ -297,7 +297,7 @@ class TacticalOperationsCenter {
 				AVIATION MISSIONS
 			*/
 			case MISSION_TYPE.VTOL_STAGING_MISSION:
-				md = aviation.createVtolStagingMission({missionType: missionType});		
+				md = aviation.createVtolStagingMission({missionType: missionType, parameters: args[0]});
 				break;
 			case MISSION_TYPE.CAS_STRIKE:
 				md = aviation.createAirStrikeMission({missionType: missionType, target: args[0], numRaidAircraft: args[1], tickUID: args[2], type: "CAS_STRIKE"});
@@ -361,11 +361,12 @@ class TacticalOperationsCenter {
 
 	/**
 	 * Sets the default behaviours of the bot for the specified `missionTypes`.
-	 * @param {worldState} state 
+	 * @param {worldState} state
+	 * @param {AviationParameters} aviationParameters
 	 */
-	setDefaultMissions(state) {
+	setDefaultMissions(state, aviationParameters) {
 
-		const md1 = this.createNewMission({missionType: MISSION_TYPE.VTOL_STAGING_MISSION, priority: MISSION_PRIORITY.LOW});		
+		const md1 = this.createNewMission({missionType: MISSION_TYPE.VTOL_STAGING_MISSION, priority: MISSION_PRIORITY.LOW}, aviationParameters);
 
 		const md2 = this.createNewMission({missionType: MISSION_TYPE.HELP_CONSTRUCT, priority: MISSION_PRIORITY.LOW});
 		
@@ -713,13 +714,17 @@ class TacticalOperationsCenter {
 
 		// Write new grid cells
 		const PLAYER_ID_LIST = generateRange(maxPlayers);       // will create 0-indexed playerIDs from 0, 1, 2, ..., maxPlayers - 1
+		if (scavengers !== NO_SCAVENGERS) {
+			PLAYER_ID_LIST.push(scavengerPlayer);
+		}
 
-		for (let playerID=0; playerID<PLAYER_ID_LIST.length; playerID++) {
+		for (const playerID of PLAYER_ID_LIST) {
 
 			const p = createPlayerInfoEntry(playerID);
 
 			const PLAYER_IS_ENEMY = !p['isFriendly'];
 			const PLAYER_IS_ME = (playerID === me);
+			const PLAYER_IS_SCAVENGER = (playerID === scavengerPlayer);
 
 			((playerID) => {
 
@@ -877,7 +882,9 @@ class TacticalOperationsCenter {
 			})(playerID);	
 
 			// this.#debugPrintPlayerInfo(p);
-			state.playerInfo[playerID] = p;		
+			if (!PLAYER_IS_SCAVENGER) {
+				state.playerInfo[playerID] = p;
+			}
 		}
 	
 		this.updateSpatialFields(state, TEMP_GRID);
@@ -945,7 +952,7 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-	 * Updates unit lists for each battalion in a brigade, and the brigade's overall strength.
+	 * Updates unit lists for each battalion in a brigade, and the brigade's average body size.
 	 * @param {worldState} state
 	 * @param {number} brigadeID
      * @param {ProductionParameters} parameters
@@ -1027,11 +1034,7 @@ class TacticalOperationsCenter {
             battalionComposition["deficit"] = maxUnitCount - healthyUnitCount;
         };
 
-		// Brigade strength rises immediately with reinforcement but decays gradually, so it does not jitter when single units die and are replaced.
-        const directFireUnitCount = brigadeUnits.filter(unit => !unit.hasIndirect).length;
         const currBrigade = state.brigades[brigadeID];
-        currBrigade["directFireCount"] = directFireUnitCount;
-        currBrigade["strength"] = Math.max(directFireUnitCount, currBrigade["strength"] - parameters.STRENGTH_DECAY_RATE);
 
         // Update the brigade's average body size (vehicles only), which is used during formation keeping. Defaults to MEDIUM.
         currBrigade["avgBodySize"] = (vehicleCount === 0) ? BODY_WEIGHT.MEDIUM : (bodySizeSum / vehicleCount);
@@ -1068,13 +1071,16 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-     * Adds all newly manufactured droids into a FishBot reserve group (called by `eventDroidBuilt()`).
+     * Adds a newly manufactured droid to its FishBot reserve group, or to the base guard.
 	 * @param {worldState} state
-     * @param {DroidObject} droid 
+     * @param {DroidObject} droid
+     * @param {StructureObject | null} factory the factory which built the droid, if any
      * @returns {number} new groupID
      */
-    setNewDroidGroup(state, droid) {
-		const groupID = getDroidFbGroupClassification(droid);
+    setNewDroidGroup(state, droid, factory = null) {
+		const IS_BASE_GUARD_JOB = factory != null && 
+								  state.activeProductionJobs.some(job => job.factory.id === factory.id && job.type === DIVISION.BASE_GUARD);
+		const groupID = IS_BASE_GUARD_JOB ? DIVISION.BASE_GUARD : getDroidFbGroupClassification(droid);
 		state.g.addDroidToGroup({groupID: groupID, droidID: droid.id});
 		return groupID;
 	}
@@ -1088,7 +1094,7 @@ class TacticalOperationsCenter {
 	 */
 	resetDroidGroup(state, droid, groupIdToRemove) {
 		state.g.removeDroidFromGroup({groupID: groupIdToRemove, droidID: droid.id});
-		this.setNewDroidGroup(state, droid);
+		this.setNewDroidGroup(state, droid, null);
 	}
 
 	/**

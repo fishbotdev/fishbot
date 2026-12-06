@@ -58,14 +58,41 @@ function vtolArmed(droid, percentage) {
 }
 
 /**
- * TAC SOP: VTOL GROUP REARMING
- * @param {string | number} taskForceID 
- * @returns 
+ * TAC SOP: VTOL GUARD BASE
+ * Armed VTOLs launch at any enemy near the base (units first, then structures); otherwise they wait on the pads,
+ * rearming. A VTOL which strays beyond the leash returns to rearm, whatever it is doing.
+ * @param {string | number} taskForceID
+ * @param {number} radius in tiles from the base
+ * @param {number} leashRadius in tiles from the base
  */
-function rearmVtolGroup(taskForceID) {
-	const taskForceUnits = state.g.enumGroup(taskForceID);
-	taskForceUnits.forEach(droid => {
-		if (!vtolArmed(droid, 99)) {
+function guardBase(taskForceID, radius, leashRadius) {
+	const bx = baseLocation.x, by = baseLocation.y;
+
+	/** @param {FbObject[]} candidates */
+	const findFirstLive = (candidates) => {
+		for (const c of candidates) {
+			const obj = getObject(c.type, c.player, c.id);
+			if (obj != null) return obj;
+		}
+		return null;
+	};
+
+	const nearby = state.grid.enumRangeLazy(bx, by, radius, true, false);
+	const groundUnits = nearby['targetUnits'].filter(t => !(t.flags & OBJ_FLAGS.AVIATION));
+	const target = findFirstLive(groundUnits) ?? findFirstLive(nearby['targetStructures']);
+
+	state.g.enumGroup(taskForceID).forEach(droid => {
+		const BEYOND_LEASH = distSq(droid.x, bx, droid.y, by) > leashRadius ** 2;
+		if (!BEYOND_LEASH && droid.order === DORDER_ATTACK && vtolArmed(droid, 99)) {
+			return;
+		}
+		if (!BEYOND_LEASH && target != null && vtolArmed(droid, 85)) {
+			// temporary: flags enemies building in, or raiding, the base
+			// deb(`base-guard VTOL ${droid.id} attacking ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
+			attackTarget(droid, target);
+			return;
+		}
+		if (BEYOND_LEASH || !vtolArmed(droid, 99)) {
 			vtolRearm(droid);
 		}
 	});

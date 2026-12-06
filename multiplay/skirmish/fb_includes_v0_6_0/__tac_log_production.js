@@ -187,7 +187,23 @@ function produceCombatEngineer(factory) {
 	AIR UNIT PRODUCTION
 */
 
-function produceCloseAirSupport(factory) {
+function produceATRocketDrone(factory) {
+	const body = chooseVehicleBody2(factory, BODY_WEIGHT.MEDIUM);
+
+	const fishBotCASWeapons = [
+		WEAPONS["VTOL Assault Cannon"],
+		WEAPONS["VTOL Tank Killer"],
+		WEAPONS["VTOL Scourge Missile"]
+	].reverse();
+
+	const vtolPropulsions = [
+		PROPULSIONS["VTOL"]
+	];
+
+	return produceVehicle2(factory, body, fishBotCASWeapons, vtolPropulsions);
+}
+
+function produceCannonDrone(factory) {
 
 	const body = chooseVehicleBody2(factory, BODY_WEIGHT.MEDIUM);
 
@@ -205,16 +221,16 @@ function produceCloseAirSupport(factory) {
 	return produceVehicle2(factory, body, fishBotCASWeapons, vtolPropulsions);
 }
 
-function produceDeepAirSupport(factory) {
+function produceBombDrone(factory) {
 
 	const body = chooseVehicleBody2(factory, BODY_WEIGHT.MEDIUM);
 
 	const fishBotDASWeapons = [
-		WEAPONS["Cluster Bomb"],
-		WEAPONS["HEAP Bomb"],
-		WEAPONS["Phosphor Bomb"],
-		WEAPONS["Thermite Bomb"],
-		WEAPONS["Plasmite Bomb"]
+		WEAPONS["VTOL Cluster Bomb Bay"],
+		WEAPONS["VTOL Heap Bomb Bay"],
+		WEAPONS["VTOL Phosphor Bomb Bay"],
+		WEAPONS["VTOL Thermite Bomb Bay"],
+		WEAPONS["VTOL Plasmite Bomb Bay"]
 	].reverse();
 
 	const vtolPropulsions = [
@@ -253,22 +269,45 @@ function produceLightCavalry(factory) {
 }
 
 /**
+ * Heavy rockets are tracked, heavy body rocket vehicles. Designed to add some survivability to the rocket platform.
+ * @param {*} factory
+ * @returns
+ */
+function produceHeavyRocket(factory) {
+	const body = chooseVehicleBody2(factory, BODY_WEIGHT.HEAVY);
+
+	// Order these by tech level if you want the most technologically advanced weapon to be used
+	const heavyCavalryWeapons = [
+		WEAPONS["Lancer"],
+		WEAPONS["Tank Killer"],
+		WEAPONS["Scourge Missile"]
+	].reverse();
+
+	const heavyCavalryPropulsions = [
+		PROPULSIONS["Wheels"],
+		PROPULSIONS["Half-tracks"],
+		PROPULSIONS["Tracks"]
+	].reverse();
+
+	return produceVehicle2(factory, body, heavyCavalryWeapons, heavyCavalryPropulsions);
+}
+
+/**
  * Heavy cavalry has heavy armour, heavy armament but has slow speed. Requires combined arms to be truly effective.
- * @param {*} factory 
- * @returns 
+ * @param {*} factory
+ * @returns
  */
 function produceHeavyCavalry(factory) {
 	const body = chooseVehicleBody2(factory, BODY_WEIGHT.HEAVY);
 
-	// Order these by tech level if you want the most technologically advanced body to be used
+	// Order these by tech level if you want the most technologically advanced weapon to be used
 	const heavyCavalryWeapons = [
 		WEAPONS["Light Cannon"],
 		WEAPONS["Medium Cannon"],
-		WEAPONS["Hyper Velocity Cannon"],
 		WEAPONS["Assault Cannon"],
 		WEAPONS["Heavy Cannon"],
 		WEAPONS["Twin Assault Cannon"],
-		// WEAPONS["Needle Gun"],
+		WEAPONS["Needle Gun"],
 		WEAPONS["Rail Gun"],
 		WEAPONS["Gauss Cannon"],
 	].reverse();
@@ -303,7 +342,7 @@ function produceHeavyRepair(factory) {
 
 
 function produceLandAPFireSupport(factory) {
-	const body = chooseVehicleBody2(factory, BODY_WEIGHT.HEAVY);
+	const body = chooseVehicleBody2(factory, BODY_WEIGHT.MEDIUM);
 
 	// Order these by tech level if you want the most technologically advanced weapon to be used
 	const fireSupportWeapons = [
@@ -312,18 +351,18 @@ function produceLandAPFireSupport(factory) {
 		WEAPONS["Pepperpot"],
 		WEAPONS["Incendiary Mortar"],
 	].reverse();
-	
+
 	const fireSupportPropulsions = [
-		PROPULSIONS["Wheels"], 
+		PROPULSIONS["Wheels"],
 		PROPULSIONS["Half-tracks"],
-		PROPULSIONS["Tracks"]
+		// PROPULSIONS["Tracks"]
 	].reverse();
 
 	return produceVehicle2(factory, body, fireSupportWeapons, fireSupportPropulsions);
 }
 
 function produceLandFireSupportGeneric(factory) {
-	const body = chooseVehicleBody2(factory, BODY_WEIGHT.HEAVY);
+	const body = chooseVehicleBody2(factory, BODY_WEIGHT.MEDIUM);
 
 	// Order these by tech level if you want the most technologically advanced weapon to be used
 	const fireSupportWeapons = [
@@ -403,15 +442,16 @@ function produceInfantry(factory) {
 
 	// Arrange in ascending order of technological sophisitication
 	const fishBotCyborgs = [
-		// { res: "R-Wpn-Cannon1Mk1", body: "CyborgLightBody", name: 'Heavy Gunner', prop: "CyborgLegs", weapon: [ "CyborgCannon", ] },
-		{ res: "R-Wpn-Mortar01Lt", body: "CyborgLightBody", name: 'Grenadier', prop: "CyborgLegs", weapon: "Cyb-Wpn-Grenade" },
-		{ res: "R-Wpn-MG4", body: "CyborgLightBody", name: 'Assault Gunner', prop: "CyborgLegs", weapon: "CyborgRotMG" },
-		// { res: "R-Wpn-Rocket01-LtAT", body: "CyborgLightBody", name: 'AT Crew', prop: "CyborgLegs", weapon: "CyborgRocket" },
-		// { res: "R-Wpn-MG4", body: "CyborgHeavyBody", name: 'Super HVC Cyborg', prop: "CyborgLegs", weapon: "Cyb-Hvywpn-HPV" },
-		{ res: "R-Cyborg-Hvywpn-Acannon", body: "CyborgHeavyBody", name: 'Super Auto-Cannon Cyborg', prop: "CyborgLegs", weapon: "Cyb-Hvywpn-Acannon" }, // ac super
-		// { res: "R-Wpn-RailGun01", body: "CyborgLightBody", name: 'Needle Gunner', prop: "CyborgLegs", weapon: "Cyb-Wpn-Rail1" }, 
-		// { res: "R-Wpn-Laser01", body: "CyborgLightBody", name: 'Flashlight Gunner', prop: "CyborgLegs", weapon: "Cyb-Wpn-Laser" }, 
-		// { res: "R-Cyborg-Hvywpn-PulseLsr", body: "CyborgHeavyBody", name: 'Super Pulse Laser Cyborg', prop: "CyborgLegs", weapon: "Cyb-Hvywpn-PulseLsr" }, 
+		// { body: "CyborgLightBody", name: 'Heavy Gunner', prop: "CyborgLegs", weapon: [ "CyborgCannon", ] },
+		{ body: "CyborgLightBody", name: 'Grenadier', prop: "CyborgLegs", weapon: "Cyb-Wpn-Grenade" },
+		{ body: "CyborgLightBody", name: 'Lancer', prop: "CyborgLegs", weapon: "CyborgRocket" },
+		{ body: "CyborgLightBody", name: 'Assault Gunner', prop: "CyborgLegs", weapon: "CyborgRotMG" },
+		// { body: "CyborgHeavyBody", name: 'Super HVC Cyborg', prop: "CyborgLegs", weapon: "Cyb-Hvywpn-HPV" },
+		{ body: "CyborgHeavyBody", name: 'Super Auto-Cannon Cyborg', prop: "CyborgLegs", weapon: "Cyb-Hvywpn-Acannon" }, // ac super
+		{ body: "CyborgHeavyBody", name: 'Tank Killer', prop: "CyborgLegs", weapon: "Cyb-Hvywpn-TK" },
+		// { body: "CyborgLightBody", name: 'Needle Gunner', prop: "CyborgLegs", weapon: "Cyb-Wpn-Rail1" }, 
+		// { body: "CyborgLightBody", name: 'Flashlight Gunner', prop: "CyborgLegs", weapon: "Cyb-Wpn-Laser" }, 
+		// { body: "CyborgHeavyBody", name: 'Super Pulse Laser Cyborg', prop: "CyborgLegs", weapon: "Cyb-Hvywpn-PulseLsr" }, 
 	].reverse();	
 
 	// Try to make the most technogically advanced cyborg
@@ -421,7 +461,31 @@ function produceInfantry(factory) {
 
 		let productionInProgress = buildDroidWrapper(factory, cyborgName, cyborg.body, cyborg.prop, cyborg.weapon);
 		if (productionInProgress) {
-			// debug("Produced cyborg:", cyborgName);		
+			// debug("Produced cyborg:", cyborgName);
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Produces a base guard cyborg.
+ * @param {StructureObject} factory
+ */
+function produceBaseGuard(factory) {
+
+	// Arrange in ascending order of technological sophistication
+	const baseGuardCyborgs = [
+		{ body: "CyborgLightBody", name: 'Assault Gunner', prop: "CyborgLegs", weapon: "CyborgRotMG" },
+	].reverse();
+
+	// Try to make the most technologically advanced cyborg
+	for (let i=0; i<baseGuardCyborgs.length; ++i) {
+		const cyborg = baseGuardCyborgs[i];
+		const cyborgName = cyborg.name + ` (FishBot v${FISHBOT_VERSION})`;
+
+		const productionInProgress = buildDroidWrapper(factory, cyborgName, cyborg.body, cyborg.prop, cyborg.weapon);
+		if (productionInProgress) {
 			return true;
 		}
 	}
@@ -439,7 +503,7 @@ function produceLandUnitCategory(category, factory) {
 	
 	switch (category) {
 		case DIVISION.HEAVY_CAV_RESERVE:
-			productionStarted = productionStarted || produceHeavyCavalry(factory);
+			productionStarted = productionStarted || produceHeavyRocket(factory);
 			break;
 		case DIVISION.LIGHT_CAV_RESERVE:
 			productionStarted = productionStarted || produceLightCavalry(factory);
@@ -490,7 +554,7 @@ function getDroidFbGroupClassification(droid) {
 		return DIVISION.INFANTRY_RESERVE;
 	}
 	
-	if (flags & (OBJ_FLAGS.CANNON_WEAPON)) {        // TODO: future support for other weapon types
+	if (flags & (OBJ_FLAGS.CANNON_WEAPON | OBJ_FLAGS.AT_ROCKET_WEAPON)) {        // TODO: future support for other weapon types
 		return DIVISION.HEAVY_CAV_RESERVE;
 	}
 

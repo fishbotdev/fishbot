@@ -86,14 +86,14 @@ class armyEngineering {
 				// Filter out invalid / bad entries
 				if (unclaimedDerricksInCell[gx][gy] === 0) continue;
 				if (enemyStaticDefenceThreat[gx][gy] > 0) continue;			
-				if (enemyUnitThreat[gx][gy] > 0) continue;
+				if (enemyUnitThreat[gx][gy] >= 1) continue;		// it is ">= 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
 
 				const derricksInCell = grid[gx][gy].derricks;
 				for (let i=0; i<derricksInCell.length; i++) {
 					const d = derricksInCell[i];
 
 					if (!isReachable[d.x][d.y]) continue;
-					if (d.isClaimed) continue;															// a derrick already stands here
+					if (d.isClaimed) continue;															
 
 					// Check for existing missions
 					if (activeOilCapTaskIDs.indexOf(d.id) !== -1) continue; 									// found 'CONSTRUCT_OIL_DERRICK' task
@@ -153,7 +153,7 @@ class armyEngineering {
 
 		const makePrimaryDefence = (derrickObj) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
-			structureData: STRUCTURES["Rotary MG Bunker"],
+			structureData: STRUCTURES["Assault Gun Hardpoint"],
 			payload: derrickObj
 		});
 		const makeSecondaryDefence = (derrickObj) => this.translateIntoBuildRequest({
@@ -241,7 +241,7 @@ class armyEngineering {
 			if (isHighPriority) {
 				// Has a special case of defences === 1 -> can build secondary defence
 				if (friendlyDefencesNearby === 0) {
-					highPrioOil.unshift(makePrimaryDefence(d));			// unshift -> reverses the order of `state.poi.derricks` which is ordered in ascending order from base
+					highPrioOil.push(makePrimaryDefence(d));			
 				} else if (friendlyDefencesNearby === 1) {
 					const specialContestedDerrick = (enemyDerricksNearby > 0 && friendlyDefencesNearby === 1);
 					if (specialContestedDerrick) {
@@ -405,101 +405,60 @@ class armyEngineering {
 	 */
 	requestBaseConstruction(state, parameters) {
 
-		const MODULES_PER_FACTORY = 2;
+		const MODULES_PER_FACTORY = 2;		
+		// Note: this function will automatically assign placements of the requested modules.
 				
 		const baseBuildOrder_T2NoBase = [
 			STRUCTURES["Factory"],
-			STRUCTURES["Cyborg Factory"],	
 			STRUCTURES["Command Center"],
+			STRUCTURES["Cyborg Factory"],	
 			STRUCTURES["Power Generator"],	
-			STRUCTURES["Power Generator"],	
-			STRUCTURES["Power Generator"],		
-			STRUCTURES["Power Module"],		// The script will automatically find a place to put this module.
-			STRUCTURES["Power Generator"],
-			STRUCTURES["Repair Facility"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
 			STRUCTURES["Power Module"],			
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-			STRUCTURES["VTOL Factory"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-
-			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],	
 			STRUCTURES["Power Module"],	
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["Cyborg Factory"],
-			
-			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
-			
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-
-			STRUCTURES["VTOL Rearming Pad"],
-
-			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
-			STRUCTURES["Factory"],
 			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-
-			STRUCTURES["Factory"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["Cyborg Factory"],
-			
-			STRUCTURES["Power Generator"],		// inserting these here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
+			STRUCTURES["Factory Module"],		
 			STRUCTURES["Power Generator"],		
-				STRUCTURES["Power Module"],
+			STRUCTURES["Power Module"],
+			STRUCTURES["Repair Facility"],
+			STRUCTURES["Research Facility"],
+			STRUCTURES["Research Module"],
 
+			STRUCTURES["VTOL Factory"],
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 
-			STRUCTURES["Factory"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-
-			STRUCTURES["Factory"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-
-			STRUCTURES["Cyborg Factory"],
-
-			STRUCTURES["Power Generator"],		// inserting these here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
 			STRUCTURES["Power Generator"],		
-				STRUCTURES["Power Module"],
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+
+			STRUCTURES["Factory"],
+			STRUCTURES["Factory Module"],
+			STRUCTURES["Factory Module"],
 
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["Factory Module"],
+			
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
 
-			STRUCTURES["Cyborg Factory"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
 		];
 
 		// Put each task into an appropriate format for approval ("buildTask", which is internal to g4_construction)
@@ -538,16 +497,6 @@ class armyEngineering {
 					continue;
 				}	
 			}
-			if (["Factory", "Cyborg Factory", "VTOL Factory"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_FACTORY_CAP) {
-					continue;
-				}
-			}
-			if (["Research Facility", "Research Module"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_RESEARCH_LAB_CAP) {
-					continue;
-				}
-			}
 			// 2. Remove VTOLs if unused
 			if (["VTOL Factory", "VTOL Rearming Pad"].includes(STRUCTURE_NAME)) {
 				if (!parameters.SHOULD_BUILD_VTOLS) {	
@@ -556,8 +505,11 @@ class armyEngineering {
 			}
 			// 3.0 Remove extra factory modules 
 			if (["Factory Module"].includes(STRUCTURE_NAME)) {
-				const factoryCount = structureCounts.get(STRUCTURES["Factory"])['count'];
-				const vtolFactoryCount = structureCounts.get(STRUCTURES["VTOL Factory"])['count'];
+				const factoryPointer = structureCounts.get(STRUCTURES["Factory"]);
+				const factoryCount = factoryPointer != undefined ? factoryPointer['count'] : 0;
+				const vtolFactoryPointer = structureCounts.get(STRUCTURES["VTOL Factory"]);
+				const vtolFactoryCount = vtolFactoryPointer != undefined ? vtolFactoryPointer['count'] : 0;
+
 				const factoryModuleCount = structureCounts.get(STRUCTURES["Factory Module"])['count'];
 
 				const MAXIMUM_FACTORY_MODULES_REACHED = (factoryModuleCount >= (factoryCount + vtolFactoryCount) * MODULES_PER_FACTORY);
@@ -567,7 +519,9 @@ class armyEngineering {
 			}
 			// 3.1 Repeat for research modules
 			if (["Research Module"].includes(STRUCTURE_NAME)) {
-				const labCount = structureCounts.get(STRUCTURES["Research Facility"])['count'];
+				const labPointer = structureCounts.get(STRUCTURES["Research Facility"]);
+				const labCount = labPointer != undefined ? labPointer['count'] : 0;
+				
 				const researchModuleCount = structureCounts.get(STRUCTURES["Research Module"])['count'];
 
 				const MAXIMUM_RESEARCH_MODULES_REACHED = (researchModuleCount >= labCount);
@@ -1011,7 +965,7 @@ class armyEngineering {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});		
-		md.orders = () => buildSingleStructure(md.taskForceID, buildTask.structureID, loc.x, loc.y);		
+		md.orders = () => buildRepairCentre(md.taskForceID, buildTask.structureID, loc.x, loc.y);
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
 
 		return md;

@@ -44,18 +44,18 @@ ID_MAP = {
 
 FISHBOT_BRIGADE_COMPOSITION = {
     'MAX_HEAVY_CAVALRY': 6,
-    'MAX_LIGHT_CAVALRY': 2,
+    'MAX_LIGHT_CAVALRY': 3,
     'MAX_MORTAR': 5,
-    'MAX_ADA': 2,
+    'MAX_ADA': 1,
     'MAX_SENSOR': 1,
     'MAX_REPAIR': 1,
 }
 
 WEIGHTS = {
-    'MAX_HEAVY_CAVALRY': 0.55,
+    'MAX_HEAVY_CAVALRY': 0.9,
     'MAX_LIGHT_CAVALRY': 0.95,
-    'MAX_MORTAR': 0.5,
-    'MAX_ADA': 0.35,
+    'MAX_MORTAR': 0.8,
+    'MAX_ADA': 0.45,
     'MAX_SENSOR': 0.2,
     'MAX_REPAIR': 0.1,
 }
