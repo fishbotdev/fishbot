@@ -407,14 +407,15 @@ class armyEngineering {
 	 */
 	requestBaseConstruction(state, parameters) {
 
-		const MODULES_PER_FACTORY = 2;
+		const MODULES_PER_FACTORY = 2;		
+		// Note: this function will automatically assign placements of the requested modules.
 				
 		const baseBuildOrder_T2NoBase = [
 			STRUCTURES["Factory"],
 			STRUCTURES["Command Center"],
 			STRUCTURES["Cyborg Factory"],	
 			STRUCTURES["Power Generator"],	
-			STRUCTURES["Power Module"],		// The script will automatically find a place to put this module.	
+			STRUCTURES["Power Module"],			
 			STRUCTURES["Power Generator"],	
 			STRUCTURES["Power Module"],	
 			STRUCTURES["Factory Module"],
@@ -424,88 +425,42 @@ class armyEngineering {
 			STRUCTURES["Repair Facility"],
 			STRUCTURES["Research Facility"],
 			STRUCTURES["Research Module"],
-			// STRUCTURES["Factory"],
-			// STRUCTURES["Power Generator"],
 
 			STRUCTURES["VTOL Factory"],
-			// STRUCTURES["Factory Module"],
-			// STRUCTURES["Factory Module"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
 
-			// STRUCTURES["Power Module"],	
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["Cyborg Factory"],
-			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
 			STRUCTURES["Power Module"],
 
-			// STRUCTURES["Research Facility"],
-			// STRUCTURES["Research Module"],
-
-			STRUCTURES["VTOL Rearming Pad"],
-
-			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
 			STRUCTURES["Factory"],
 			STRUCTURES["Factory Module"],
 			STRUCTURES["Factory Module"],
 
-			// STRUCTURES["Research Facility"],
-			// STRUCTURES["Research Module"],
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["Research Facility"],
-			// STRUCTURES["Research Module"],
-			// STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["Research Facility"],
-			// STRUCTURES["Research Module"],
 
-			// STRUCTURES["Factory"],
 			STRUCTURES["Factory Module"],
-			// STRUCTURES["Factory Module"],
-			// STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["Cyborg Factory"],
 			
-			STRUCTURES["Power Generator"],		// inserting these here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
 			STRUCTURES["Power Generator"],		
-				STRUCTURES["Power Module"],
-
-			// STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["VTOL Rearming Pad"],
-
-			// STRUCTURES["Factory"],
-			// STRUCTURES["Factory Module"],
-			// STRUCTURES["Factory Module"],
-
-			// STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["VTOL Rearming Pad"],
-
-			// STRUCTURES["Factory"],
-			// STRUCTURES["Factory Module"],
-			// STRUCTURES["Factory Module"],
-
-			// STRUCTURES["Cyborg Factory"],
-
-			STRUCTURES["Power Generator"],		// inserting these here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
+			STRUCTURES["Power Module"],
 			STRUCTURES["Power Generator"],		
-				STRUCTURES["Power Module"],
+			STRUCTURES["Power Module"],
 			STRUCTURES["Power Generator"],		
-				STRUCTURES["Power Module"],
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
 
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
-
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["VTOL Rearming Pad"],
-			// STRUCTURES["VTOL Rearming Pad"],
-
-			// STRUCTURES["Cyborg Factory"],
+			STRUCTURES["VTOL Rearming Pad"],
 		];
 
 		// Put each task into an appropriate format for approval ("buildTask", which is internal to g4_construction)
