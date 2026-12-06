@@ -458,10 +458,16 @@ if __name__ == "__main__":
     BASE_MANIFEST_PATH = Path.cwd() / "base_manifest.json"
     base_manifest = read_json(BASE_MANIFEST_PATH)
 
-    COMMIT_SHA = "46a948a9b0fd42c22c641063a860faf72664a90e"
+    COMMIT_SHA = "a92ad09367b14890637663b23613ebd9a8098755"
     SHORT_SHA = COMMIT_SHA[:7]
 
     TEST_RESULTS_PATH = Path.cwd() / "results" / SHORT_SHA
+
+    RUN_BASE_MANIFEST_PATH = TEST_RESULTS_PATH / "base_manifest.json"
+    if RUN_BASE_MANIFEST_PATH.exists():
+        base_manifest = read_json(RUN_BASE_MANIFEST_PATH)
+    else:
+        print(f"No base_manifest.json in {TEST_RESULTS_PATH.name} (run before it was kept): labelling with the current base_manifest.json\n")
 
     console_recorder = ConsoleRecorder(sys.stdout)
 

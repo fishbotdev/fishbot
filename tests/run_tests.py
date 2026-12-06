@@ -227,7 +227,7 @@ def launch_workers(
 
 def run_batch_test(commit_sha: str) -> Path:
 
-    WORKER_COUNT = 4    # match to number of CPU cores
+    WORKER_COUNT = 6    # match to number of CPU cores
 
     COMMIT_SHA = commit_sha
     SHORT_SHA = COMMIT_SHA[:7]
@@ -238,6 +238,13 @@ def run_batch_test(commit_sha: str) -> Path:
 
     base_manifest = read_json(BASE_MANIFEST_PATH)
     all_test_ids = list(base_manifest["tests"].keys())
+
+    # The results folder keeps the manifest it was run with, so it stays readable after base_manifest.json is regenerated.
+    RUN_BASE_MANIFEST_PATH = TEST_RESULTS_PATH / "base_manifest.json"
+    if RUN_BASE_MANIFEST_PATH.exists() and read_json(RUN_BASE_MANIFEST_PATH) != base_manifest:
+        sys.exit(f"{TEST_RESULTS_PATH} was run with a different base_manifest.json: use a new results folder, or delete its copy to start over.")
+    TEST_RESULTS_PATH.mkdir(parents=True, exist_ok=True)
+    write_json(RUN_BASE_MANIFEST_PATH, base_manifest)
 
     remaining_test_ids = filter_completed_tests(
         all_test_ids,
@@ -252,7 +259,7 @@ def run_batch_test(commit_sha: str) -> Path:
     run_manifest_path = write_run_manifest(
         short_sha=SHORT_SHA,
         runs_per_test=RUNS_PER_TEST,
-        base_manifest_path=BASE_MANIFEST_PATH,
+        base_manifest_path=RUN_BASE_MANIFEST_PATH,
         test_result_path=TEST_RESULTS_PATH,
         worker_assignments=worker_assignments,
     )
@@ -297,7 +304,7 @@ if __name__ == "__main__":
 
         start_time = time.time()
 
-        run_batch_test(commit_sha="b155be21ee55cffe7240ab54bd39e5a2ced12ab2")
+        run_batch_test(commit_sha="a92ad09367b14890637663b23613ebd9a8098755")
 
         end_time = time.time()
 

@@ -254,9 +254,7 @@
  * @typedef {Object} BrigadeMetadata
  * @property {number} id This is the brigade ID (duplicate of the key).
  * @property {PositionInfo} location  
- * @property {number} strength Smoothed count of direct-fire units in the brigade (mortars excluded).
  * @property {number} avgBodySize Average vehicle BODY_WEIGHT (excludes cyborgs). Affects formation keeping (bigger vehicles need more room to maneuver).
- * @property {number} directFireCount Raw count of direct-fire units this update. `strength - directFireCount` is what the brigade is down on its recent peak.
  * @property {NearbyTargets} nearbyTargets
  * @property {FbObject[]} currentDirectFireTargets Previous cycle's ranked target list. Only `[0]` is read today; the rest is stored to be stepped through later.
  * @property {AirStrikeMissionRequest[]} casStrikeRequests
@@ -309,6 +307,8 @@
  * @property {number} SATURATION_THREAT_THRESHOLD
  * @property {number} CAS_SUPPORT_RADIUS
  * @property {number} UNITS_FOR_ADA_STRIKE
+ * @property {number} BASE_DEFENCE_RADIUS
+ * @property {number} BASE_DEFENCE_LEASH_RADIUS
  */
 
 /**
@@ -320,17 +320,18 @@
  * @property {number} ADJACENCY_WEIGHT
  * @property {number} KNOCKOUT_WEIGHT
  * @property {number} LOW_HEALTH_THRESHOLD
+ * @property {number} THREAT_WEIGHT
  * @property {number} BLOCKED_APPROACH_WEIGHT
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
- */
-
-/**
- * @typedef {Object} ForceStructureParameters
- * @property {number} RELEASE_DWELL_TICKS
- * @property {number} MAX_THREAT_RATIO
- * @property {number} MAX_UNREPLACED_LOSSES
- * @property {number} releaseDwell
+ * @property {{x: number, y: number}[]} GUARD_POSTS
+ * @property {number} GUARD_POST_RADIUS
+ * @property {number} GUARD_POST_LEASH_RADIUS
+ * @property {number} GUARD_POST_IDLE_RADIUS
+ * @property {number} GUARD_POST_FORTIFIED_RADIUS
+ * @property {number} BASE_GUARD_RADIUS
+ * @property {number} BASE_GUARD_LEASH_RADIUS
+ * @property {number} BASE_GUARD_IDLE_RADIUS
  */
 
 /**
@@ -342,8 +343,6 @@
  * @property {number} ABORTED_SECTOR_COOLDOWN_MS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
- * @property {number} DYNAMIC_FACTORY_CAP
- * @property {number} DYNAMIC_RESEARCH_LAB_CAP
  * @property {number} MAX_VTOL_REARMING_PADS 
  * @property {boolean} SHOULD_BUILD_VTOLS 
  */
@@ -366,7 +365,8 @@
  * @property {boolean} SHOULD_PRODUCE_TRUCK_VEHICLES
  * @property {number} MAX_TRUCKS_THIS_TICK
  * @property {boolean} SHOULD_PRODUCE_TRUCK_CYBORGS
- * @property {number} DYNAMIC_TRUCK_CAP	
+ * @property {number} DYNAMIC_TRUCK_CAP
+ * @property {boolean} SHOULD_PRODUCE_BASE_GUARD
  * 
  * @property {Map<number, number>} BRIGADE_WEIGHTS
  * @property {Object} BRIGADE_COMPOSITION
@@ -379,7 +379,6 @@
  * 
  * @property {number} VEHICLE_REPAIR_THRESHOLD
  * @property {number} CYBORG_REPAIR_THRESHOLD
- * @property {number} STRENGTH_DECAY_RATE
  */
 
 /*
@@ -484,6 +483,7 @@ const DIVISION = {
 	BCT_RESERVE: 3016,
 
 	RETURNING_FOR_REPAIR: 4000,
+	BASE_GUARD: 4001,
 };
 Object.freeze(DIVISION);
 
