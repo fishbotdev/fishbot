@@ -86,14 +86,14 @@ class armyEngineering {
 				// Filter out invalid / bad entries
 				if (unclaimedDerricksInCell[gx][gy] === 0) continue;
 				if (enemyStaticDefenceThreat[gx][gy] > 0) continue;			
-				if (enemyUnitThreat[gx][gy] >= 1) continue;
+				if (enemyUnitThreat[gx][gy] >= 1) continue;		// it is ">= 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
 
 				const derricksInCell = grid[gx][gy].derricks;
 				for (let i=0; i<derricksInCell.length; i++) {
 					const d = derricksInCell[i];
 
 					if (!isReachable[d.x][d.y]) continue;
-					if (d.isClaimed) continue;															// a derrick already stands here
+					if (d.isClaimed) continue;															
 
 					// Check for existing missions
 					if (activeOilCapTaskIDs.indexOf(d.id) !== -1) continue; 									// found 'CONSTRUCT_OIL_DERRICK' task
@@ -264,8 +264,6 @@ class armyEngineering {
 			}
 		}
 
-
-		// return [...normalPrioOil, ...highPrioOil];		// hack for vision only - high cost to go to contested oil far from me
 		return [...highPrioOil, ...normalPrioOil];
 	}
 
