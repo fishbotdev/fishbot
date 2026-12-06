@@ -1130,8 +1130,7 @@ class CommandCenter {
 			const TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(truck => {
 				const gx = Math.floor(truck.x / cellSize); 
 				const gy = Math.floor(truck.y / cellSize);
-				enemyUnitThreat[gx][gy] >= 1;
-				return true;
+				return enemyUnitThreat[gx][gy] >= 1;
 			});
 			const SITE_IS_SAFE = enemyUnitThreat[md.gx][md.gy] < 1 && enemyStaticDefenceThreat[md.gx][md.gy] === 0;
 			if (SITE_IS_SAFE && !TRUCK_CURRENTLY_IN_DANGER) {
