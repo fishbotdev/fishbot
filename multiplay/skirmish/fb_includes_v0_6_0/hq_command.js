@@ -789,12 +789,15 @@ class CommandCenter {
 
 		// CAS Targeting (Close Air Support)
 		// Intent: `casTargets` should be a list of mission requests interpretable by a following call of `#prioritiseAviationTargets`.
-		const inCasRange = (c) => !outsideOfRadius(c.targetObj, this.AVIATION_PARAMETERS.CAS_SUPPORT_RADIUS);
-		const primaryCASTargets = [...enemyIndirectFire].filter(inCasRange);
-		const secondaryCASTargets = [...enemyADA, ...enemyArmor, ...enemyDefenses].filter(inCasRange);
+		const primaryCASTargets = [...enemyIndirectFire];
+		const secondaryCASTargets = [...enemyADA, ...enemyArmor, ...enemyDefenses];
 
 		const isHealthy = (obj) => obj.health > 25;
+		
 		secondaryCASTargets.forEach(c => {
+			if (outsideOfRadius(c.targetObj, this.AVIATION_PARAMETERS.CAS_SUPPORT_RADIUS)) {
+				return;
+			}
 			if (isHealthy(c.targetObj)) {
 				brigadeTargets['casTargets'].unshift(aviation.translateIntoCASRequest(c.targetObj, MISSION_PRIORITY.VERY_HIGH));
 			} else {
@@ -803,6 +806,9 @@ class CommandCenter {
 		});
 
 		primaryCASTargets.forEach(c => {
+			if (outsideOfRadius(c.targetObj, this.AVIATION_PARAMETERS.CAS_SUPPORT_RADIUS)) {
+				return;
+			}
 			const missionRequest = aviation.translateIntoCASRequest(c.targetObj, MISSION_PRIORITY.URGENT); 
 			brigadeTargets['casTargets'].unshift(missionRequest);
 		});
