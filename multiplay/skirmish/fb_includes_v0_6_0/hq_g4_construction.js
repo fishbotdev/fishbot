@@ -724,6 +724,8 @@ class armyEngineering {
 	createBuildDerrickTask({missionType, buildTask, tickUID}) {		
 		const cellSize = state.grid.cellSize;
 		const derrick = buildTask.payload;
+		const x = derrick.x;
+		const y = derrick.y;
 
 		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
 		if (engineeringReserve.length === 0) {
@@ -733,7 +735,7 @@ class armyEngineering {
 		let MAX_TRUCKS = 1;
 		
 		// Select closest trucks to sector
-		engineeringReserve.sort((a,b) => distSq(a.x, buildTask.x, a.y, buildTask.y) - distSq(b.x, buildTask.x, b.y, buildTask.y));
+		engineeringReserve.sort((a,b) => distSq(a.x, x, a.y, y) - distSq(b.x, x, b.y, y));
 		const taskForceUnits = engineeringReserve.slice(0, MAX_TRUCKS);
 
 		if (!isStructureAvailable(buildTask.structureID, me)) {
