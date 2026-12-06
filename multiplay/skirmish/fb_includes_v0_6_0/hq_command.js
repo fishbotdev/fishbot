@@ -111,8 +111,8 @@ class CommandCenter {
 			SATURATION_THREAT_THRESHOLD: 0,
 			CAS_SUPPORT_RADIUS: 25,
 			UNITS_FOR_ADA_STRIKE: 3,
-			BASE_DEFENCE_RADIUS: 40,				// idle VTOLs scramble at enemies within this many tiles of the base
-			BASE_DEFENCE_LEASH_RADIUS: 45,			// a scrambled VTOL beyond this returns to rearm, whatever it is doing
+			BASE_DEFENCE_RADIUS: 40,				 
+			BASE_DEFENCE_LEASH_RADIUS: 45,			
 		};
 
 		// Construction parameters

@@ -118,7 +118,7 @@ class armyAviation {
 		const target = undefined;
 		const md =  this.#createMissionOrders(missionType, "VTOL_STAGING_MISSION", DIVISION.AIR_RESERVE, target);
 
-		md.orders = () => scrambleVtolGroup(md.taskForceID, parameters.BASE_DEFENCE_RADIUS, parameters.BASE_DEFENCE_LEASH_RADIUS);
+		md.orders = () => guardBase(md.taskForceID, parameters.BASE_DEFENCE_RADIUS, parameters.BASE_DEFENCE_LEASH_RADIUS);
 		md.ceaseOrders = () => {};
 		return md;
 	}

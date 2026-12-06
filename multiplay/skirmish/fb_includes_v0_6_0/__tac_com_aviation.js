@@ -58,15 +58,14 @@ function vtolArmed(droid, percentage) {
 }
 
 /**
- * TAC SOP: SCRAMBLE FROM THE PADS
- *
+ * TAC SOP: VTOL GUARD BASE
  * Armed VTOLs launch at any enemy near the base (units first, then structures); otherwise they wait on the pads,
  * rearming. A VTOL which strays beyond the leash returns to rearm, whatever it is doing.
  * @param {string | number} taskForceID
  * @param {number} radius in tiles from the base
  * @param {number} leashRadius in tiles from the base
  */
-function scrambleVtolGroup(taskForceID, radius, leashRadius) {
+function guardBase(taskForceID, radius, leashRadius) {
 	const bx = baseLocation.x, by = baseLocation.y;
 
 	/** @param {FbObject[]} candidates */
@@ -89,7 +88,7 @@ function scrambleVtolGroup(taskForceID, radius, leashRadius) {
 		}
 		if (!BEYOND_LEASH && target != null && vtolArmed(droid, 85)) {
 			// temporary: flags enemies building in, or raiding, the base
-			// deb(`VTOL ${droid.id} scrambling at ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
+			// deb(`base-guard VTOL ${droid.id} attacking ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
 			attackTarget(droid, target);
 			return;
 		}
