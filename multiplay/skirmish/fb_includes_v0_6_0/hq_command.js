@@ -466,7 +466,7 @@ class CommandCenter {
 		const path = FIGHTING_LAST_OPPONENT ? this.FOCUSED_COMBAT_RESEARCH_PATH : this.DEFAULT_RESEARCH_PATH;
 
 		if (this.RESEARCH_PARAMETERS.path !== path) {
-			deb(`research weights changed to: ${FIGHTING_LAST_OPPONENT ? "focused combat" : "default"} (${LIVING_ENEMY_COUNT} enemies remaining)`);
+			// deb(`research weights changed to: ${FIGHTING_LAST_OPPONENT ? "focused combat" : "default"} (${LIVING_ENEMY_COUNT} enemies remaining)`);
 			this.RESEARCH_PARAMETERS.path = path;
 		}
 	}
@@ -1578,7 +1578,7 @@ class CommandCenter {
 				const researchStarted = pursueResearch(idleLabs[i], researchOrder[j].id);
 				if (researchStarted) {		// This check avoids conflicts with allies (shared-research mode)
 					positionInResearchOrder++;
-					deb(`${researchOrder[j].name}`);		
+					// deb(`${researchOrder[j].name}`);		
 					break;
 				}
 			}
