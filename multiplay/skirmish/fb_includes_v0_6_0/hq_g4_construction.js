@@ -50,75 +50,32 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates options for oil capture.
-	 * @param {worldState} state 
-	 * @param {(number | string)[]} activeOilCapTaskIDs 
+	 * Generates one capture option per oil step with open derricks, nearest step (by ground path from base) first.
+	 * @param {worldState} state
+	 * @param {string[]} excludedStepIDs steps with an active mission, or cooling down after one was called off as dangerous
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(state, activeOilCapTaskIDs) {
-		/*
-		Algorithm:
-		Use the grid system to:
-		- Find cells with unclaimed derricks											-- uses state.fields.unclaimedDerricksInCell[gx][gy]
-		- Remove derricks which are already claimed										-- uses the DerrickObject's own `isClaimed`
-		- Remove cells with high threat from enemy struct concentrations 				-- uses state.grid.grid[gx][gy].targetStructures 
-		- Remove cells with defensive structures										-- uses state.fields.enemyStaticDefenceThreat
-		- Remove cells with enemy offensive units										-- uses state.fields.enemyUnitThreat
-		- Remove cells with all derricks already being claimed in active missions		-- uses this.toc.getActiveConstructionMissions()
-		
-		-> if all conditions satisfied, push derrick ID to be used to filter state.poi.derricks
-		*/
-		const grid = state.grid.grid;
-		const numXCells = state.grid.numXCells;
-		const numYCells = state.grid.numYCells;
-
-		const unclaimedDerricksInCell = state.fields.unclaimedDerricksInCell;
+	generateOilCaptureOptions(state, excludedStepIDs) {
 		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
 		const enemyUnitThreat = state.fields.enemyUnitThreat;
-		const isReachable = state.mapData.isReachable;
 
-		const captureOptions = [];
+		// it is "< 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
+		const isOpen = d => !d.isClaimed && enemyStaticDefenceThreat[d.gx][d.gy] === 0 && enemyUnitThreat[d.gx][d.gy] < 1;
 
-		// Iterate through the grid, find & remember valid cells
-		for (let gx=0; gx<numXCells; gx++) {
-			for (let gy=0; gy<numYCells; gy++) {
+		const options = [];
+		state.poi.oilSteps.forEach(step => {
+			if (excludedStepIDs.includes(step.id)) return;
 
-				// Filter out invalid / bad entries
-				if (unclaimedDerricksInCell[gx][gy] === 0) continue;
-				if (enemyStaticDefenceThreat[gx][gy] > 0) continue;			
-				if (enemyUnitThreat[gx][gy] >= 1) continue;		// it is ">= 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
+			const openDerricks = step.derricks.filter(isOpen);
+			if (openDerricks.length === 0) return;
 
-				const derricksInCell = grid[gx][gy].derricks;
-				for (let i=0; i<derricksInCell.length; i++) {
-					const d = derricksInCell[i];
-
-					if (!isReachable[d.x][d.y]) continue;
-					if (d.isClaimed) continue;															
-
-					// Check for existing missions
-					if (activeOilCapTaskIDs.indexOf(d.id) !== -1) continue; 									// found 'CONSTRUCT_OIL_DERRICK' task
-
-					const br = this.translateIntoBuildRequest({
-						missionType: MISSION_TYPE.CONSTRUCT_OIL_DERRICK, 
-						structureData: STRUCTURES["Oil Derrick"],
-						payload: d
-					});
-					captureOptions.push([d.id, br]);
-				}
-			}
-		}
-		
-		const result = [];
-		// Intent: Order the tasks in order of increasing distance from base (assumes state.poi.derricks is in order).
-		state.poi.derricks.forEach(d => {
-			for (let i=0; i<captureOptions.length; i++) {
-				if (d.id === captureOptions[i][0]) {
-					result.push(captureOptions[i][1]);
-					return;
-				}
-			}
+			options.push(this.translateIntoBuildRequest({
+				missionType: MISSION_TYPE.CONSTRUCT_OIL_STEP,
+				structureData: STRUCTURES["Oil Derrick"],
+				payload: {id: step.id, derricks: openDerricks}
+			}));
 		});
-		return result;
+		return options;
 	}
 
 	/**
@@ -587,7 +544,7 @@ class armyEngineering {
 				buildRequest = this.#createBuildRequest({missionType: mt, structureData: structureData, payload: payload});
 				break;
 			case MISSION_TYPE.CONSTRUCT_OIL_DERRICK:
-			case MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR:
+			case MISSION_TYPE.CONSTRUCT_OIL_STEP:
 			case MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE:
 			case MISSION_TYPE.CONSTRUCT_REPAIR_CENTER:
 			case MISSION_TYPE.DEMOLISH_REPAIR_CENTER:
@@ -762,42 +719,40 @@ class armyEngineering {
 	}
 
 	/**
-	 * Creates a task to build all derricks in a grid cell.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires the `.derricks` property (e.g. `gridCell` contains `.derricks`).
+	 * Creates a task for one truck to build every open derrick in an oil step.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks}`, where `id` is the step's id and `derricks` are its open derricks, in build order.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
-	createBuildAllDerricksInSectorTask({missionType, buildTask, tickUID}) {				
-		const sector = buildTask.payload;
-		const sectorDerricks = buildTask.payload.derricks;
+	createBuildOilStepTask({missionType, buildTask, tickUID}) {
+		const step = buildTask.payload;
+		const firstDerrick = step.derricks[0];
 
 		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
 		if (engineeringReserve.length === 0) {
 			return undefined;
 		}
-		
+
 		let MAX_TRUCKS = 1;
-		
-		// Select closest trucks to sector
-		engineeringReserve.sort((a,b) => distSq(a.x, buildTask.x, a.y, buildTask.y) - distSq(b.x, buildTask.x, b.y, buildTask.y));	
+
+		engineeringReserve.sort((a,b) => distSq(a.x, firstDerrick.x, a.y, firstDerrick.y) - distSq(b.x, firstDerrick.x, b.y, firstDerrick.y));
 		const taskForceUnits = engineeringReserve.slice(0, MAX_TRUCKS);
 
 		if (!isStructureAvailable(buildTask.structureID, me)) {
-			warn(`createBuildAllDerricksInSectorTask(): Structure not available: "${buildTask.structureID}" - were oil derricks disabled?`);
+			warn(`createBuildOilStepTask(): Structure not available: "${buildTask.structureID}" - were oil derricks disabled?`);
 			return undefined;
 		}
 
 		// Create mission details
-		const id = gameTime + "_CONSTRUCT_SECTOR_DERRICKS_" + tickUID;
-		const sectorID = sector.id;				// this is used for this function as it is used to avoid doubling up
-		const gx = sector.gx;
-		const gy = sector.gy;
-		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
+		const id = gameTime + "_CONSTRUCT_OIL_STEP_" + tickUID;
+		const sectorID = step.id;				// this is used for this function as it is used to avoid doubling up
+
+		// shortcut: the danger check watches only the first derrick's cell, switch to every derrick once steps span several cells
+		const md = this.#createMissionOrders(missionType, id, id, sectorID, firstDerrick.gx, firstDerrick.gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
-		});		
-		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, sectorDerricks);		
+		});
+		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, step.derricks);
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
 
 		return md;

@@ -279,7 +279,9 @@ class worldState {
          */
         this.poi = {
             /** @type {DerrickObject[]} */
-            'derricks': [], 
+            'derricks': [],
+            /** @type {OilStepObject[]} */
+            'oilSteps': [],
             /** @type {PlayerHomeBaseObject[]} */
             'bases': []
         };
@@ -503,10 +505,69 @@ class worldStateBuilder {
             d.push(derrick);
         }
 
-        // Order d in order of increasing order from base 
+        // Order d in order of increasing order from base
         d.sort((a,b) => distSq(a.x, baseLocation.x, a.y, baseLocation.y) - distSq(b.x, baseLocation.x, b.y, baseLocation.y));
 
         return d;
+    }
+
+    /**
+     * Groups reachable derricks into oil steps, nearest step (by ground path from base) first; mirrors `oil_steps_sim.py`.
+     * Every pair in a step is linked by a short ground path; steps near base hold up to 5 derricks, elsewhere 2.
+     * @param {worldState} state
+     * @returns {OilStepObject[]}
+     */
+    #initialiseOilSteps(state) {
+        const LINK_PATH_MAX = 25;
+        const LINK_DETOUR_RATIO = 1.5;      // vs the Manhattan gap: a bigger detour means a ridge or cliff sits between the derricks
+        const HOME_RADIUS = Math.min(25, mapWidth / 2, mapHeight / 2);
+        const HOME_STEP_MAX = 5;
+        const STEP_MAX = 2;
+
+        const mapData = state.mapData;
+        const tileIndex = d => d.y * mapWidth + d.x;
+
+        // Sorted by tile so that equal-length links merge in the same order as the sim
+        const derricks = state.poi.derricks.filter(d => mapData.isReachable[d.x][d.y]).sort((a, b) => a.x - b.x || a.y - b.y);
+        const n = derricks.length;
+        const pairKey = (i, j) => Math.min(i, j) * n + Math.max(i, j);
+
+        const links = [];
+        const linkedPairs = new Set();
+        derricks.forEach((a, i) => {
+            const stepsFromA = getPathStepsToDerricks(mapData, a.x, a.y, LINK_PATH_MAX);
+            for (let j = i + 1; j < n; j++) {
+                const b = derricks[j];
+                const length = stepsFromA.get(tileIndex(b));
+                if (length !== undefined && length <= LINK_DETOUR_RATIO * (Math.abs(a.x - b.x) + Math.abs(a.y - b.y))) {
+                    links.push([i, j, length]);
+                    linkedPairs.add(pairKey(i, j));
+                }
+            }
+        });
+
+        // Complete linkage, shortest link first: two steps merge only if every cross pair is linked and the result fits the cap
+        const isHome = i => distSq(derricks[i].x, baseLocation.x, derricks[i].y, baseLocation.y) <= HOME_RADIUS ** 2;
+        const stepOf = derricks.map((d, i) => [i]);
+        links.sort((p, q) => p[2] - q[2]).forEach(([i, j]) => {
+            const stepA = stepOf[i], stepB = stepOf[j];
+            const merged = stepA.concat(stepB);
+            const cap = merged.every(isHome) ? HOME_STEP_MAX : STEP_MAX;
+            if (stepA === stepB || merged.length > cap) return;
+
+            if (stepA.every(x => stepB.every(y => linkedPairs.has(pairKey(x, y))))) {
+                merged.forEach(k => stepOf[k] = merged);
+            }
+        });
+
+        const [startX, startY] = getTruckStartingLocation();
+        const stepsFromBase = getPathStepsToDerricks(mapData, startX, startY, Infinity);
+        const baseSteps = i => stepsFromBase.get(tileIndex(derricks[i])) ?? Infinity;
+
+        return [...new Set(stepOf)]
+            .map(step => step.sort((i, j) => baseSteps(i) - baseSteps(j)))
+            .sort((p, q) => baseSteps(p[0]) - baseSteps(q[0]))
+            .map((step, k) => ({'id': `OIL_STEP_${k}`, 'derricks': step.map(i => derricks[i])}));
     }
 
     /**
@@ -1005,7 +1066,10 @@ class worldStateBuilder {
             // Write the same reference to the grid.
             state.grid.grid[d.gx][d.gy].derricks.push(d);
             state.fields['totalDerricksInCell'][d.gx][d.gy]++;
-        }); 
+        });
+
+        state.poi.oilSteps = this.#initialiseOilSteps(state);
+        state.poi.oilSteps.forEach(step => deb(`${step.id}: ${step.derricks.map(d => `(${d.x}, ${d.y})`).join(' ')}`));
 
         state.poi.bases = this.#initialiseBaseLocs(state); 
         state.poi.bases.forEach(b => {

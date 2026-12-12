@@ -116,6 +116,13 @@
  */
 
 /**
+ * Type definitions for `worldState.poi.oilSteps`: a group of 1-5 derricks captured by one truck.
+ * @typedef {Object} OilStepObject
+ * @property {string} id
+ * @property {DerrickObject[]} derricks in build order (nearest to base first)
+ */
+
+/**
  * Type definitions for `worldState.poi.bases`.
  * @typedef {Object} PlayerHomeBaseObject
  * @property {string} id
@@ -428,7 +435,7 @@ const MISSION_TYPE = {
 	CONSTRUCT_BASE_STRUCTURE: 4002,
 	CONSTRUCT_SINGLE_MODULE: 4003,
 	CONSTRUCT_NEARBY_DEFENCE: 4004,
-	CONSTRUCT_ALL_DERRICKS_IN_SECTOR: 4005,
+	CONSTRUCT_OIL_STEP: 4005,
 	CONSTRUCT_AUTO_DETECT_BY_STRUCTURE: 4006,
 	CONSTRUCT_REPAIR_CENTER: 4007,
 	DEMOLISH_REPAIR_CENTER: 4008,
@@ -441,7 +448,7 @@ const CONSTRUCTION_MISSION_TYPES = [
 	MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_SINGLE_MODULE,
 	MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
-	MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR,
+	MISSION_TYPE.CONSTRUCT_OIL_STEP,
 	MISSION_TYPE.CONSTRUCT_AUTO_DETECT_BY_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_REPAIR_CENTER,
 	MISSION_TYPE.DEMOLISH_REPAIR_CENTER
