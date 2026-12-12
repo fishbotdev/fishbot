@@ -1154,7 +1154,8 @@ class CommandCenter {
 				md.missionStatus = MISSION_STATUS.ABORT;
 
 				// Todo: combine these into a unified concept of 'denied region' rather than keying by sectorID (resolves to derrickID)
-				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_DERRICK) {
+				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_DERRICK ||
+					md.missionType === MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR) {
 					abortedOilSectorIDs.push(md.sectorID);
 				} else if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
 					abortedDefenceSectorIDs.push(md.sectorID);
@@ -1179,6 +1180,7 @@ class CommandCenter {
 
 		this.toc.getActiveConstructionMissions(state).forEach(missionData => {
 			switch(missionData.missionType) {
+				case MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR:
 				case MISSION_TYPE.CONSTRUCT_OIL_DERRICK:
 					activeOilCapTaskIDs.push(missionData.sectorID);	
 					activeRemoteMissions.push(missionData);	
