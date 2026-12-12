@@ -589,14 +589,15 @@ class armyEngineering {
 	 * Mission cleanup function (releases units back to the reserves).
 	 * @param {ConstructionMissionData} md 
 	 * @param {number | string} reserveID Construction uses both `BASE_BUILDER` and `ENGINEERING_RESERVE` as two separate reserves.
+	 * @param {boolean} returnToBase
 	 * @returns {void} Writes `timeCompleted` to missionData.
 	 */
-	#finaliseConstruction(md, reserveID) {
+	#finaliseConstruction(md, reserveID, returnToBase = true) {
 		const taskForceUnits = state.g.enumGroup(md.taskForceID);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: reserveID, droidID: droid.id});
-			orderDroidLoc(droid, DORDER_MOVE, baseLocation.x, baseLocation.y);
-		});	
+			if (returnToBase) orderDroidLoc(droid, DORDER_MOVE, baseLocation.x, baseLocation.y);
+		});
 		// if (taskForceUnits.length === 0)	debug(`Terminated mission: taskForceID ${md.taskForceID} are all dead.`);
 		
 		state.g.deleteGroup(md.taskForceID);
@@ -753,7 +754,8 @@ class armyEngineering {
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});
 		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, step.derricks);
-		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
+		// A truck that finished its step waits there, so it is the nearest truck for the next step; one pulled out for danger retreats
+		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE, md.missionStatus === MISSION_STATUS.ABORT);
 
 		return md;
 	}
