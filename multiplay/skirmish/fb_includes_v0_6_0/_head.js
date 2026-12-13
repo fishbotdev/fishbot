@@ -124,6 +124,22 @@
  */
 
 /**
+ * Type definitions for a defence site: where one hardpoint covers the derricks within its reach.
+ * @typedef {Object} DefenceSiteObject
+ * @property {string} id
+ * @property {DerrickObject} centre the derrick the hardpoint is built next to
+ * @property {DerrickObject[]} derricks the derricks this site covers (its centre may already belong to an earlier site)
+ */
+
+/**
+ * Type definitions for `worldState.poi.oilSectors`. An 'oil sector' is the smallest group of whole oil clusters and whole defence sites.
+ * @typedef {Object} OilSectorObject
+ * @property {string} id
+ * @property {OilClusterObject[]} clusters nearest to base first
+ * @property {DefenceSiteObject[]} defenceSites
+ */
+
+/**
  * Type definitions for `worldState.poi.bases`.
  * @typedef {Object} PlayerHomeBaseObject
  * @property {string} id
