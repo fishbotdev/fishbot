@@ -1248,9 +1248,9 @@ class CommandCenter {
 			// As with oil capture: a site called off as too dangerous stays off the option list until its
 			// cooldown expires, so the trucks are not sent straight back into the threat which turned them away.
 			// The record was pruned above, so everything left in it is still cooling down.
-			const excludedDerrickIDs = [];
-			excludedDerrickIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs, this.GROUND_FORCE_PARAMETERS.BASE_GUARD_RADIUS);
+			const excludedClusterIDs = [];
+			excludedClusterIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedClusterIDs, this.GROUND_FORCE_PARAMETERS.BASE_GUARD_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 
