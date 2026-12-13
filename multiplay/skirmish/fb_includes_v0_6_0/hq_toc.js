@@ -204,7 +204,7 @@ class TacticalOperationsCenter {
 	 * Prints out a newly assigned construction task, where `task.missionType` matches any one of the search terms in `missionFilter`.
 	 * @param {*} task 
 	 * @param {*} missionID 
-	 * @param {number[]?} missionFilter optional array for mission IDs e.g. [MISSION_TYPE.CONSTRUCT_OIL_DERRICK, MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE]
+	 * @param {number[]?} missionFilter optional array for mission IDs e.g. [MISSION_TYPE.CONSTRUCT_OIL_STEP, MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE]
 	 */
 	#printConstructionDebugOutput(task, missionID, missionFilter=null) {
 		let structureID = '', coordinate = '';
@@ -321,9 +321,6 @@ class TacticalOperationsCenter {
 			*/
 			case MISSION_TYPE.HELP_CONSTRUCT:
 				md = engineering.createHelpConstructTask({missionType: missionType});		
-				break;
-			case MISSION_TYPE.CONSTRUCT_OIL_DERRICK:
-				md = engineering.createBuildDerrickTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});
 				break;
 			case MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE:
 				md = engineering.createBuildBaseStructureTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});		
@@ -492,7 +489,6 @@ class TacticalOperationsCenter {
 				state.fields['adaThreat'][gx][gy] = TEMP_GRID[gx][gy]['adaCount'];
 				state.fields['enemyUnitThreat'][gx][gy] = TEMP_GRID[gx][gy]['enemyDirectFireUnitCount'];				
 				state.fields['enemyStaticDefenceThreat'][gx][gy] = TEMP_GRID[gx][gy]['fixedDefenceCount'];
-				state.fields['unclaimedDerricksInCell'][gx][gy] = grid[gx][gy]['derricks'].length - TEMP_GRID[gx][gy]['claimedDerricks'].length;
 
 				let numFriendlyDerricks = 0, numEnemyDerricks = 0;
 				TEMP_GRID[gx][gy]['claimedDerricks'].forEach(d => {
@@ -536,7 +532,6 @@ class TacticalOperationsCenter {
 		if (false) this.#debugPrintSpatialField(state.fields['enemyUnitThreat'], 'enemyUnitThreat');
 		state.fields['enemyUnitThreat'] = this.#filterField(state.fields['enemyUnitThreat'], numXCells, numYCells);		
 		if (false) this.#debugPrintSpatialField(state.fields['enemyUnitThreat'], 'enemyUnitThreat');
-		if (false) this.#debugPrintSpatialField(state.fields['unclaimedDerricksInCell'], 'unclaimedDerricksInCell');
 		state.fields['controlStability'] = this.#filterField(state.fields['controlStability'], numXCells, numYCells);						
 						
 		if (false) this.#debugPrintSpatialField(state.fields['controlStability'], 'controlStability - BEFORE');

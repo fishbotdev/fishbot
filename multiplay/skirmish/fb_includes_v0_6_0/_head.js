@@ -99,7 +99,6 @@
  * @property {number[][]} enemyUnitThreat
  * @property {number[][]} distanceFromMyBase
  * @property {number[][]} totalDerricksInCell
- * @property {number[][]} unclaimedDerricksInCell
  * @property {number[][]} controlStability
  */
 
@@ -431,7 +430,6 @@ const MISSION_TYPE = {
 
 	// ARMY ENGINEERING
 	HELP_CONSTRUCT: 4000,
-	CONSTRUCT_OIL_DERRICK: 4001,
 	CONSTRUCT_BASE_STRUCTURE: 4002,
 	CONSTRUCT_SINGLE_MODULE: 4003,
 	CONSTRUCT_NEARBY_DEFENCE: 4004,
@@ -444,7 +442,6 @@ const MISSION_TYPE = {
 const CONSTRUCTION_MISSION_TYPES = [
 	// For new missions; remember to change: `translateIntoBuildRequest()` in `hq_g4_construction.js`.
 	MISSION_TYPE.HELP_CONSTRUCT, 
-	MISSION_TYPE.CONSTRUCT_OIL_DERRICK,
 	MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_SINGLE_MODULE,
 	MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,

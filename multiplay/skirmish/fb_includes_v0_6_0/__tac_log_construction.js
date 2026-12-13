@@ -337,61 +337,7 @@ function buildBaseStructure(taskForceID, structureID, x, y) {
 }
 
 /*
-	TAC SOP: CAPTURE SINGLE DERRICK (SIMPLER THAN MULTI-CAPTURE)
-*/
-function buildOilDerrick(taskForceID, structureID, derrickLocation) {
-
-	const trucks = state.g.enumGroup(taskForceID);
-	if (trucks.length === 0) {
-		// debug(`buildOilDerrick(): failed, no trucks`);
-		return {status: MISSION_STATUS.FAILED};
-	}
-
-	// Check if the structure has been built yet
-	let struct = enumRange(derrickLocation.x, derrickLocation.y, 3, ALL_PLAYERS, false).filter(obj => {
-		const lookup = STRUCTURES[obj.name];
-		if (lookup !== undefined) {
-			if (lookup.id === structureID && obj.x === derrickLocation.x && obj.y === derrickLocation.y) {
-				return true;
-			}
-		}
-		return false;
-	});
-
-	// Case 1: Nothing exists yet -> build
-	if (struct.length === 0) {
-		// debug(`buildOilDerrick(): Nothing exists at ${loc.x}, ${loc.y} yet; building...`);
-		trucks.forEach(truck => orderDroidBuild(truck, DORDER_BUILD, structureID, derrickLocation.x, derrickLocation.y));
-		return {status: MISSION_STATUS.IN_PROGRESS};
-	}
-
-	// Case 2a & 2b: Something exists, check if it's under construction. If under construction, help build. Else, report finished.
-	if (struct.length === 1) {
-		const oilDerrick = struct[0];
-
-		if (isEnemy(oilDerrick.player)) {
-			// debug(`buildOilDerrick(): failed, enemy derrick (player ${oilDerrick.player}) at ${derrickLocation.x}, ${derrickLocation.y}`);
-			return {status: MISSION_STATUS.FAILED};
-		}
-
-		if (oilDerrick.status === BUILT) {
-			// debug(`buildOilDerrick(): succeeded, built derrick at ${derrickLocation.x} ${derrickLocation.y}`);
-			return {status: MISSION_STATUS.SUCCEEDED};
-		} else {
-			// debug(`buildOilDerrick(): Continuing to build the derrick at ${loc.x}, ${loc.y}...`);
-			trucks.forEach((truck) => orderDroidObj(truck, DORDER_HELPBUILD, oilDerrick));
-			return {status: MISSION_STATUS.IN_PROGRESS};
-		}
-		
-	}
-
-	debug(`Error: more than 1 struct at (${ derrickLocation.x}, ${derrickLocation.y}). Failing mission`);
-	return {status: MISSION_STATUS.FAILED};		
-
-}
-
-/*
-	TAC SOP: CAPTURE OIL IN SECTOR (BUILD MULTIPLE DERRICKS)
+	TAC SOP: CAPTURE AN OIL STEP (BUILD MULTIPLE DERRICKS)
 */
 function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 

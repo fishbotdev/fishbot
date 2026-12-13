@@ -457,7 +457,6 @@ class worldStateBuilder {
             'enemyUnitThreat': createGridWithZeros(),
             'distanceFromMyBase': createGridWithZeros(),
             'totalDerricksInCell': createGridWithZeros(),
-            'unclaimedDerricksInCell': createGridWithZeros(),
             'controlStability': createGridWithZeros(),
         };
     }

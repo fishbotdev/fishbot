@@ -1153,9 +1153,8 @@ class CommandCenter {
 				// debug(`aborted (${md.id}) @ (~ tileco ${md.gx * cellSize} ${md.gy * cellSize}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
-				// Todo: combine these into a unified concept of 'denied region' rather than keying by sectorID (resolves to derrickID)
-				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_DERRICK ||
-					md.missionType === MISSION_TYPE.CONSTRUCT_OIL_STEP) {
+				// Todo: combine these into a unified concept of 'denied region' rather than keying by sectorID (resolves to an oil step / derrick ID)
+				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_STEP) {
 					abortedOilSectorIDs.push(md.sectorID);
 				} else if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
 					abortedDefenceSectorIDs.push(md.sectorID);
@@ -1181,7 +1180,6 @@ class CommandCenter {
 		this.toc.getActiveConstructionMissions(state).forEach(missionData => {
 			switch(missionData.missionType) {
 				case MISSION_TYPE.CONSTRUCT_OIL_STEP:
-				case MISSION_TYPE.CONSTRUCT_OIL_DERRICK:
 					activeOilCapTaskIDs.push(missionData.sectorID);	
 					activeRemoteMissions.push(missionData);	
 					break;
