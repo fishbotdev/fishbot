@@ -709,8 +709,9 @@ class armyEngineering {
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});
 		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, step.derricks);
-		// A truck that finished its step waits there, so it is the nearest truck for the next step; one pulled out for danger retreats
-		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE, md.missionStatus === MISSION_STATUS.ABORT);
+		// A truck that finished its step stays there, as the nearest truck for the next step
+		const wasAbortedForDanger = () => md.missionStatus === MISSION_STATUS.ABORT;
+		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE, wasAbortedForDanger());
 
 		return md;
 	}

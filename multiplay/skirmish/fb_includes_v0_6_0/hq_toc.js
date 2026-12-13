@@ -127,6 +127,7 @@ class TacticalOperationsCenter {
 
 			// Close aborted missions
 			if (md.missionStatus === MISSION_STATUS.ABORT) {
+				// ceaseOrders() must run before the status is overwritten: some read ABORT to tell an abort from a finish
 				if (md.ceaseOrders != undefined) {
 					md.ceaseOrders();
 				}
