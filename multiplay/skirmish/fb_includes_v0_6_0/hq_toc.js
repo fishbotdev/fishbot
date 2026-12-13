@@ -1067,16 +1067,17 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-     * Adds a newly manufactured droid to its FishBot reserve group, or to the base guard.
+     * Adds a newly manufactured droid to its FishBot reserve group, or to the group its production job was ordered for (base guard / base builders).
 	 * @param {worldState} state
      * @param {DroidObject} droid
      * @param {StructureObject | null} factory the factory which built the droid, if any
      * @returns {number} new groupID
      */
     setNewDroidGroup(state, droid, factory = null) {
-		const IS_BASE_GUARD_JOB = factory != null && 
-								  state.activeProductionJobs.some(job => job.factory.id === factory.id && job.type === DIVISION.BASE_GUARD);
-		const groupID = IS_BASE_GUARD_JOB ? DIVISION.BASE_GUARD : getDroidFbGroupClassification(droid);
+		const DIRECTED_JOB_TYPES = [DIVISION.BASE_GUARD, ENGINEERING.BASE_BUILDER];
+		const directedJob = factory == null ? undefined :
+							state.activeProductionJobs.find(job => job.factory.id === factory.id && DIRECTED_JOB_TYPES.includes(job.type));
+		const groupID = directedJob?.type ?? getDroidFbGroupClassification(droid);
 		state.g.addDroidToGroup({groupID: groupID, droidID: droid.id});
 		return groupID;
 	}
