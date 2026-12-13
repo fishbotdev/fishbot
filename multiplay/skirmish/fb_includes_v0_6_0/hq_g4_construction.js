@@ -84,9 +84,10 @@ class armyEngineering {
 	 * Generates options for constructing defenses near oil derricks.
 	 * @param {worldState} state
 	 * @param {(number | string)[]} excludedDerrickIDs derricks already covered by an active defence-build task, or cooling down after one was called off as dangerous
+	 * @param {number} baseGuardRadius derricks this close to base are left to the base guards
 	 * @returns {Array}
 	 */
-	generateOilDefenceConstructionOptions(state, excludedDerrickIDs) {
+	generateOilDefenceConstructionOptions(state, excludedDerrickIDs, baseGuardRadius) {
 		/*
 		Algorithm:
 		- Seed the derrick grouping with the excluded derricks, so an excluded derrick denies its whole cluster
@@ -132,7 +133,12 @@ class armyEngineering {
 		for (let i=0; i<derricks.length; i++) {
 			const d = derricks[i];
 
-			if (!isReachable[d.x][d.y]) {		
+			if (!isReachable[d.x][d.y]) {
+				continue;
+			}
+
+			const IS_GUARDED_BY_BASE_GUARDS = distSq(d.x, baseLocation.x, d.y, baseLocation.y) <= baseGuardRadius ** 2;
+			if (IS_GUARDED_BY_BASE_GUARDS) {
 				continue;
 			}
 

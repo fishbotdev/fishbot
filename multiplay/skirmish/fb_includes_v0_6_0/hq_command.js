@@ -1250,7 +1250,7 @@ class CommandCenter {
 			// The record was pruned above, so everything left in it is still cooling down.
 			const excludedDerrickIDs = [];
 			excludedDerrickIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs);
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs, this.GROUND_FORCE_PARAMETERS.BASE_GUARD_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 
