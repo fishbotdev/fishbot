@@ -81,14 +81,14 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates options for defending oil clusters: one hardpoint per site, contested and clustered derricks first, then the farthest from base.
+	 * Generates options for building a hardpoint at each oil sector's defence sites: contested and well-filled sites first, then the farthest from base.
 	 * @param {worldState} state
-	 * @param {(number | string)[]} excludedClusterIDs clusters with an active defence-build task, or cooling down after one was called off as dangerous
-	 * @param {number} baseGuardRadius derricks this close to base are left to the base guards
+	 * @param {(number | string)[]} excludedSiteIDs defence sites with an active defence-build task, or cooling down after one was called off as dangerous
+	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: enemy units, defences and derricks within this many tiles count
 	 * @returns {Array}
 	 */
-	generateOilDefenceConstructionOptions(state, excludedClusterIDs, baseGuardRadius, siteRadius) {
+	generateOilDefenceConstructionOptions(state, excludedSiteIDs, baseGuardRadius, siteRadius) {
 		const controlStability = state.fields.controlStability;
 
 		const MAX_CONTROL = 5;
@@ -99,10 +99,11 @@ class armyEngineering {
 		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
 
 		/**
-		 * Returns how much a derrick wants a defence (+1 contested, +1 clustered), or -1 if it should not get one.
-		 * @param {DerrickObject} d
+		 * Returns how much a defence site wants a hardpoint (+1 contested, +1 covering 2+ derricks, +1 covering 4+), or -1 if it should not get one.
+		 * @param {DefenceSiteObject} site
 		 */
-		const scoreSite = d => {
+		const scoreSite = site => {
+			const d = site.centre;
 			const IS_GUARDED_BY_BASE_GUARDS = distSq(d.x, baseLocation.x, d.y, baseLocation.y) <= baseGuardRadius ** 2;
 			const IS_HELD_BY_ENEMY = controlStability[d.gx][d.gy] <= -MAX_CONTROL;
 			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return -1;
@@ -115,29 +116,21 @@ class armyEngineering {
 			const IS_SAFELY_HELD = controlStability[d.gx][d.gy] >= MAX_CONTROL && !HAS_ENEMY_DERRICK_NEARBY;
 			if (HAS_ENEMY_UNITS_NEARBY || HAS_DEFENCE_NEARBY || IS_SAFELY_HELD) return -1;
 
-			const IS_CONTESTED = tileIsBurning(d.x, d.y) || HAS_ENEMY_DERRICK_NEARBY;
-			const IS_CLUSTERED = d.nearbyOilCount >= 2;
-			return Number(IS_CONTESTED) + Number(IS_CLUSTERED);
+			const IS_CONTESTED = site.derricks.some(member => tileIsBurning(member.x, member.y)) || HAS_ENEMY_DERRICK_NEARBY;
+			return Number(IS_CONTESTED) + Number(site.derricks.length >= 2) + Number(site.derricks.length >= 4);
 		};
 
-		const byPriority = (p, q) => q.score - p.score || q.derrick.pathStepsFromBase - p.derrick.pathStepsFromBase;
-
-		// One site per cluster: its best derrick
-		const sites = [];
-		state.poi.oilClusters.forEach(cluster => {
-			if (excludedClusterIDs.includes(cluster.id)) return;
-
-			const candidates = cluster.derricks.map(d => ({'clusterID': cluster.id, 'derrick': d, 'score': scoreSite(d)})).filter(c => c.score >= 0);
-			if (candidates.length > 0) {
-				sites.push(candidates.sort(byPriority)[0]);
-			}
-		});
-
-		return sites.sort(byPriority).map(site => this.translateIntoBuildRequest({
-			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
-			structureData: STRUCTURES["Assault Gun Hardpoint"],
-			payload: {id: site.clusterID, x: site.derrick.x, y: site.derrick.y}
-		}));
+		return state.poi.oilSectors
+			.flatMap(sector => sector.defenceSites)
+			.filter(site => !excludedSiteIDs.includes(site.id))
+			.map(site => ({'site': site, 'score': scoreSite(site)}))
+			.filter(option => option.score >= 0)
+			.sort((p, q) => q.score - p.score || q.site.centre.pathStepsFromBase - p.site.centre.pathStepsFromBase)
+			.map(({site}) => this.translateIntoBuildRequest({
+				missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
+				structureData: STRUCTURES["Assault Gun Hardpoint"],
+				payload: {id: site.id, x: site.centre.x, y: site.centre.y}
+			}));
 	}
 
 	/**

@@ -36,7 +36,7 @@
  * @property {Function} ceaseOrders		Mission cleanup callback
  * @property {number} timeStarted		= `gameTime` at mission start
  * @property {number} timeCompleted
- * @property {string} regionID			Position parameter: id of the oil cluster / location the mission targets
+ * @property {string} regionID			Position parameter: id of the oil cluster / defence site / location the mission targets
  * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 grid system)
  * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
  * @property {number} [x]				Position parameter: the defended derrick's tile x (defence missions only)
@@ -112,7 +112,6 @@
  * @property {number} gy
  * @property {boolean} isClaimed
  * @property {number | undefined} playerID
- * @property {number} nearbyOilCount oil positions within 9 tiles (straight line), itself included
  * @property {number} pathStepsFromBase ground path steps from base; Infinity if unreachable
  */
 
