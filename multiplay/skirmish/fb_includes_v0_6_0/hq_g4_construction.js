@@ -71,9 +71,9 @@ class armyEngineering {
 		state.poi.oilClusters.forEach(cluster => {
 			if (excludedClusterIDs.includes(cluster.id)) return;
 
-			const safeDerricks = cluster.derricks.filter(isCapturable);
-			if (safeDerricks.length > 0) {
-				options.push(createOilClusterCaptureRequest(cluster.id, safeDerricks));
+			const capturableDerricks = cluster.derricks.filter(isCapturable);
+			if (capturableDerricks.length > 0) {
+				options.push(createOilClusterCaptureRequest(cluster.id, capturableDerricks));
 			}
 		});
 
