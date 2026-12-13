@@ -67,7 +67,9 @@ def get_top_priority_category(brigade_composition):
 
     brigade_scores = {}
     for category, qty in brigade_composition.items():
-        norm_deficit = (FISHBOT_BRIGADE_COMPOSITION[category] - qty) / FISHBOT_BRIGADE_COMPOSITION[category]
+        max_units = FISHBOT_BRIGADE_COMPOSITION[category]
+        IS_CATEGORY_DISABLED = max_units <= 0
+        norm_deficit = 0 if IS_CATEGORY_DISABLED else (max_units - qty) / max_units
         brigade_scores[category] = WEIGHTS[category] * norm_deficit
 
     sorted_dict = dict(sorted(brigade_scores.items(), key=lambda item: item[1], reverse=True))
