@@ -128,6 +128,8 @@
  * @property {string} id
  * @property {DerrickObject} centre the derrick the hardpoint is built next to
  * @property {DerrickObject[]} derricks the derricks this site covers (its centre may already belong to an earlier site)
+ * @property {number} x build point: the middle of its derricks if they share a cluster, else the centre
+ * @property {number} y
  */
 
 /**

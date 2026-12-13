@@ -112,17 +112,18 @@ class armyEngineering {
 		 * @param {DefenceSiteObject} site
 		 */
 		const scoreSite = site => {
-			const d = site.centre;
-			const IS_GUARDED_BY_BASE_GUARDS = distSq(d.x, baseLocation.x, d.y, baseLocation.y) <= baseGuardRadius ** 2;
-			const IS_HELD_BY_ENEMY = controlStability[d.gx][d.gy] <= -MAX_CONTROL;
+			const gx = Math.floor(site.x / state.grid.cellSize);
+			const gy = Math.floor(site.y / state.grid.cellSize);
+			const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= baseGuardRadius ** 2;
+			const IS_HELD_BY_ENEMY = controlStability[gx][gy] <= -MAX_CONTROL;
 			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return -1;
 
 			// Intent: enumRange is used as this offers better granularity compared to directly accessing the grid
-			const nearby = state.grid.enumRangeLazy(d.x, d.y, siteRadius, true, true);
+			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
 			const HAS_ENEMY_UNITS_NEARBY = nearby['targetUnits'].some(unit => unit.flags & ENEMY_LAND_UNITS);
 			const HAS_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence) || nearby['targetStructures'].some(isBuiltDefence);
 			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
-			const IS_SAFELY_HELD = controlStability[d.gx][d.gy] >= MAX_CONTROL && !HAS_ENEMY_DERRICK_NEARBY;
+			const IS_SAFELY_HELD = controlStability[gx][gy] >= MAX_CONTROL && !HAS_ENEMY_DERRICK_NEARBY;
 			if (HAS_ENEMY_UNITS_NEARBY || HAS_DEFENCE_NEARBY || IS_SAFELY_HELD) return -1;
 
 			const IS_CONTESTED = site.derricks.some(member => tileIsBurning(member.x, member.y)) || HAS_ENEMY_DERRICK_NEARBY;
@@ -138,7 +139,7 @@ class armyEngineering {
 			.map(({site}) => this.translateIntoBuildRequest({
 				missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
 				structureData: STRUCTURES["Assault Gun Hardpoint"],
-				payload: {id: site.id, x: site.centre.x, y: site.centre.y}
+				payload: {id: site.id, x: site.x, y: site.y, fallback: {x: site.centre.x, y: site.centre.y}}
 			}));
 	}
 
@@ -713,7 +714,7 @@ class armyEngineering {
 
 	/**
 	 * Creates a task to build one defensive structure near a specified location.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires the `.x` and `.y` properties.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires `.x` and `.y`; its optional `.fallback` ({x, y}) is tried if nothing can be built near them.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildNearbyDefenceTask({missionType, buildTask, tickUID}) {
@@ -740,6 +741,9 @@ class armyEngineering {
 		}
 
 		let preferredLoc = pickStructLocation3(buildTask.structureID, x, y);
+		if (preferredLoc === undefined && site.fallback !== undefined) {
+			preferredLoc = pickStructLocation3(buildTask.structureID, site.fallback.x, site.fallback.y);
+		}
 		if (preferredLoc === undefined) {
 			warn(`createBuildNearbyDefenceTask / pickStructLocation3(): could not find a valid location near (${x}, ${y}).`);
 			return undefined;
