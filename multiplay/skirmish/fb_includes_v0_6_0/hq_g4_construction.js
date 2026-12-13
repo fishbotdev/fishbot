@@ -61,21 +61,19 @@ class armyEngineering {
 
 		// it is "< 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
 		const isCapturable = (d) => !d.isClaimed && enemyStaticDefenceThreat[d.gx][d.gy] === 0 && enemyUnitThreat[d.gx][d.gy] < 1;
-		const createOilClusterCaptureRequest = (c, derricks) => this.translateIntoBuildRequest({
+		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 			structureData: STRUCTURES["Oil Derrick"],
-			payload: {id: c.id, derricks}
+			payload: {id: clusterID, derricks: capturableDerricks}
 		});
 
 		const options = [];
 		state.poi.oilClusters.forEach(cluster => {
 			if (excludedClusterIDs.includes(cluster.id)) return;
 
-			// Filtering by isCapturable means that only derricks which are currently safe are scheduled.
-			// The derrick task itself is still keyed by the clusterID though!
-			const capturableDerricks = cluster.derricks.filter(isCapturable);
-			if (capturableDerricks.length > 0) {
-				options.push(createOilClusterCaptureRequest(cluster, capturableDerricks));
+			const safeDerricks = cluster.derricks.filter(isCapturable);
+			if (safeDerricks.length > 0) {
+				options.push(createOilClusterCaptureRequest(cluster.id, safeDerricks));
 			}
 		});
 
