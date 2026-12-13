@@ -97,7 +97,6 @@
  * @property {number[][]} adaThreat
  * @property {number[][]} enemyStaticDefenceThreat
  * @property {number[][]} enemyUnitThreat
- * @property {number[][]} distanceFromMyBase
  * @property {number[][]} controlStability
  */
 

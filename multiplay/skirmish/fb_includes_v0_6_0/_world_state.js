@@ -455,7 +455,6 @@ class worldStateBuilder {
             'adaThreat': createGridWithZeros(),
             'enemyStaticDefenceThreat': createGridWithZeros(),
             'enemyUnitThreat': createGridWithZeros(),
-            'distanceFromMyBase': createGridWithZeros(),
             'controlStability': createGridWithZeros(),
         };
     }
