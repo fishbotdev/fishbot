@@ -452,7 +452,7 @@ function getPathStepsToDerricks(mapData, x, y, maxSteps) {
 			const idx = ny * mapWidth + nx;
 			if (nx < 0 || ny < 0 || nx >= mapWidth || ny >= mapHeight || steps.has(idx)) continue;
 
-			// Derrick tiles are not walkable, but are passable here so a packed cluster is not split by its own derricks
+			// Despite being non-walkable, adjacent derricks should be counted.
 			if (!isWalkable[nx][ny] && !isDerrickPosition[nx][ny]) continue;
 
 			steps.set(idx, s + 1);

@@ -113,7 +113,7 @@
  */
 
 /**
- * Type definitions for `worldState.poi.oilSteps`: a group of 1-5 derricks captured by one truck.
+ * Type definitions for `worldState.poi.oilSteps`. An 'oil step' is a group of 1-5 derricks intended to be captured by one truck.
  * @typedef {Object} OilStepObject
  * @property {string} id
  * @property {DerrickObject[]} derricks in build order (nearest to base first)
