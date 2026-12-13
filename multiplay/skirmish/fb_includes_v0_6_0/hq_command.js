@@ -46,6 +46,7 @@ class CommandCenter {
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
 		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
 		this.hasFilledBaseGuardOnce = false;		// once true, base guards are replaced only while the army can spare them
+		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
 
 		// Intelligence parameters
 		this.TARGET_SEARCH_RADIUS = 25;				// how many tiles away from the brigadeLocation to look for enemies (impacts computational performance)
@@ -1485,13 +1486,21 @@ class CommandCenter {
 		}
 
 		// Run production
-		let trucksInProduction = activeProductionJobs.filter(job => job.type === ENGINEERING.ENGINEERING_RESERVE).length;
+		let trucksInProduction = activeProductionJobs.filter(job => job.type === ENGINEERING.ENGINEERING_RESERVE || job.type === ENGINEERING.BASE_BUILDER).length;
 		let baseGuardsQueued = state.g.groupSize(DIVISION.BASE_GUARD) + activeProductionJobs.filter(job => job.type === DIVISION.BASE_GUARD).length;
 		const DEBUG_PRODUCTION = false;
 
 		// Note: for now, we will directly call the tactical level functions
 		for (let i=0; i<idleCyborgFactories.length; i++) {
 			const f = idleCyborgFactories[i];
+
+			if (!this.hasOrderedBaseBuilderEngineer && produceCombatEngineer(f)) {
+				if (DEBUG_PRODUCTION) deb(`produced base builder Combat Engineer`);
+				this.toc.addToActiveProductionJobs(state, {'factory': f, 'type': ENGINEERING.BASE_BUILDER});
+				this.hasOrderedBaseBuilderEngineer = true;
+				trucksInProduction += 1;
+				continue;
+			}
 
 			if (SHOULD_PRODUCE_TRUCK_CYBORGS && trucksInProduction < MAX_TRUCKS_THIS_TICK) {
 				if (DEBUG_PRODUCTION) deb(`produced Combat Engineer`);

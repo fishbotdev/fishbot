@@ -191,13 +191,14 @@ function eventStartLevel() {
 
 	hq.initialise(state);
 
-	// Assign trucks to relevant groups & start construction tasks immediately
+	// Assign trucks to relevant groups
 	const initialTrucks = enumDroid(me, DROID_CONSTRUCT);
-	const MAX_BASE_BUILDERS = 3;
+	const INITIAL_BASE_BUILDER_COUNT = 2;
+
 	initialTrucks.forEach((droid, idx) => {
 		// From NullBot: apparently trucks can sometimes get stuck when a building is placed on top of them, so the next line is here to prevent that.
-		orderDroidLoc(droid, DORDER_MOVE, droid.x - 1, droid.y - 1);		
-		if (idx < MAX_BASE_BUILDERS) {
+		orderDroidLoc(droid, DORDER_MOVE, droid.x - 1, droid.y - 1);
+		if (idx < INITIAL_BASE_BUILDER_COUNT) {
 			state.g.addDroidToGroup({groupID: ENGINEERING.BASE_BUILDER, droidID: droid.id});
 		} else {
 			state.g.addDroidToGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
