@@ -50,7 +50,7 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates one capture option per oil cluster with open derricks, nearest cluster (by ground path from base) first.
+	 * Generates one capture option per oil cluster with open derricks, nearest (by ground path from base) first, but bigger sectors promoted one place.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
 	 * @returns {Array}
@@ -67,17 +67,26 @@ class armyEngineering {
 			payload: {id: clusterID, derricks: capturableDerricks}
 		});
 
-		const options = [];
+		const openClusters = [];
 		state.poi.oilClusters.forEach(cluster => {
 			if (excludedClusterIDs.includes(cluster.id)) return;
 
 			const capturableDerricks = cluster.derricks.filter(isCapturable);
 			if (capturableDerricks.length > 0) {
-				options.push(createOilClusterCaptureRequest(cluster.id, capturableDerricks));
+				openClusters.push({'id': cluster.id, 'derricks': capturableDerricks});
 			}
 		});
 
-		return options;
+		// A cluster in a sector of more clusters (e.g. half of a 4-oil group) moves up one place, above the cluster before it
+		const sectorSizeOf = new Map(state.poi.oilSectors.flatMap(sector => sector.clusters.map(cluster => [cluster.id, sector.clusters.length])));
+		for (let i = 1; i < openClusters.length; i++) {
+			const IS_IN_BIGGER_SECTOR = sectorSizeOf.get(openClusters[i].id) > sectorSizeOf.get(openClusters[i - 1].id);
+			if (IS_IN_BIGGER_SECTOR) {
+				[openClusters[i - 1], openClusters[i]] = [openClusters[i], openClusters[i - 1]];
+			}
+		}
+
+		return openClusters.map(cluster => createOilClusterCaptureRequest(cluster.id, cluster.derricks));
 	}
 
 	/**
