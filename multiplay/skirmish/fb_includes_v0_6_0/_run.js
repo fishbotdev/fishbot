@@ -193,8 +193,7 @@ function eventStartLevel() {
 
 	// Assign trucks to relevant groups
 	const initialTrucks = enumDroid(me, DROID_CONSTRUCT);
-
-	const INITIAL_BASE_BUILDER_COUNT = Math.max(2, initialTrucks.length - 1);	// At least one starting truck always goes to oil capture
+	const INITIAL_BASE_BUILDER_COUNT = 2;
 
 	initialTrucks.forEach((droid, idx) => {
 		// From NullBot: apparently trucks can sometimes get stuck when a building is placed on top of them, so the next line is here to prevent that.
