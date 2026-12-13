@@ -36,9 +36,9 @@
  * @property {Function} ceaseOrders		Mission cleanup callback
  * @property {number} timeStarted		= `gameTime` at mission start
  * @property {number} timeCompleted
- * @property {string} sectorID			Position parameter: (v0.3.0 sector system / object uid)
- * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 sector system)
- * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 sector system)
+ * @property {string} regionID			Position parameter: id of the oil cluster / derrick / location the mission targets
+ * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 grid system)
+ * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
  */
 
 /**
@@ -97,9 +97,6 @@
  * @property {number[][]} adaThreat
  * @property {number[][]} enemyStaticDefenceThreat
  * @property {number[][]} enemyUnitThreat
- * @property {number[][]} distanceFromMyBase
- * @property {number[][]} totalDerricksInCell
- * @property {number[][]} unclaimedDerricksInCell
  * @property {number[][]} controlStability
  */
 
@@ -113,6 +110,13 @@
  * @property {number} gy
  * @property {boolean} isClaimed
  * @property {number | undefined} playerID
+ */
+
+/**
+ * Type definitions for `worldState.poi.oilClusters`. An 'oil cluster' is a group of 1-5 derricks intended to be captured by one truck.
+ * @typedef {Object} OilClusterObject
+ * @property {string} id
+ * @property {DerrickObject[]} derricks in build order (nearest to base first)
  */
 
 /**
@@ -340,7 +344,7 @@
  * @property {number} MAX_PARALLEL_OIL_CAP_TASKS
  * @property {number} MAX_PARALLEL_DEFENCE_BUILD_TASKS
  * @property {number} MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS
- * @property {number} ABORTED_SECTOR_COOLDOWN_MS
+ * @property {number} ABORTED_REGION_COOLDOWN_MS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
  * @property {number} MAX_VTOL_REARMING_PADS 
@@ -424,11 +428,10 @@ const MISSION_TYPE = {
 
 	// ARMY ENGINEERING
 	HELP_CONSTRUCT: 4000,
-	CONSTRUCT_OIL_DERRICK: 4001,
 	CONSTRUCT_BASE_STRUCTURE: 4002,
 	CONSTRUCT_SINGLE_MODULE: 4003,
 	CONSTRUCT_NEARBY_DEFENCE: 4004,
-	CONSTRUCT_ALL_DERRICKS_IN_SECTOR: 4005,
+	CONSTRUCT_OIL_CLUSTER: 4005,
 	CONSTRUCT_AUTO_DETECT_BY_STRUCTURE: 4006,
 	CONSTRUCT_REPAIR_CENTER: 4007,
 	DEMOLISH_REPAIR_CENTER: 4008,
@@ -437,11 +440,10 @@ const MISSION_TYPE = {
 const CONSTRUCTION_MISSION_TYPES = [
 	// For new missions; remember to change: `translateIntoBuildRequest()` in `hq_g4_construction.js`.
 	MISSION_TYPE.HELP_CONSTRUCT, 
-	MISSION_TYPE.CONSTRUCT_OIL_DERRICK,
 	MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_SINGLE_MODULE,
 	MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
-	MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR,
+	MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 	MISSION_TYPE.CONSTRUCT_AUTO_DETECT_BY_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_REPAIR_CENTER,
 	MISSION_TYPE.DEMOLISH_REPAIR_CENTER

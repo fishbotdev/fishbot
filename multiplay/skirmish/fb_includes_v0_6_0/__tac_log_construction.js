@@ -337,61 +337,7 @@ function buildBaseStructure(taskForceID, structureID, x, y) {
 }
 
 /*
-	TAC SOP: CAPTURE SINGLE DERRICK (SIMPLER THAN MULTI-CAPTURE)
-*/
-function buildOilDerrick(taskForceID, structureID, derrickLocation) {
-
-	const trucks = state.g.enumGroup(taskForceID);
-	if (trucks.length === 0) {
-		// debug(`buildOilDerrick(): failed, no trucks`);
-		return {status: MISSION_STATUS.FAILED};
-	}
-
-	// Check if the structure has been built yet
-	let struct = enumRange(derrickLocation.x, derrickLocation.y, 3, ALL_PLAYERS, false).filter(obj => {
-		const lookup = STRUCTURES[obj.name];
-		if (lookup !== undefined) {
-			if (lookup.id === structureID && obj.x === derrickLocation.x && obj.y === derrickLocation.y) {
-				return true;
-			}
-		}
-		return false;
-	});
-
-	// Case 1: Nothing exists yet -> build
-	if (struct.length === 0) {
-		// debug(`buildOilDerrick(): Nothing exists at ${loc.x}, ${loc.y} yet; building...`);
-		trucks.forEach(truck => orderDroidBuild(truck, DORDER_BUILD, structureID, derrickLocation.x, derrickLocation.y));
-		return {status: MISSION_STATUS.IN_PROGRESS};
-	}
-
-	// Case 2a & 2b: Something exists, check if it's under construction. If under construction, help build. Else, report finished.
-	if (struct.length === 1) {
-		const oilDerrick = struct[0];
-
-		if (isEnemy(oilDerrick.player)) {
-			// debug(`buildOilDerrick(): failed, enemy derrick (player ${oilDerrick.player}) at ${derrickLocation.x}, ${derrickLocation.y}`);
-			return {status: MISSION_STATUS.FAILED};
-		}
-
-		if (oilDerrick.status === BUILT) {
-			// debug(`buildOilDerrick(): succeeded, built derrick at ${derrickLocation.x} ${derrickLocation.y}`);
-			return {status: MISSION_STATUS.SUCCEEDED};
-		} else {
-			// debug(`buildOilDerrick(): Continuing to build the derrick at ${loc.x}, ${loc.y}...`);
-			trucks.forEach((truck) => orderDroidObj(truck, DORDER_HELPBUILD, oilDerrick));
-			return {status: MISSION_STATUS.IN_PROGRESS};
-		}
-		
-	}
-
-	debug(`Error: more than 1 struct at (${ derrickLocation.x}, ${derrickLocation.y}). Failing mission`);
-	return {status: MISSION_STATUS.FAILED};		
-
-}
-
-/*
-	TAC SOP: CAPTURE OIL IN SECTOR (BUILD MULTIPLE DERRICKS)
+	TAC SOP: BUILD MULTIPLE DERRICKS
 */
 function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 
@@ -403,6 +349,7 @@ function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 
 	let totalDerrickCount = derrickLocations.length;
 	let failedAttempts = 0, successfulAttempts = 0;
+	let isBusy = false, firstBurningLoc = undefined;
 
 	for (let i=0; i<derrickLocations.length; i++) {
 		const loc = derrickLocations[i];
@@ -422,8 +369,13 @@ function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 
 		// Case 1: Nothing exists yet -> build
 		if (struct.length === 0) {
+			if (tileIsBurning(loc.x, loc.y)) {
+				if (firstBurningLoc === undefined) firstBurningLoc = loc;
+				continue;
+			}
 			// debug(`buildMultipleOilDerricks(): Nothing exists at ${loc.x}, ${loc.y} yet; building...`);
 			trucks.forEach(truck => orderDroidBuild(truck, DORDER_BUILD, structureID, loc.x, loc.y));
+			isBusy = true;
 			break;
 		}
 
@@ -442,10 +394,16 @@ function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 				} else {
 					// debug(`buildMultipleOilDerricks(): Continuing to build the structure at ${loc.x}, ${loc.y}...`);
 					trucks.forEach((truck) => orderDroidObj(truck, DORDER_HELPBUILD, oilDerrick));
+					isBusy = true;
 					break;
 				}
 			}
 		}
+	}
+
+	// Only burning derricks are left: keep ordering the first one, as before burning derricks were skipped
+	if (!isBusy && firstBurningLoc !== undefined) {
+		trucks.forEach(truck => orderDroidBuild(truck, DORDER_BUILD, structureID, firstBurningLoc.x, firstBurningLoc.y));
 	}
 
 	// debug(`buildMultipleOilDerricks(): success: ${successfulAttempts}, failure: ${failedAttempts}, totalCount: ${totalDerrickCount}`);

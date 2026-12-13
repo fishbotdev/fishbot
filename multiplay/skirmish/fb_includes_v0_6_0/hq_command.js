@@ -123,7 +123,7 @@ class CommandCenter {
 			MAX_PARALLEL_OIL_CAP_TASKS: 4,
 			MAX_PARALLEL_DEFENCE_BUILD_TASKS: 1,
 			MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS: 1,
-			ABORTED_SECTOR_COOLDOWN_MS: 30000,		// how long a sector aborted as dangerous stays off the option list
+			ABORTED_REGION_COOLDOWN_MS: 30000,		// how long a region aborted as dangerous stays off the option list
 
 			// Structure limits
 			DYNAMIC_POWER_GENERATOR_CAP: 2,
@@ -1106,7 +1106,7 @@ class CommandCenter {
 	 * This function aborts active construction missions where conditions at the build site have become too dangerous.
 	 * @param {worldState} state
 	 * @param {Array} activeRemoteMissions
-	 * @returns {{abortedOilSectorIDs: (number | string)[], abortedDefenceSectorIDs: (number | string)[]}} the sectorIDs aborted, split by task type
+	 * @returns {{abortedOilRegionIDs: (number | string)[], abortedDefenceRegionIDs: (number | string)[]}} the regionIDs aborted, split by task type
 	 */
 	#abortDangerousConstructionTasks(state, activeRemoteMissions) {
 		const cellSize = state.grid.cellSize;
@@ -1115,9 +1115,9 @@ class CommandCenter {
 		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
 
 		/** @type {(number | string)[]} */
-		const abortedOilSectorIDs = [];
+		const abortedOilRegionIDs = [];
 		/** @type {(number | string)[]} */
-		const abortedDefenceSectorIDs = [];
+		const abortedDefenceRegionIDs = [];
 
 		// New mission planning system has implemented .gx, .gy grid references for all missions
 		// This allows the following algorithm:
@@ -1130,7 +1130,7 @@ class CommandCenter {
 			const TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(truck => {
 				const gx = Math.floor(truck.x / cellSize); 
 				const gy = Math.floor(truck.y / cellSize);
-				enemyUnitThreat[gx][gy] >= 1;
+				return enemyUnitThreat[gx][gy] >= 1;
 			});
 			const SITE_IS_SAFE = enemyUnitThreat[md.gx][md.gy] < 1 && enemyStaticDefenceThreat[md.gx][md.gy] === 0;
 			if (SITE_IS_SAFE && !TRUCK_CURRENTLY_IN_DANGER) {
@@ -1153,17 +1153,16 @@ class CommandCenter {
 				// debug(`aborted (${md.id}) @ (~ tileco ${md.gx * cellSize} ${md.gy * cellSize}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
-				// Todo: combine these into a unified concept of 'denied region' rather than keying by sectorID (resolves to derrickID)
-				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_DERRICK ||
-					md.missionType === MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR) {
-					abortedOilSectorIDs.push(md.sectorID);
+				// Todo: unify the oil and defence records into one 'denied region' record (regionID resolves to an oil cluster / derrick ID)
+				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_CLUSTER) {
+					abortedOilRegionIDs.push(md.regionID);
 				} else if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
-					abortedDefenceSectorIDs.push(md.sectorID);
+					abortedDefenceRegionIDs.push(md.regionID);
 				}
 			}
 		});
 
-		return {abortedOilSectorIDs: abortedOilSectorIDs, abortedDefenceSectorIDs: abortedDefenceSectorIDs};
+		return {abortedOilRegionIDs: abortedOilRegionIDs, abortedDefenceRegionIDs: abortedDefenceRegionIDs};
 	}
 
 	/**
@@ -1180,9 +1179,8 @@ class CommandCenter {
 
 		this.toc.getActiveConstructionMissions(state).forEach(missionData => {
 			switch(missionData.missionType) {
-				case MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR:
-				case MISSION_TYPE.CONSTRUCT_OIL_DERRICK:
-					activeOilCapTaskIDs.push(missionData.sectorID);	
+				case MISSION_TYPE.CONSTRUCT_OIL_CLUSTER:
+					activeOilCapTaskIDs.push(missionData.regionID);	
 					activeRemoteMissions.push(missionData);	
 					break;
 				case MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE:
@@ -1190,19 +1188,19 @@ class CommandCenter {
 					activeBaseBuildTasks.push(missionData);	
 					break;
 				case MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE:
-					activeDefenceBuildTaskIDs.push(missionData.sectorID);	
+					activeDefenceBuildTaskIDs.push(missionData.regionID);	
 					activeRemoteMissions.push(missionData);
 					break;
 				case MISSION_TYPE.CONSTRUCT_REPAIR_CENTER:
 				case MISSION_TYPE.DEMOLISH_REPAIR_CENTER:
-					activeRepairCenterBuildTaskIDs.push(missionData.sectorID);		// should follow different cancellation logic
+					activeRepairCenterBuildTaskIDs.push(missionData.regionID);		// should follow different cancellation logic
 					break;
 				default:
 					// Ignore missions like default mission "HELP_CONSTRUCT"
 			}
 		});
 		
-		const abortedSectors = this.#abortDangerousConstructionTasks(state, activeRemoteMissions);
+		const abortedRegions = this.#abortDangerousConstructionTasks(state, activeRemoteMissions);
 
 		// Command then terminates, if there are no available trucks this tick (avoids expensive planning tasks)
 		const trucksUnavailable = (state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).length === 0) && 
@@ -1213,7 +1211,7 @@ class CommandCenter {
 		const WORLD_UNCHANGED_SINCE_LAST_PLAN = (state.grid.lastUpdatedAt === state.constructionPlannedAt);
 		const SHOULD_PLAN_REMOTE_CONSTRUCTION = !trucksUnavailable && !WORLD_UNCHANGED_SINCE_LAST_PLAN;
 
-		this.toc.updateConstructionPlanningRecord(state, abortedSectors, SHOULD_PLAN_REMOTE_CONSTRUCTION, this.CONSTRUCTION_PARAMETERS.ABORTED_SECTOR_COOLDOWN_MS);
+		this.toc.updateConstructionPlanningRecord(state, abortedRegions, SHOULD_PLAN_REMOTE_CONSTRUCTION, this.CONSTRUCTION_PARAMETERS.ABORTED_REGION_COOLDOWN_MS);
 
 		if (trucksUnavailable) {
 			return;
@@ -1237,10 +1235,10 @@ class CommandCenter {
 		const oilCapDeficit = this.CONSTRUCTION_PARAMETERS.MAX_PARALLEL_OIL_CAP_TASKS - activeOilCapTaskIDs.length;
 		if (oilCapDeficit > 0) {
 			// The record was pruned above, so everything left in it is still cooling down.
-			const excludedSectorIDs = [];
-			excludedSectorIDs.push(...activeOilCapTaskIDs, ...state.abortedOilSectors.keys());
-			const sectorOilCapTasks = engineering.generateOilCaptureOptions(state, excludedSectorIDs);
-			approvedConstructionTasks.push(...sectorOilCapTasks.slice(0, oilCapDeficit));
+			const excludedRegionIDs = [];
+			excludedRegionIDs.push(...activeOilCapTaskIDs, ...state.abortedOilRegions.keys());
+			const oilCapTasks = engineering.generateOilCaptureOptions(state, excludedRegionIDs);
+			approvedConstructionTasks.push(...oilCapTasks.slice(0, oilCapDeficit));
 		}
 	
 		// DERRICK DEFENCES
@@ -1250,9 +1248,9 @@ class CommandCenter {
 			// cooldown expires, so the trucks are not sent straight back into the threat which turned them away.
 			// The record was pruned above, so everything left in it is still cooling down.
 			const excludedDerrickIDs = [];
-			excludedDerrickIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceSectors.keys());
-			const sectorDefenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs);
-			approvedConstructionTasks.push(...sectorDefenceTasks.slice(0, fortificationDeficit));
+			excludedDerrickIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs);
+			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 
 		// LOCAL REPAIR CENTERS
