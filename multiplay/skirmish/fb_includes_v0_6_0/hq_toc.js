@@ -241,38 +241,38 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-	 * Prunes expired entries from an aborted-sector record, then records the sectors called off this tick.
+	 * Prunes expired entries from an aborted-region record, then records the regions called off this tick.
 	 * Everything left in the record afterwards is still cooling down.
-	 * @param {Map<number | string, number>} record Map from `sectorID` to the `gameTime` it was called off.
-	 * @param {(number | string)[]} abortedSectorIDs Sectors called off as dangerous this tick.
-	 * @param {number} cooldownMs How long an aborted sector stays off the option list.
+	 * @param {Map<number | string, number>} record Map from `regionID` to the `gameTime` it was called off.
+	 * @param {(number | string)[]} abortedRegionIDs Regions called off as dangerous this tick.
+	 * @param {number} cooldownMs How long an aborted region stays off the option list.
 	 * @returns {void}
 	 */
-	#updateAbortedSectorRecord(record, abortedSectorIDs, cooldownMs) {
-		record.forEach((abortedAt, sectorID) => {
+	#updateAbortedRegionRecord(record, abortedRegionIDs, cooldownMs) {
+		record.forEach((abortedAt, regionID) => {
 			if (gameTime - abortedAt >= cooldownMs) {
-				record.delete(sectorID);
+				record.delete(regionID);
 			}
 		});
 
-		abortedSectorIDs.forEach(sectorID => record.set(sectorID, gameTime));
+		abortedRegionIDs.forEach(regionID => record.set(regionID, gameTime));
 	}
 
 	/**
-	 * Writes back what a construction tick learned about remote construction planning: the sectors called off
+	 * Writes back what a construction tick learned about remote construction planning: the regions called off
 	 * as too dangerous (oil capture and derrick defences are recorded separately, as a defence mission reuses
-	 * the derrick's ID as its sectorID), and whether a planning pass ran.
+	 * the derrick's ID as its regionID), and whether a planning pass ran.
 	 * @param {worldState} state
-	 * @param {Object} abortedSectors Sectors called off as dangerous this tick.
-	 * @param {(number | string)[]} abortedSectors.abortedOilSectorIDs
-	 * @param {(number | string)[]} abortedSectors.abortedDefenceSectorIDs
+	 * @param {Object} abortedRegions Regions called off as dangerous this tick.
+	 * @param {(number | string)[]} abortedRegions.abortedOilRegionIDs
+	 * @param {(number | string)[]} abortedRegions.abortedDefenceRegionIDs
 	 * @param {boolean} planningPassRan Whether construction options were regenerated this tick.
-	 * @param {number} cooldownMs How long an aborted sector stays off the option list.
+	 * @param {number} cooldownMs How long an aborted region stays off the option list.
 	 * @returns {void}
 	 */
-	updateConstructionPlanningRecord(state, {abortedOilSectorIDs, abortedDefenceSectorIDs}, planningPassRan, cooldownMs) {
-		this.#updateAbortedSectorRecord(state.abortedOilSectors, abortedOilSectorIDs, cooldownMs);
-		this.#updateAbortedSectorRecord(state.abortedDefenceSectors, abortedDefenceSectorIDs, cooldownMs);
+	updateConstructionPlanningRecord(state, {abortedOilRegionIDs, abortedDefenceRegionIDs}, planningPassRan, cooldownMs) {
+		this.#updateAbortedRegionRecord(state.abortedOilRegions, abortedOilRegionIDs, cooldownMs);
+		this.#updateAbortedRegionRecord(state.abortedDefenceRegions, abortedDefenceRegionIDs, cooldownMs);
 
 		if (planningPassRan) {
 			state.constructionPlannedAt = state.grid.lastUpdatedAt;

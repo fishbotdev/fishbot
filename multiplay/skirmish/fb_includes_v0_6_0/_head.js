@@ -36,7 +36,7 @@
  * @property {Function} ceaseOrders		Mission cleanup callback
  * @property {number} timeStarted		= `gameTime` at mission start
  * @property {number} timeCompleted
- * @property {string} sectorID			Position parameter: (v0.3.0 sector system / object uid)
+ * @property {string} regionID			Position parameter: id of the oil step / derrick / location the mission targets
  * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 sector system)
  * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 sector system)
  */
@@ -344,7 +344,7 @@
  * @property {number} MAX_PARALLEL_OIL_CAP_TASKS
  * @property {number} MAX_PARALLEL_DEFENCE_BUILD_TASKS
  * @property {number} MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS
- * @property {number} ABORTED_SECTOR_COOLDOWN_MS
+ * @property {number} ABORTED_REGION_COOLDOWN_MS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
  * @property {number} MAX_VTOL_REARMING_PADS 

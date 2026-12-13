@@ -562,12 +562,12 @@ class armyEngineering {
 	 * @param {number} missionType
 	 * @param {number | string} id
 	 * @param {number | string} groupID
-	 * @param {string} sectorID
+	 * @param {string} regionID
 	 * @param {number} gx
 	 * @param {number} gy
 	 * @returns {ConstructionMissionData}
 	 */
-	#createMissionOrders(missionType, id, groupID, sectorID, gx, gy) {
+	#createMissionOrders(missionType, id, groupID, regionID, gx, gy) {
 		return {
 			'id': id, 
 			'missionType': missionType, 
@@ -578,7 +578,7 @@ class armyEngineering {
 			'ceaseOrders': () => {},
 			'timeStarted': -2,
 			'timeCompleted': -1,
-			'sectorID': sectorID,	// v0.3.0 sector system	
+			'regionID': regionID,
 			'gx': gx,				// v0.4.0 grid system
 			'gy': gy,				// v0.4.0 grid system
 		};
@@ -610,9 +610,9 @@ class armyEngineering {
 	 * @returns {ConstructionMissionData} Returns `missionData` which is used by the mission manager to continuously execute the default mission.
 	*/
 	createHelpConstructTask({missionType}) {
-		const sectorID = "THESE_THREE_PARAMETERS_ARE_UNUSED", gx = -1, gy = -1;
+		const regionID = "THESE_THREE_PARAMETERS_ARE_UNUSED", gx = -1, gy = -1;
 		
-		const md = this.#createMissionOrders(missionType, "HELP_CONSTRUCT", ENGINEERING.ENGINEERING_RESERVE, sectorID, gx, gy);
+		const md = this.#createMissionOrders(missionType, "HELP_CONSTRUCT", ENGINEERING.ENGINEERING_RESERVE, regionID, gx, gy);
 		md.orders = () => helpConstructAroundBase(md.taskForceID);		
 		md.ceaseOrders = () => {};	
 		
@@ -663,7 +663,7 @@ class armyEngineering {
 		const gx = Math.floor(loc.x / cellSize);
 		const gy = Math.floor(loc.y / cellSize);
 		
-		const md = this.#createMissionOrders(missionType, id, id, "SECTOR_ID_UNUSED", gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, "REGION_ID_UNUSED", gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: reserveID, droidID: droid.id});
@@ -700,10 +700,10 @@ class armyEngineering {
 
 		// Create mission details
 		const id = gameTime + "_CONSTRUCT_OIL_STEP_" + tickUID;
-		const sectorID = step.id;				// this is used for this function as it is used to avoid doubling up
+		const regionID = step.id;				// this is used for this function as it is used to avoid doubling up
 
 		// shortcut: the danger check watches only the first derrick's cell, switch to every derrick once steps span several cells
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, firstDerrick.gx, firstDerrick.gy);
+		const md = this.#createMissionOrders(missionType, id, id, regionID, firstDerrick.gx, firstDerrick.gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
@@ -779,7 +779,7 @@ class armyEngineering {
 		const gx = Math.floor(x / cellSize);
 		const gy = Math.floor(y / cellSize);
 
-		const md = this.#createMissionOrders(missionType, id, id, "SECTOR_ID_UNUSED", gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, "REGION_ID_UNUSED", gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: reserveID, droidID: droid.id});
@@ -827,11 +827,11 @@ class armyEngineering {
 
 		// Create mission details
 		const id = gameTime + "_CONSTRUCT_NEARBY_DEFENCE_" + tickUID;
-		const sectorID = derrickID;			
+		const regionID = derrickID;			
 		const gx = Math.floor(preferredLoc.x / cellSize);
 		const gy = Math.floor(preferredLoc.y / cellSize);
 		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, regionID, gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
@@ -870,11 +870,11 @@ class armyEngineering {
 
 		// Create mission details
 		const id = gameTime + "_CONSTRUCT_REPAIR_CENTER_" + tickUID;
-		const sectorID = loc.id;			
+		const regionID = loc.id;			
 		const gx = Math.floor(loc.x / cellSize);
 		const gy = Math.floor(loc.y / cellSize);
 		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, regionID, gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
@@ -908,11 +908,11 @@ class armyEngineering {
 
 		// Create mission details
 		const id = gameTime + "_DEMOLISH_REPAIR_CENTER_" + tickUID;
-		const sectorID = loc.id;			
+		const regionID = loc.id;			
 		const gx = Math.floor(loc.x / cellSize);
 		const gy = Math.floor(loc.y / cellSize);
 		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, regionID, gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
