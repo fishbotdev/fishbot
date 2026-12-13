@@ -62,7 +62,7 @@ class CommandCenter {
 			'MAX_HEAVY_CAVALRY': 6,
 			'MAX_LIGHT_CAVALRY': 3,
 			'MAX_MORTAR': 5,
-			'MAX_ADA': 1,
+			'MAX_ADA': 2,
 			'MAX_SENSOR': 1,
 			'MAX_REPAIR': 0,
 			'MAX_INFANTRY': 0,
@@ -143,11 +143,11 @@ class CommandCenter {
 		const DEFAULT_UNIT_WEIGHTS = new Map([
 			// Production weights (which influences production order) are tuned using `python_helper_scripts / production_scheduling.py`.
 			// Must be rebalanced each time the brigade composition is changed.	
-			[DIVISION.HEAVY_CAV_RESERVE, 0.9],
+			[DIVISION.HEAVY_CAV_RESERVE, 0.55],
 			[DIVISION.LIGHT_CAV_RESERVE, 0.95],
-			[DIVISION.SHORT_RANGE_FIRE_SUPPORT_RESERVE, 0.8],
+			[DIVISION.SHORT_RANGE_FIRE_SUPPORT_RESERVE, 0.6],
 			[DIVISION.AIR_DEFENCE_RESERVE, 0.35],
-			[DIVISION.SENSOR_RESERVE, 0.45],
+			[DIVISION.SENSOR_RESERVE, 0.2],
 			[DIVISION.MAINTENANCE_RESERVE, 0.1],
 		]);
 
