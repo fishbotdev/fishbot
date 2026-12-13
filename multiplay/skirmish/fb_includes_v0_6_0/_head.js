@@ -110,6 +110,8 @@
  * @property {number} gy
  * @property {boolean} isClaimed
  * @property {number | undefined} playerID
+ * @property {number} nearbyOilCount oil positions within 9 tiles (straight line), itself included
+ * @property {number} pathStepsFromBase ground path steps from base; Infinity if unreachable
  */
 
 /**

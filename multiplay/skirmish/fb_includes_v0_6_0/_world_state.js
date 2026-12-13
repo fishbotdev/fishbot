@@ -477,6 +477,9 @@ class worldStateBuilder {
             
             'isClaimed': false,
             'playerID': undefined,
+
+            'nearbyOilCount': 1,
+            'pathStepsFromBase': Infinity,
         };
     }
 
@@ -504,6 +507,9 @@ class worldStateBuilder {
 
         // Order d in order of increasing order from base
         d.sort((a,b) => distSq(a.x, baseLocation.x, a.y, baseLocation.y) - distSq(b.x, baseLocation.x, b.y, baseLocation.y));
+
+        const OIL_NEIGHBOUR_RADIUS = 9;
+        d.forEach(a => a.nearbyOilCount = d.filter(b => distSq(a.x, b.x, a.y, b.y) <= OIL_NEIGHBOUR_RADIUS ** 2).length);
 
         return d;
     }
@@ -561,6 +567,7 @@ class worldStateBuilder {
         const [startX, startY] = getTruckStartingLocation();
         const stepsFromBase = getPathStepsToDerricks(mapData, startX, startY, Infinity);
         const baseSteps = i => stepsFromBase.get(tileIndex(derricks[i])) ?? Infinity;
+        derricks.forEach((d, i) => d.pathStepsFromBase = baseSteps(i));
 
         return [...new Set(clusterOf)]
             .map(cluster => cluster.sort((i, j) => baseSteps(i) - baseSteps(j)))
