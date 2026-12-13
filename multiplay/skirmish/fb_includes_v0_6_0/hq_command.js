@@ -46,7 +46,7 @@ class CommandCenter {
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
 		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
 		this.hasFilledBaseGuardOnce = false;		// once true, base guards are replaced only while the army can spare them
-		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so the fast starting trucks can take oil
+		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
 
 		// Intelligence parameters
 		this.TARGET_SEARCH_RADIUS = 25;				// how many tiles away from the brigadeLocation to look for enemies (impacts computational performance)
