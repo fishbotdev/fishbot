@@ -36,7 +36,7 @@
  * @property {Function} ceaseOrders		Mission cleanup callback
  * @property {number} timeStarted		= `gameTime` at mission start
  * @property {number} timeCompleted
- * @property {string} regionID			Position parameter: id of the oil step / derrick / location the mission targets
+ * @property {string} regionID			Position parameter: id of the oil cluster / derrick / location the mission targets
  * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 grid system)
  * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
  */
@@ -113,8 +113,8 @@
  */
 
 /**
- * Type definitions for `worldState.poi.oilSteps`. An 'oil step' is a group of 1-5 derricks intended to be captured by one truck.
- * @typedef {Object} OilStepObject
+ * Type definitions for `worldState.poi.oilClusters`. An 'oil cluster' is a group of 1-5 derricks intended to be captured by one truck.
+ * @typedef {Object} OilClusterObject
  * @property {string} id
  * @property {DerrickObject[]} derricks in build order (nearest to base first)
  */
@@ -431,7 +431,7 @@ const MISSION_TYPE = {
 	CONSTRUCT_BASE_STRUCTURE: 4002,
 	CONSTRUCT_SINGLE_MODULE: 4003,
 	CONSTRUCT_NEARBY_DEFENCE: 4004,
-	CONSTRUCT_OIL_STEP: 4005,
+	CONSTRUCT_OIL_CLUSTER: 4005,
 	CONSTRUCT_AUTO_DETECT_BY_STRUCTURE: 4006,
 	CONSTRUCT_REPAIR_CENTER: 4007,
 	DEMOLISH_REPAIR_CENTER: 4008,
@@ -443,7 +443,7 @@ const CONSTRUCTION_MISSION_TYPES = [
 	MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_SINGLE_MODULE,
 	MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
-	MISSION_TYPE.CONSTRUCT_OIL_STEP,
+	MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 	MISSION_TYPE.CONSTRUCT_AUTO_DETECT_BY_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_REPAIR_CENTER,
 	MISSION_TYPE.DEMOLISH_REPAIR_CENTER

@@ -280,8 +280,8 @@ class worldState {
         this.poi = {
             /** @type {DerrickObject[]} */
             'derricks': [],
-            /** @type {OilStepObject[]} */
-            'oilSteps': [],
+            /** @type {OilClusterObject[]} */
+            'oilClusters': [],
             /** @type {PlayerHomeBaseObject[]} */
             'bases': []
         };
@@ -509,17 +509,17 @@ class worldStateBuilder {
     }
 
     /**
-     * Groups reachable derricks into oil steps, nearest step (by ground path from base) first; mirrors `oil_steps_sim.py`.
-     * Every pair in a step is linked by a short ground path; steps near base hold up to 5 derricks, elsewhere 2.
+     * Groups reachable derricks into oil clusters, nearest cluster (by ground path from base) first; mirrors `oil_steps_sim.py`.
+     * Every pair in a cluster is linked by a short ground path; clusters near base hold up to 5 derricks, elsewhere 2.
      * @param {worldState} state
-     * @returns {OilStepObject[]}
+     * @returns {OilClusterObject[]}
      */
-    #initialiseOilSteps(state) {
+    #initialiseOilClusters(state) {
         const LINK_PATH_MAX = 25;
         const LINK_DETOUR_RATIO = 1.5;      // vs the Manhattan gap: a bigger detour means a ridge or cliff sits between the derricks
         const HOME_RADIUS = Math.min(25, mapWidth / 2, mapHeight / 2);
-        const HOME_STEP_MAX = 5;
-        const STEP_MAX = 2;
+        const HOME_CLUSTER_MAX = 5;
+        const CLUSTER_MAX = 2;
 
         const mapData = state.mapData;
         const tileIndex = d => d.y * mapWidth + d.x;
@@ -543,17 +543,17 @@ class worldStateBuilder {
             }
         });
 
-        // Complete linkage, shortest link first: two steps merge only if every cross pair is linked and the result fits the cap
+        // Complete linkage, shortest link first: two clusters merge only if every cross pair is linked and the result fits the cap
         const isHome = i => distSq(derricks[i].x, baseLocation.x, derricks[i].y, baseLocation.y) <= HOME_RADIUS ** 2;
-        const stepOf = derricks.map((d, i) => [i]);
+        const clusterOf = derricks.map((d, i) => [i]);
         links.sort((p, q) => p[2] - q[2]).forEach(([i, j]) => {
-            const stepA = stepOf[i], stepB = stepOf[j];
-            const merged = stepA.concat(stepB);
-            const cap = merged.every(isHome) ? HOME_STEP_MAX : STEP_MAX;
-            if (stepA === stepB || merged.length > cap) return;
+            const clusterA = clusterOf[i], clusterB = clusterOf[j];
+            const merged = clusterA.concat(clusterB);
+            const cap = merged.every(isHome) ? HOME_CLUSTER_MAX : CLUSTER_MAX;
+            if (clusterA === clusterB || merged.length > cap) return;
 
-            if (stepA.every(x => stepB.every(y => linkedPairs.has(pairKey(x, y))))) {
-                merged.forEach(k => stepOf[k] = merged);
+            if (clusterA.every(x => clusterB.every(y => linkedPairs.has(pairKey(x, y))))) {
+                merged.forEach(k => clusterOf[k] = merged);
             }
         });
 
@@ -561,10 +561,10 @@ class worldStateBuilder {
         const stepsFromBase = getPathStepsToDerricks(mapData, startX, startY, Infinity);
         const baseSteps = i => stepsFromBase.get(tileIndex(derricks[i])) ?? Infinity;
 
-        return [...new Set(stepOf)]
-            .map(step => step.sort((i, j) => baseSteps(i) - baseSteps(j)))
+        return [...new Set(clusterOf)]
+            .map(cluster => cluster.sort((i, j) => baseSteps(i) - baseSteps(j)))
             .sort((p, q) => baseSteps(p[0]) - baseSteps(q[0]))
-            .map((step, k) => ({'id': `OIL_STEP_${k}`, 'derricks': step.map(i => derricks[i])}));
+            .map((cluster, k) => ({'id': `OIL_CLUSTER_${k}`, 'derricks': cluster.map(i => derricks[i])}));
     }
 
     /**
@@ -1064,8 +1064,8 @@ class worldStateBuilder {
             state.grid.grid[d.gx][d.gy].derricks.push(d);
         });
 
-        state.poi.oilSteps = this.#initialiseOilSteps(state);
-        state.poi.oilSteps.forEach(step => deb(`${step.id}: ${step.derricks.map(d => `(${d.x}, ${d.y})`).join(' ')}`));
+        state.poi.oilClusters = this.#initialiseOilClusters(state);
+        state.poi.oilClusters.forEach(cluster => deb(`${cluster.id}: ${cluster.derricks.map(d => `(${d.x}, ${d.y})`).join(' ')}`));
 
         state.poi.bases = this.#initialiseBaseLocs(state); 
         state.poi.bases.forEach(b => {

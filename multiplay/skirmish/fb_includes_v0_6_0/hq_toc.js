@@ -205,7 +205,7 @@ class TacticalOperationsCenter {
 	 * Prints out a newly assigned construction task, where `task.missionType` matches any one of the search terms in `missionFilter`.
 	 * @param {*} task 
 	 * @param {*} missionID 
-	 * @param {number[]?} missionFilter optional array for mission IDs e.g. [MISSION_TYPE.CONSTRUCT_OIL_STEP, MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE]
+	 * @param {number[]?} missionFilter optional array for mission IDs e.g. [MISSION_TYPE.CONSTRUCT_OIL_CLUSTER, MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE]
 	 */
 	#printConstructionDebugOutput(task, missionID, missionFilter=null) {
 		let structureID = '', coordinate = '';
@@ -332,8 +332,8 @@ class TacticalOperationsCenter {
 			case MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE:
 				md = engineering.createBuildNearbyDefenceTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});		
 				break;
-			case MISSION_TYPE.CONSTRUCT_OIL_STEP:
-				md = engineering.createBuildOilStepTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});
+			case MISSION_TYPE.CONSTRUCT_OIL_CLUSTER:
+				md = engineering.createBuildOilClusterTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});
 				break;
 			case MISSION_TYPE.CONSTRUCT_REPAIR_CENTER:
 				md = engineering.createBuildRepairCenterTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});		

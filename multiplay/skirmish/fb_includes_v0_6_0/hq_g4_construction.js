@@ -50,12 +50,12 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates one capture option per oil step with open derricks, nearest step (by ground path from base) first.
+	 * Generates one capture option per oil cluster with open derricks, nearest cluster (by ground path from base) first.
 	 * @param {worldState} state
-	 * @param {string[]} excludedStepIDs steps with an active mission, or cooling down after one was called off as dangerous
+	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(state, excludedStepIDs) {
+	generateOilCaptureOptions(state, excludedClusterIDs) {
 		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
 		const enemyUnitThreat = state.fields.enemyUnitThreat;
 
@@ -63,16 +63,16 @@ class armyEngineering {
 		const isOpen = d => !d.isClaimed && enemyStaticDefenceThreat[d.gx][d.gy] === 0 && enemyUnitThreat[d.gx][d.gy] < 1;
 
 		const options = [];
-		state.poi.oilSteps.forEach(step => {
-			if (excludedStepIDs.includes(step.id)) return;
+		state.poi.oilClusters.forEach(cluster => {
+			if (excludedClusterIDs.includes(cluster.id)) return;
 
-			const openDerricks = step.derricks.filter(isOpen);
+			const openDerricks = cluster.derricks.filter(isOpen);
 			if (openDerricks.length === 0) return;
 
 			options.push(this.translateIntoBuildRequest({
-				missionType: MISSION_TYPE.CONSTRUCT_OIL_STEP,
+				missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 				structureData: STRUCTURES["Oil Derrick"],
-				payload: {id: step.id, derricks: openDerricks}
+				payload: {id: cluster.id, derricks: openDerricks}
 			}));
 		});
 		return options;
@@ -543,7 +543,7 @@ class armyEngineering {
 				}
 				buildRequest = this.#createBuildRequest({missionType: mt, structureData: structureData, payload: payload});
 				break;
-			case MISSION_TYPE.CONSTRUCT_OIL_STEP:
+			case MISSION_TYPE.CONSTRUCT_OIL_CLUSTER:
 			case MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE:
 			case MISSION_TYPE.CONSTRUCT_REPAIR_CENTER:
 			case MISSION_TYPE.DEMOLISH_REPAIR_CENTER:
@@ -675,15 +675,15 @@ class armyEngineering {
 	}
 
 	/**
-	 * Creates a task for one truck to build every open derrick in an oil 'step'.
+	 * Creates a task for one truck to build every open derrick in an oil cluster.
 	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks}`, where:
-	 * 	- `id` is the step's id and 
+	 * 	- `id` is the cluster's id and 
 	 * 	- `derricks` are its derricks.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
-	createBuildOilStepTask({missionType, buildTask, tickUID}) {
-		const step = buildTask.payload;
-		const firstDerrick = step.derricks[0];
+	createBuildOilClusterTask({missionType, buildTask, tickUID}) {
+		const cluster = buildTask.payload;
+		const firstDerrick = cluster.derricks[0];
 
 		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
 		if (engineeringReserve.length === 0) {
@@ -696,22 +696,22 @@ class armyEngineering {
 		const taskForceUnits = engineeringReserve.slice(0, MAX_TRUCKS);
 
 		if (!isStructureAvailable(buildTask.structureID, me)) {
-			warn(`createBuildOilStepTask(): Structure not available: "${buildTask.structureID}" - were oil derricks disabled?`);
+			warn(`createBuildOilClusterTask(): Structure not available: "${buildTask.structureID}" - were oil derricks disabled?`);
 			return undefined;
 		}
 
 		// Create mission details
-		const id = gameTime + "_CONSTRUCT_OIL_STEP_" + tickUID;
-		const regionID = step.id;				
+		const id = gameTime + "_CONSTRUCT_OIL_CLUSTER_" + tickUID;
+		const regionID = cluster.id;				
 
-		// shortcut: the danger check watches only the first derrick's cell, switch to every derrick once steps span several cells
+		// shortcut: the danger check watches only the first derrick's cell, switch to every derrick once clusters span several cells
 		const md = this.#createMissionOrders(missionType, id, id, regionID, firstDerrick.gx, firstDerrick.gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});
-		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, step.derricks);
-		// A truck that finished its step stays there, unless `missionWasAbortedForDanger()` yields true at the point that `ceaseOrders()` is called.
+		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, cluster.derricks);
+		// A truck that finished its cluster stays there, unless `missionWasAbortedForDanger()` yields true at the point that `ceaseOrders()` is called.
 		const missionWasAbortedForDanger = () => md.missionStatus === MISSION_STATUS.ABORT;
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE, missionWasAbortedForDanger());
 
