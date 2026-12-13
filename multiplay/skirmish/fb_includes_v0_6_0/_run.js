@@ -191,10 +191,11 @@ function eventStartLevel() {
 
 	hq.initialise(state);
 
-	// Assign trucks to relevant groups & start construction tasks immediately
+	// Assign trucks to relevant groups
 	const initialTrucks = enumDroid(me, DROID_CONSTRUCT);
-	// At least one starting truck always goes to oil capture
-	const INITIAL_BASE_BUILDER_COUNT = Math.min(2, initialTrucks.length - 1);
+
+	const INITIAL_BASE_BUILDER_COUNT = Math.min(2, initialTrucks.length - 1);	// At least one starting truck always goes to oil capture
+	
 	initialTrucks.forEach((droid, idx) => {
 		// From NullBot: apparently trucks can sometimes get stuck when a building is placed on top of them, so the next line is here to prevent that.
 		orderDroidLoc(droid, DORDER_MOVE, droid.x - 1, droid.y - 1);
