@@ -1075,9 +1075,14 @@ class TacticalOperationsCenter {
      */
     setNewDroidGroup(state, droid, factory = null) {
 		const DIRECTED_JOB_TYPES = [DIVISION.BASE_GUARD, ENGINEERING.BASE_BUILDER];
-		const directedJob = factory == null ? undefined :
-							state.activeProductionJobs.find(job => job.factory.id === factory.id && DIRECTED_JOB_TYPES.includes(job.type));
-		const groupID = directedJob?.type ?? getDroidFbGroupClassification(droid);
+		const isDirectedJob = job => factory != null && job.factory.id === factory.id && DIRECTED_JOB_TYPES.includes(job.type);
+		const directedJob = state.activeProductionJobs.find(isDirectedJob);
+
+		let groupID = getDroidFbGroupClassification(droid);
+		if (directedJob !== undefined) {
+			groupID = directedJob.type;
+		}
+
 		state.g.addDroidToGroup({groupID: groupID, droidID: droid.id});
 		return groupID;
 	}
