@@ -60,21 +60,23 @@ class armyEngineering {
 		const enemyUnitThreat = state.fields.enemyUnitThreat;
 
 		// it is "< 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
-		const isOpen = d => !d.isClaimed && enemyStaticDefenceThreat[d.gx][d.gy] === 0 && enemyUnitThreat[d.gx][d.gy] < 1;
+		const isCapturable = (d) => !d.isClaimed && enemyStaticDefenceThreat[d.gx][d.gy] === 0 && enemyUnitThreat[d.gx][d.gy] < 1;
+		const createOilClusterCaptureRequest = (c, derricks) => this.translateIntoBuildRequest({
+			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
+			structureData: STRUCTURES["Oil Derrick"],
+			payload: {id: c.id, derricks}
+		});
 
 		const options = [];
 		state.poi.oilClusters.forEach(cluster => {
 			if (excludedClusterIDs.includes(cluster.id)) return;
 
-			const openDerricks = cluster.derricks.filter(isOpen);
-			if (openDerricks.length === 0) return;
-
-			options.push(this.translateIntoBuildRequest({
-				missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
-				structureData: STRUCTURES["Oil Derrick"],
-				payload: {id: cluster.id, derricks: openDerricks}
-			}));
+			const capturableDerricks = cluster.derricks.filter(isCapturable);
+			if (capturableDerricks.length > 0) {
+				options.push(createOilClusterCaptureRequest(cluster, capturableDerricks));
+			}
 		});
+
 		return options;
 	}
 
