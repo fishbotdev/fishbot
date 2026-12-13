@@ -428,7 +428,7 @@ function getWalkableTiles(isBaseNonReachableTile) {
 }
 
 /**
- * Ground-path step counts (4-way, over walkable tiles) from (x, y) to every derrick position within `maxSteps`.
+ * BFS from specified (x, y) to every derrick position within `maxSteps`.
  * @param {MapData} mapData
  * @param {number} x
  * @param {number} y
