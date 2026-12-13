@@ -403,6 +403,7 @@ function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 
 	let totalDerrickCount = derrickLocations.length;
 	let failedAttempts = 0, successfulAttempts = 0;
+	let isBusy = false, firstBurningLoc = undefined;
 
 	for (let i=0; i<derrickLocations.length; i++) {
 		const loc = derrickLocations[i];
@@ -422,8 +423,13 @@ function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 
 		// Case 1: Nothing exists yet -> build
 		if (struct.length === 0) {
+			if (tileIsBurning(loc.x, loc.y)) {
+				if (firstBurningLoc === undefined) firstBurningLoc = loc;
+				continue;
+			}
 			// debug(`buildMultipleOilDerricks(): Nothing exists at ${loc.x}, ${loc.y} yet; building...`);
 			trucks.forEach(truck => orderDroidBuild(truck, DORDER_BUILD, structureID, loc.x, loc.y));
+			isBusy = true;
 			break;
 		}
 
@@ -442,10 +448,16 @@ function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 				} else {
 					// debug(`buildMultipleOilDerricks(): Continuing to build the structure at ${loc.x}, ${loc.y}...`);
 					trucks.forEach((truck) => orderDroidObj(truck, DORDER_HELPBUILD, oilDerrick));
+					isBusy = true;
 					break;
 				}
 			}
 		}
+	}
+
+	// Only burning derricks are left: keep ordering the first one, as before burning derricks were skipped
+	if (!isBusy && firstBurningLoc !== undefined) {
+		trucks.forEach(truck => orderDroidBuild(truck, DORDER_BUILD, structureID, firstBurningLoc.x, firstBurningLoc.y));
 	}
 
 	// debug(`buildMultipleOilDerricks(): success: ${successfulAttempts}, failure: ${failedAttempts}, totalCount: ${totalDerrickCount}`);
