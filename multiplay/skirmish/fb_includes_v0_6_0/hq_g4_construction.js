@@ -91,8 +91,8 @@ class armyEngineering {
 		- For each derrick in `state.poi.derricks`
 			. If grid cell previously processed (or excluded), continue
 			. Check static defence threat grid (continue if high threat), check unit defence threat grid (after five mins)
-			. Check grid ref for friendly defences in sector (continue if done)
-			. Check grid ref for other derricks in sector ( -- influences how many defences)
+			. Check grid ref for friendly defences in cell (continue if done)
+			. Check grid ref for other derricks in cell ( -- influences how many defences)
 			. Check owner ( -- influences offensive vs friendly oil; if other types of defences are needed) or if tileIsBurning 
 			. Build one defence per undefended location also 
 			. Handle special case of clustered derricks with unreachable enemy derricks (build hardpoint)

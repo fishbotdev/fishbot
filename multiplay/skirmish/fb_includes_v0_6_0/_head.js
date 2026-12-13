@@ -37,8 +37,8 @@
  * @property {number} timeStarted		= `gameTime` at mission start
  * @property {number} timeCompleted
  * @property {string} regionID			Position parameter: id of the oil step / derrick / location the mission targets
- * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 sector system)
- * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 sector system)
+ * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 grid system)
+ * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
  */
 
 /**

@@ -175,7 +175,7 @@ function getOrdinal(n) {
  * This function implements a 2D-array.
  * 
  * This implementation is used to store the grid cells representation of the map because:
- *  - ease of use when searching nearby sectors (indices are already numeric)
+ *  - ease of use when searching in adjacent cells (indices are already numeric)
  *  - numeric indices are more efficient than constructing a string to index a grid entry
  * @param {number} numXCells
  * @param {number} numYCells
