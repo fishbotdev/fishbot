@@ -675,8 +675,10 @@ class armyEngineering {
 	}
 
 	/**
-	 * Creates a task for one truck to build every open derrick in an oil step.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks}`, where `id` is the step's id and `derricks` are its open derricks, in build order.
+	 * Creates a task for one truck to build every open derrick in an oil 'step'.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks}`, where:
+	 * 	- `id` is the step's id and 
+	 * 	- `derricks` are its derricks.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildOilStepTask({missionType, buildTask, tickUID}) {
@@ -700,7 +702,7 @@ class armyEngineering {
 
 		// Create mission details
 		const id = gameTime + "_CONSTRUCT_OIL_STEP_" + tickUID;
-		const regionID = step.id;				// this is used for this function as it is used to avoid doubling up
+		const regionID = step.id;				
 
 		// shortcut: the danger check watches only the first derrick's cell, switch to every derrick once steps span several cells
 		const md = this.#createMissionOrders(missionType, id, id, regionID, firstDerrick.gx, firstDerrick.gy);
@@ -709,9 +711,9 @@ class armyEngineering {
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});
 		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, step.derricks);
-		// A truck that finished its step stays there, as the nearest truck for the next step
-		const wasAbortedForDanger = () => md.missionStatus === MISSION_STATUS.ABORT;
-		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE, wasAbortedForDanger());
+		// A truck that finished its step stays there, unless `missionWasAbortedForDanger()` yields true at the point that `ceaseOrders()` is called.
+		const missionWasAbortedForDanger = () => md.missionStatus === MISSION_STATUS.ABORT;
+		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE, missionWasAbortedForDanger());
 
 		return md;
 	}

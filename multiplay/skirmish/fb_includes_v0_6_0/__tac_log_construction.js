@@ -337,7 +337,7 @@ function buildBaseStructure(taskForceID, structureID, x, y) {
 }
 
 /*
-	TAC SOP: CAPTURE AN OIL STEP (BUILD MULTIPLE DERRICKS)
+	TAC SOP: BUILD MULTIPLE DERRICKS
 */
 function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 
