@@ -456,7 +456,6 @@ class worldStateBuilder {
             'enemyStaticDefenceThreat': createGridWithZeros(),
             'enemyUnitThreat': createGridWithZeros(),
             'distanceFromMyBase': createGridWithZeros(),
-            'totalDerricksInCell': createGridWithZeros(),
             'controlStability': createGridWithZeros(),
         };
     }
@@ -1064,7 +1063,6 @@ class worldStateBuilder {
         state.poi.derricks.forEach(d => {
             // Write the same reference to the grid.
             state.grid.grid[d.gx][d.gy].derricks.push(d);
-            state.fields['totalDerricksInCell'][d.gx][d.gy]++;
         });
 
         state.poi.oilSteps = this.#initialiseOilSteps(state);

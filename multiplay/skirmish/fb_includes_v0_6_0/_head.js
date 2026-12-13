@@ -98,7 +98,6 @@
  * @property {number[][]} enemyStaticDefenceThreat
  * @property {number[][]} enemyUnitThreat
  * @property {number[][]} distanceFromMyBase
- * @property {number[][]} totalDerricksInCell
  * @property {number[][]} controlStability
  */
 
