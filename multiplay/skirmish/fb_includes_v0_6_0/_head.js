@@ -39,6 +39,8 @@
  * @property {string} regionID			Position parameter: id of the oil cluster / location the mission targets
  * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 grid system)
  * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
+ * @property {number} [x]				Position parameter: the defended derrick's tile x (defence missions only)
+ * @property {number} [y]				Position parameter: the defended derrick's tile y (defence missions only)
  */
 
 /**
@@ -347,6 +349,7 @@
  * @property {number} MAX_PARALLEL_DEFENCE_BUILD_TASKS
  * @property {number} MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS
  * @property {number} ABORTED_REGION_COOLDOWN_MS
+ * @property {number} DEFENCE_SITE_RADIUS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
  * @property {number} MAX_VTOL_REARMING_PADS 

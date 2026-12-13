@@ -125,6 +125,7 @@ class CommandCenter {
 			MAX_PARALLEL_DEFENCE_BUILD_TASKS: 1,
 			MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS: 1,
 			ABORTED_REGION_COOLDOWN_MS: 30000,		// how long a region aborted as dangerous stays off the option list
+			DEFENCE_SITE_RADIUS: 9,					// enemy units, defences and derricks this close to an oil defence site count, in planning and in the abort check
 
 			// Structure limits
 			DYNAMIC_POWER_GENERATOR_CAP: 2,
@@ -1115,6 +1116,11 @@ class CommandCenter {
 		const enemyUnitThreat = state.fields.enemyUnitThreat;
 		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
 
+		const DEFENCE_SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.DEFENCE_SITE_RADIUS;
+		const ENEMY_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
+		const hasEnemyLandUnitsNear = (x, y) => state.grid.enumRangeLazy(x, y, DEFENCE_SITE_RADIUS, true, false)['targetUnits'].some(unit => unit.flags & ENEMY_LAND_UNITS);
+		const cellOf = (obj) => [Math.floor(obj.x / cellSize), Math.floor(obj.y / cellSize)];
+
 		/** @type {(number | string)[]} */
 		const abortedOilRegionIDs = [];
 		/** @type {(number | string)[]} */
@@ -1127,30 +1133,25 @@ class CommandCenter {
 		//	3. Cancel mission if any truck is in danger, or if the site is threatened and no truck has reached it yet
 		activeRemoteMissions.forEach(md => {
 			const assignedTrucks = state.g.enumGroup(md.id);
-			
-			const TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(truck => {
-				const gx = Math.floor(truck.x / cellSize); 
-				const gy = Math.floor(truck.y / cellSize);
-				return enemyUnitThreat[gx][gy] >= 1;
-			});
-			const SITE_IS_SAFE = enemyUnitThreat[md.gx][md.gy] < 1 && enemyStaticDefenceThreat[md.gx][md.gy] === 0;
+
+			let isTruckInDanger = (truck) => enemyUnitThreat[cellOf(truck)[0]][cellOf(truck)[1]] >= 1;
+			let isSiteThreatenedByUnits = enemyUnitThreat[md.gx][md.gy] >= 1;
+			let hasReachedSite = (truck) => distSq(cellOf(truck)[0], md.gx, cellOf(truck)[1], md.gy) < 1;
+			if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
+				// The same radius test as defence planning, so a site is never planned and then aborted straight away
+				isTruckInDanger = (truck) => hasEnemyLandUnitsNear(truck.x, truck.y);
+				isSiteThreatenedByUnits = hasEnemyLandUnitsNear(md.x, md.y);
+				hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= DEFENCE_SITE_RADIUS ** 2;
+			}
+
+			const TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(isTruckInDanger);
+			const SITE_IS_SAFE = !isSiteThreatenedByUnits && enemyStaticDefenceThreat[md.gx][md.gy] === 0;
 			if (SITE_IS_SAFE && !TRUCK_CURRENTLY_IN_DANGER) {
 				return;
 			}
 
-			// Check truck locations relative to grid ref
-			const moreThanOneCellAway = assignedTrucks.every(truck => {
-				const tgx = Math.floor(truck.x / cellSize);
-				const tgy = Math.floor(truck.y / cellSize);
-
-				if (distSq(tgx, md.gx, tgy, md.gy) >= 1) {
-					return true;
-				} else {
-					return false;
-				}
-			});
-
-			if (TRUCK_CURRENTLY_IN_DANGER || moreThanOneCellAway) {
+			const NO_TRUCK_HAS_REACHED_SITE = !assignedTrucks.some(hasReachedSite);
+			if (TRUCK_CURRENTLY_IN_DANGER || NO_TRUCK_HAS_REACHED_SITE) {
 				// debug(`aborted (${md.id}) @ (~ tileco ${md.gx * cellSize} ${md.gy * cellSize}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
@@ -1250,7 +1251,7 @@ class CommandCenter {
 			// The record was pruned above, so everything left in it is still cooling down.
 			const excludedClusterIDs = [];
 			excludedClusterIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedClusterIDs, this.GROUND_FORCE_PARAMETERS.BASE_GUARD_RADIUS);
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedClusterIDs, this.GROUND_FORCE_PARAMETERS.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.DEFENCE_SITE_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 

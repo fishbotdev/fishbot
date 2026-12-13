@@ -85,15 +85,15 @@ class armyEngineering {
 	 * @param {worldState} state
 	 * @param {(number | string)[]} excludedClusterIDs clusters with an active defence-build task, or cooling down after one was called off as dangerous
 	 * @param {number} baseGuardRadius derricks this close to base are left to the base guards
+	 * @param {number} siteRadius a site's surroundings: enemy units, defences and derricks within this many tiles count
 	 * @returns {Array}
 	 */
-	generateOilDefenceConstructionOptions(state, excludedClusterIDs, baseGuardRadius) {
+	generateOilDefenceConstructionOptions(state, excludedClusterIDs, baseGuardRadius, siteRadius) {
 		const controlStability = state.fields.controlStability;
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
 
 		const MAX_CONTROL = 5;
-		const PROXIMITY_RADIUS = 9;
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+		const ENEMY_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
 
 		/** @param {FbObject} obj */
 		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
@@ -105,15 +105,15 @@ class armyEngineering {
 		const scoreSite = d => {
 			const IS_GUARDED_BY_BASE_GUARDS = distSq(d.x, baseLocation.x, d.y, baseLocation.y) <= baseGuardRadius ** 2;
 			const IS_HELD_BY_ENEMY = controlStability[d.gx][d.gy] <= -MAX_CONTROL;
-			const HAS_ENEMY_UNITS_NEARBY = enemyUnitThreat[d.gx][d.gy] > 0;
-			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY || HAS_ENEMY_UNITS_NEARBY) return -1;
+			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return -1;
 
 			// Intent: enumRange is used as this offers better granularity compared to directly accessing the grid
-			const nearby = state.grid.enumRangeLazy(d.x, d.y, PROXIMITY_RADIUS, true, true);
+			const nearby = state.grid.enumRangeLazy(d.x, d.y, siteRadius, true, true);
+			const HAS_ENEMY_UNITS_NEARBY = nearby['targetUnits'].some(unit => unit.flags & ENEMY_LAND_UNITS);
 			const HAS_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence) || nearby['targetStructures'].some(isBuiltDefence);
 			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
 			const IS_SAFELY_HELD = controlStability[d.gx][d.gy] >= MAX_CONTROL && !HAS_ENEMY_DERRICK_NEARBY;
-			if (HAS_DEFENCE_NEARBY || IS_SAFELY_HELD) return -1;
+			if (HAS_ENEMY_UNITS_NEARBY || HAS_DEFENCE_NEARBY || IS_SAFELY_HELD) return -1;
 
 			const IS_CONTESTED = tileIsBurning(d.x, d.y) || HAS_ENEMY_DERRICK_NEARBY;
 			const IS_CLUSTERED = d.nearbyOilCount >= 2;
@@ -754,6 +754,8 @@ class armyEngineering {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});		
+		md.x = x;
+		md.y = y;
 		md.orders = () => buildSingleStructure(md.taskForceID, buildTask.structureID, preferredLoc.x, preferredLoc.y);		
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
 
