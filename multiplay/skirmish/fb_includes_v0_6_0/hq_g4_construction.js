@@ -71,6 +71,8 @@ class armyEngineering {
 		state.poi.oilClusters.forEach(cluster => {
 			if (excludedClusterIDs.includes(cluster.id)) return;
 
+			// Filtering by isCapturable means that only derricks which are currently safe are scheduled.
+			// The derrick task itself is still keyed by the clusterID though!
 			const capturableDerricks = cluster.derricks.filter(isCapturable);
 			if (capturableDerricks.length > 0) {
 				options.push(createOilClusterCaptureRequest(cluster, capturableDerricks));
