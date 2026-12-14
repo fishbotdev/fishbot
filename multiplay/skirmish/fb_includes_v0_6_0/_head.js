@@ -41,6 +41,8 @@
  * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
  * @property {number} [x]				Position parameter: the defended derrick's tile x (defence missions only)
  * @property {number} [y]				Position parameter: the defended derrick's tile y (defence missions only)
+ * @property {() => string} [describeTarget]	Telemetry: what the mission is after and who holds it now (oil and defence missions only)
+ * @property {string} [abortReason]	Telemetry: why the danger check called the mission off
  */
 
 /**

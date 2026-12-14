@@ -1160,6 +1160,7 @@ class CommandCenter {
 			if (TRUCK_CURRENTLY_IN_DANGER || NO_TRUCK_HAS_REACHED_SITE) {
 				// debug(`aborted (${md.id}) @ (~ tileco ${md.gx * cellSize} ${md.gy * cellSize}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
+				md.abortReason = this.#describeAbort(md, assignedTrucks.find(isTruckInDanger));
 
 				// Todo: unify the oil and defence records into one 'denied region' record (regionID resolves to an oil cluster / derrick ID)
 				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_CLUSTER) {
@@ -1171,6 +1172,79 @@ class CommandCenter {
 		});
 
 		return {abortedOilRegionIDs: abortedOilRegionIDs, abortedDefenceRegionIDs: abortedDefenceRegionIDs};
+	}
+
+	/**
+	 * Telemetry: why a construction mission was called off, with the threat values the decision used and the armed enemies there now.
+	 * @param {ConstructionMissionData} md
+	 * @param {DroidObject | undefined} dangerTruck the truck found in danger, if any
+	 * @returns {string}
+	 */
+	#describeAbort(md, dangerTruck) {
+		const cellSize = state.grid.cellSize;
+		const unitThreat = state.fields.enemyUnitThreat;
+		const IS_DEFENCE = md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE;
+		if (dangerTruck !== undefined) {
+			const [gx, gy] = [Math.floor(dangerTruck.x / cellSize), Math.floor(dangerTruck.y / cellSize)];
+			const threat = IS_DEFENCE ? '' : `unit threat ${unitThreat[gx][gy].toFixed(1)} in its cell; `;
+			return `truck ${dangerTruck.id} at (${dangerTruck.x}, ${dangerTruck.y}) in danger: ${threat}${describeArmedEnemiesNear(dangerTruck.x, dangerTruck.y, 15)}`;
+		}
+		const [x, y] = IS_DEFENCE ? [md.x, md.y] : [Math.floor((md.gx + 0.5) * cellSize), Math.floor((md.gy + 0.5) * cellSize)];
+		const threat = IS_DEFENCE ? '' : `unit threat ${unitThreat[md.gx][md.gy].toFixed(1)}, defences ${state.fields.enemyStaticDefenceThreat[md.gx][md.gy]} in its cell; `;
+		return `site threatened before a truck arrived: ${threat}${describeArmedEnemiesNear(x, y, 15)}`;
+	}
+
+	/**
+	 * Telemetry: logs every change of oil ownership once per intel update, and an oil capture summary every 30 s.
+	 * @param {worldState} state
+	 */
+	#logOilTelemetry(state) {
+		if (this.oilOwners === undefined) {
+			this.oilOwners = new Map();
+			this.oilTelemetryUpdatedAt = -1;
+			this.oilSummaryDueAt = 0;
+		}
+		const ownerOf = d => d.isClaimed ? (d.playerID === me ? 'mine' : `P${d.playerID}`) : 'free';
+
+		if (state.grid.lastUpdatedAt !== this.oilTelemetryUpdatedAt) {
+			this.oilTelemetryUpdatedAt = state.grid.lastUpdatedAt;
+			state.poi.derricks.forEach(d => {
+				const owner = ownerOf(d);
+				const previous = this.oilOwners.get(d.id);
+				if (previous !== undefined && previous !== owner) deb(`OILTEL oil (${d.x}, ${d.y}) ${previous} -> ${owner}`);
+				this.oilOwners.set(d.id, owner);
+			});
+		}
+
+		if (gameTime < this.oilSummaryDueAt) return;
+		this.oilSummaryDueAt = gameTime + 30000;
+
+		const oilCounts = new Map();
+		state.poi.derricks.forEach(d => oilCounts.set(ownerOf(d), (oilCounts.get(ownerOf(d)) || 0) + 1));
+		const burning = state.poi.derricks.filter(d => !d.isClaimed && tileIsBurning(d.x, d.y)).length;
+		const oilText = [...oilCounts].map(([owner, n]) => `${owner} ${n}`).join(', ');
+		const truckText = state.enumLivingPlayers().map(p => `${p === me ? 'mine' : `P${p}`} ${state.playerInfo[p].numTrucks}`).join(', ');
+
+		const missions = this.toc.getActiveConstructionMissions(state);
+		const missionsOf = type => missions.filter(md => md.missionType === type);
+		const trucksOn = type => missionsOf(type).reduce((n, md) => n + state.g.enumGroup(md.taskForceID).length, 0);
+		const oilMissionIDs = missionsOf(MISSION_TYPE.CONSTRUCT_OIL_CLUSTER).map(md => md.regionID);
+		const coolingDown = [...state.abortedOilRegions].map(([id, abortedAt]) => `${id} (${Math.round((abortedAt + this.CONSTRUCTION_PARAMETERS.ABORTED_REGION_COOLDOWN_MS - gameTime) / 1000)} s left)`);
+
+		const nextOptions = engineering.generateOilCaptureOptions(state, [...oilMissionIDs, ...state.abortedOilRegions.keys()])
+			.slice(0, 5)
+			.map(request => `${request.payload.id} (${request.payload.derricks.length} open, ${request.payload.derricks[0].pathStepsFromBase} tiles)`);
+
+		// shortcut: repeats the capture planner's threat thresholds, keep in step with `isCapturable` in `generateOilCaptureOptions`
+		const defences = state.fields.enemyStaticDefenceThreat;
+		const units = state.fields.enemyUnitThreat;
+		const blocked = state.poi.derricks
+			.filter(d => !d.isClaimed && (defences[d.gx][d.gy] !== 0 || units[d.gx][d.gy] >= 1))
+			.map(d => `(${d.x}, ${d.y}) defences ${defences[d.gx][d.gy]} units ${units[d.gx][d.gy].toFixed(1)}`);
+		const blockedText = blocked.length > 6 ? `${blocked.slice(0, 6).join('; ')} +${blocked.length - 6} more` : blocked.join('; ');
+
+		deb(`OILTEL summary: oil ${oilText} (${burning} free burning) | trucks ${truckText} | mine: oil reserve ${state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).length}, base builders ${state.g.enumGroup(ENGINEERING.BASE_BUILDER).length}, on oil ${trucksOn(MISSION_TYPE.CONSTRUCT_OIL_CLUSTER)}, on defence ${trucksOn(MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE)}`);
+		deb(`OILTEL summary: oil missions ${oilMissionIDs.join(', ') || 'none'} | cooling down ${coolingDown.join(', ') || 'none'} | next ${nextOptions.join(', ') || 'none'} | free oil blocked by threat ${blockedText || 'none'}`);
 	}
 
 	/**
@@ -1209,6 +1283,7 @@ class CommandCenter {
 		});
 		
 		const abortedRegions = this.#abortDangerousConstructionTasks(state, activeRemoteMissions);
+		this.#logOilTelemetry(state);
 
 		// Command then terminates, if there are no available trucks this tick (avoids expensive planning tasks)
 		const trucksUnavailable = (state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).length === 0) && 
