@@ -50,6 +50,23 @@ class armyEngineering {
 	}
 
 	/**
+	 * True if the danger check would call off a remote construction mission because of this truck, so such a truck is never picked for one.
+	 * @param {worldState} state
+	 * @param {DroidObject} truck
+	 * @param {number} missionType oil capture tests the truck's grid cell, oil defence tests a radius around the truck
+	 * @param {number} [siteRadius] the radius, for oil defence missions
+	 * @returns {boolean}
+	 */
+	isTruckInDanger(state, truck, missionType, siteRadius) {
+		if (missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
+			const ENEMY_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
+			return state.grid.enumRangeLazy(truck.x, truck.y, siteRadius, true, false)['targetUnits'].some(unit => unit.flags & ENEMY_LAND_UNITS);
+		}
+		const cellSize = state.grid.cellSize;
+		return state.fields.enemyUnitThreat[Math.floor(truck.x / cellSize)][Math.floor(truck.y / cellSize)] >= 1;
+	}
+
+	/**
 	 * Generates one capture option per oil cluster with open derricks, nearest (by ground path from base) first, but bigger sectors promoted one place.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
@@ -139,7 +156,7 @@ class armyEngineering {
 			.map(({site}) => this.translateIntoBuildRequest({
 				missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
 				structureData: STRUCTURES["Assault Gun Hardpoint"],
-				payload: {id: site.id, x: site.x, y: site.y, fallback: {x: site.centre.x, y: site.centre.y}}
+				payload: {id: site.id, x: site.x, y: site.y, fallback: {x: site.centre.x, y: site.centre.y}, radius: siteRadius}
 			}));
 	}
 
@@ -604,7 +621,7 @@ class armyEngineering {
 		const cluster = buildTask.payload;
 		const firstDerrick = cluster.derricks[0];
 
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isTruckInDanger(state, truck, missionType));
 		if (engineeringReserve.length === 0) {
 			return undefined;
 		}
@@ -727,7 +744,7 @@ class armyEngineering {
 
 		const MINIMUM_TRUCKS = 2;
 		
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isTruckInDanger(state, truck, missionType, site.radius));
 		if (engineeringReserve.length < MINIMUM_TRUCKS) {
 			return undefined;
 		}

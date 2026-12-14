@@ -1121,7 +1121,6 @@ class CommandCenter {
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 		const isEnemyLandUnit = (unit) => unit.flags & ENEMY_LAND_UNITS;
 		const isBuiltDefence = (obj) => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
-		const hasEnemyLandUnitsNear = (x, y) => state.grid.enumRangeLazy(x, y, DEFENCE_SITE_RADIUS, true, false)['targetUnits'].some(isEnemyLandUnit);
 		const isDefenceSiteThreatened = (x, y) => {
 			const nearby = state.grid.enumRangeLazy(x, y, DEFENCE_SITE_RADIUS, true, false);
 			return nearby['targetUnits'].some(isEnemyLandUnit) || nearby['targetStructures'].some(isBuiltDefence);
@@ -1141,12 +1140,11 @@ class CommandCenter {
 		activeRemoteMissions.forEach(md => {
 			const assignedTrucks = state.g.enumGroup(md.id);
 
-			let isTruckInDanger = (truck) => enemyUnitThreat[cellOf(truck)[0]][cellOf(truck)[1]] >= 1;
+			const isTruckInDanger = (truck) => engineering.isTruckInDanger(state, truck, md.missionType, DEFENCE_SITE_RADIUS);
 			let isSiteThreatened = enemyUnitThreat[md.gx][md.gy] >= 1 || enemyStaticDefenceThreat[md.gx][md.gy] !== 0;
 			let hasReachedSite = (truck) => distSq(cellOf(truck)[0], md.gx, cellOf(truck)[1], md.gy) < 1;
 			if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
 				// The same radius test as defence planning, so a site is never planned and then aborted straight away
-				isTruckInDanger = (truck) => hasEnemyLandUnitsNear(truck.x, truck.y);
 				isSiteThreatened = isDefenceSiteThreatened(md.x, md.y);
 				hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= DEFENCE_SITE_RADIUS ** 2;
 			}
