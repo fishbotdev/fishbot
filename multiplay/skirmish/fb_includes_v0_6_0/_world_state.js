@@ -481,6 +481,7 @@ class worldStateBuilder {
             'playerID': undefined,
 
             'pathStepsFromBase': Infinity,
+            'pathStepsFromStarts': [],
         };
     }
 
@@ -566,6 +567,8 @@ class worldStateBuilder {
         const stepsFromBase = getPathStepsToDerricks(mapData, startX, startY, Infinity);
         const baseSteps = i => stepsFromBase.get(tileIndex(derricks[i])) ?? Infinity;
         derricks.forEach((d, i) => d.pathStepsFromBase = baseSteps(i));
+        const stepsFromStarts = startPositions.map(start => getPathStepsToDerricks(mapData, start.x, start.y, Infinity));
+        derricks.forEach(d => d.pathStepsFromStarts = stepsFromStarts.map(steps => steps.get(tileIndex(d)) ?? Infinity));
 
         return [...new Set(clusterOf)]
             .map(cluster => cluster.sort((i, j) => baseSteps(i) - baseSteps(j)))

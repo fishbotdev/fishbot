@@ -130,7 +130,8 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates options for building a hardpoint at each oil sector's defence sites: contested and well-filled sites first, then the farthest from base.
+	 * Generates options for building a hardpoint at each oil sector's defence sites: contested sites on our side of the map, then contested ones on the enemy's side
+	 * (both nearest the boundary first), then uncontested ones on our side (nearest base first). Within each, sites covering more derricks go first.
 	 * @param {worldState} state
 	 * @param {(number | string)[]} excludedSiteIDs defence sites with an active defence-build task, or cooling down after one was called off as dangerous
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
@@ -142,42 +143,57 @@ class armyEngineering {
 
 		const MAX_CONTROL = 5;
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+		const TIER_NAMES = ['contested, our side', 'contested, enemy side', 'uncontested, our side'];
 
 		/** @param {FbObject} obj */
 		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
+		// A ground-path Voronoi of the living players: an oil is on our side if no living enemy's base is closer by ground
+		const livingEnemies = state.enumLivingPlayers().filter(player => isEnemy(player));
+		const enemyStepsTo = derrick => Math.min(...livingEnemies.map(player => derrick.pathStepsFromStarts[player]));
 
 		/**
-		 * Returns how much a defence site wants a hardpoint (+1 contested, +1 covering 2+ derricks, +1 covering 4+), or -1 if it should not get one.
+		 * Ranks a defence site for a hardpoint, or returns undefined if it should not get one.
 		 * @param {DefenceSiteObject} site
 		 */
-		const scoreSite = site => {
+		const rankSite = site => {
 			const gx = Math.floor(site.x / state.grid.cellSize);
 			const gy = Math.floor(site.y / state.grid.cellSize);
 			const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= baseGuardRadius ** 2;
 			const IS_HELD_BY_ENEMY = controlStability[gx][gy] <= -MAX_CONTROL;
-			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return -1;
+			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return undefined;
 
 			// Intent: enumRange is used as this offers better granularity compared to directly accessing the grid
 			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
 			const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence);
 			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
 			const IS_SAFELY_HELD = controlStability[gx][gy] >= MAX_CONTROL && !HAS_ENEMY_DERRICK_NEARBY;
-			if (this.isThreatenedWithin(state, site.x, site.y, siteRadius) || HAS_FRIENDLY_DEFENCE_NEARBY || IS_SAFELY_HELD) return -1;
+			if (this.isThreatenedWithin(state, site.x, site.y, siteRadius) || HAS_FRIENDLY_DEFENCE_NEARBY || IS_SAFELY_HELD) return undefined;
 
 			const IS_CONTESTED = site.derricks.some(member => tileIsBurning(member.x, member.y)) || HAS_ENEMY_DERRICK_NEARBY;
-			return Number(IS_CONTESTED) + Number(site.derricks.length >= 2) + Number(site.derricks.length >= 4);
+			const myPath = site.centre.pathStepsFromBase;
+			const enemyPath = enemyStepsTo(site.centre);
+			const IS_OUR_SIDE = myPath <= enemyPath;
+			if (!IS_CONTESTED && !IS_OUR_SIDE) return undefined;
+
+			return {
+				'site': site,
+				'tier': IS_CONTESTED ? (IS_OUR_SIDE ? 0 : 1) : 2,
+				'coverage': Number(site.derricks.length >= 2) + Number(site.derricks.length >= 4),
+				'distance': IS_CONTESTED ? Math.abs(enemyPath - myPath) : myPath,
+			};
 		};
 
 		return state.poi.oilSectors
 			.flatMap(sector => sector.defenceSites)
 			.filter(site => !excludedSiteIDs.includes(site.id))
-			.map(site => ({'site': site, 'score': scoreSite(site)}))
-			.filter(option => option.score >= 0)
-			.sort((p, q) => q.score - p.score || q.site.centre.pathStepsFromBase - p.site.centre.pathStepsFromBase)
-			.map(({site}) => this.translateIntoBuildRequest({
+			.map(rankSite)
+			.filter(option => option !== undefined)
+			.sort((p, q) => p.tier - q.tier || q.coverage - p.coverage || p.distance - q.distance)
+			.map(({site, tier, distance}) => this.translateIntoBuildRequest({
 				missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
 				structureData: STRUCTURES["Assault Gun Hardpoint"],
-				payload: {id: site.id, x: site.x, y: site.y, fallback: {x: site.centre.x, y: site.centre.y}, radius: siteRadius}
+				payload: {id: site.id, x: site.x, y: site.y, fallback: {x: site.centre.x, y: site.centre.y}, radius: siteRadius,
+					priority: `${TIER_NAMES[tier]}, covers ${site.derricks.length}, ${distance} tiles ${tier === 2 ? 'from base' : 'from the boundary'}`}
 			}));
 	}
 
@@ -803,7 +819,7 @@ class armyEngineering {
 		md.y = y;
 		md.orders = () => buildSingleStructure(md.taskForceID, buildTask.structureID, preferredLoc.x, preferredLoc.y);		
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
-		md.describeTarget = () => `hardpoint at (${preferredLoc.x}, ${preferredLoc.y})`;
+		md.describeTarget = () => `hardpoint at (${preferredLoc.x}, ${preferredLoc.y}) for ${site.id} (${site.priority})`;
 
 		return md;
 	}

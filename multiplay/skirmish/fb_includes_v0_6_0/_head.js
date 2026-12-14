@@ -115,6 +115,7 @@
  * @property {boolean} isClaimed
  * @property {number | undefined} playerID
  * @property {number} pathStepsFromBase ground path steps from base; Infinity if unreachable
+ * @property {number[]} pathStepsFromStarts ground path steps from each start position, indexed by player ID; Infinity if unreachable
  */
 
 /**
