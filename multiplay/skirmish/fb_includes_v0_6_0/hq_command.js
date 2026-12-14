@@ -56,7 +56,7 @@ class CommandCenter {
 
 		// Total ground force budget, counted in brigades' worth of units (BCT + reserve).
 		this.FORCE_BUDGET_BRIGADES = 2;
-		this.BASE_GUARD_SIZE = 2;					// units held at base, outside the force budget
+		this.BASE_GUARD_SIZE = 4;					// units held at base, outside the force budget
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
 			'MAX_HEAVY_CAVALRY': 6,
@@ -88,8 +88,11 @@ class CommandCenter {
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
-			// temporary: 3c-Vision derricks hard to reach from each base (top-left: player 2, bottom-right: player 1); one guard each. No posts on other maps.
-			GUARD_POSTS: /vision/i.test(mapName) ? ((me === 2) ? [{x: 53, y: 9}, {x: 10, y: 56}] : [{x: 85, y: 37}, {x: 40, y: 85}]) : [],
+			// temporary: 3c-Vision derricks hard to reach from each base (top-left: player 2, bottom-right: player 1);
+			// 5c-urbanduel player 2's northern oilfield, at its nearest and farthest oil. One guard each. No posts on other maps.
+			GUARD_POSTS: /vision/i.test(mapName) ? ((me === 2) ? [{x: 53, y: 9}, {x: 10, y: 56}] : [{x: 85, y: 37}, {x: 40, y: 85}])
+				: (/5c-urbanduel/i.test(mapName) && me === 2) ? [{x: 46, y: 24}, {x: 56, y: 7}]
+				: [],
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
