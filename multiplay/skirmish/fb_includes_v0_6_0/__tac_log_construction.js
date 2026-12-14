@@ -142,7 +142,18 @@ function pickBaseStructLocation(structureID) {
 }
 
 /**
- * pickStructLocation3: Replaces the inbuilt `pickStructLocation`. 
+ * True if an enemy droid stands in the 3x3 box centred on (x, y). Tile picking and building share it, so a picked tile is never rejected by the build.
+ * @param {number} x
+ * @param {number} y
+ * @param {Object[]} nearbyObjects anything within 3 tiles of (x, y), which covers the whole box
+ * @returns {boolean}
+ */
+function hasEnemyDroidAround(x, y, nearbyObjects = enumRange(x, y, 3, ENEMIES, false)) {
+	return nearbyObjects.some(o => o.type === DROID && isEnemy(o.player) && Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
+}
+
+/**
+ * pickStructLocation3: Replaces the inbuilt `pickStructLocation`.
  * Searches for nearby tiles based on Manhattan distance. A lookup table is used for speed.
  * @param {string} structureID 
  * @param {number} x 
@@ -159,9 +170,6 @@ function pickStructLocation3(structureID, x, y) {
 	const isReachable = state.mapData.isReachable;
 	const isDerrickPosition = state.mapData.isDerrickPosition;
 	const heightMap = state.mapData.heightMap;
-
-	const playerIsEnemy = [];
-	state.playerInfo.forEach(p => playerIsEnemy.push(!p.isFriendly));
 
 	if (!isReachable[x][y]) {
 		// debug(` ${gameTime}: pickStructLocation3() failed: (${x} ${y}) for "${structureID}" is not reachable with wheels. Check caller function.`);
@@ -200,33 +208,11 @@ function pickStructLocation3(structureID, x, y) {
 				continue;
 			}
 
-			// Reject tiles with structures or enemy droids on them 
+			// Reject tiles with structures on them or enemy droids around them
 			// (Previous testing indicated that `structureCanFit` may not account for partially built structures)
 			const gameObjects = enumRange(tX, tY, 3, ALL_PLAYERS, false);
-			let positionBlocked = false;
-			for (let i=0; i<gameObjects.length; i++) {
-				const o = gameObjects[i];
-				
-				if (o.type === STRUCTURE) {
-					if (o.x === tX && o.y === tY) {
-						positionBlocked = true;
-						break;
-					}
-					continue;
-				}
-
-				if (o.type === DROID) {
-					if (playerIsEnemy[o.player]) {
-						if (o.x === tX && o.y === tY) {
-							positionBlocked = true;
-							break;
-						}
-					}
-					continue;
-				}
-			}
-
-			if (positionBlocked) {
+			const IS_STRUCTURE_ON_TILE = gameObjects.some(o => o.type === STRUCTURE && o.x === tX && o.y === tY);
+			if (IS_STRUCTURE_ON_TILE || hasEnemyDroidAround(tX, tY, gameObjects)) {
 				continue;
 			}
 
@@ -531,8 +517,7 @@ function buildSingleStructure(taskForceID, structureID, x, y) {
 			return {status: MISSION_STATUS.FAILED};		
 		}
 
-		const enemyUnits = enumRange(x, y, 1, ENEMIES, true).filter(obj => obj.type === DROID && isEnemy(obj.player));
-		if (enemyUnits.length > 0) {
+		if (hasEnemyDroidAround(x, y)) {
 			// debug(`buildNearbyDefences(): failed, enemy unit on construction point ${x} ${y}`);
 			return {status: MISSION_STATUS.FAILED};		
 		}
