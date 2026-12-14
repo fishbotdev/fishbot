@@ -148,7 +148,7 @@ function pickBaseStructLocation(structureID) {
  * @param {Object[]} nearbyObjects anything within 3 tiles of (x, y), which covers the whole box
  * @returns {boolean}
  */
-function hasEnemyDroidAround(x, y, nearbyObjects = enumRange(x, y, 3, ENEMIES, false)) {
+function hasEnemyDroidAround(x, y, nearbyObjects) {
 	return nearbyObjects.some(o => o.type === DROID && isEnemy(o.player) && Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
 }
 
@@ -517,7 +517,7 @@ function buildSingleStructure(taskForceID, structureID, x, y) {
 			return {status: MISSION_STATUS.FAILED};		
 		}
 
-		if (hasEnemyDroidAround(x, y)) {
+		if (hasEnemyDroidAround(x, y, enumRange(x, y, 3, ENEMIES, false))) {
 			// debug(`buildNearbyDefences(): failed, enemy unit on construction point ${x} ${y}`);
 			return {status: MISSION_STATUS.FAILED};		
 		}
