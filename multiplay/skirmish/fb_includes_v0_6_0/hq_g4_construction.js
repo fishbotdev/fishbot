@@ -59,11 +59,38 @@ class armyEngineering {
 	 */
 	isTruckInDanger(state, truck, missionType, siteRadius) {
 		if (missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
-			const ENEMY_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
-			return state.grid.enumRangeLazy(truck.x, truck.y, siteRadius, true, false)['targetUnits'].some(unit => unit.flags & ENEMY_LAND_UNITS);
+			return this.isThreatenedWithin(state, truck.x, truck.y, siteRadius);
 		}
 		const cellSize = state.grid.cellSize;
-		return state.fields.enemyUnitThreat[Math.floor(truck.x / cellSize)][Math.floor(truck.y / cellSize)] >= 1;
+		return this.isCellThreatened(state, Math.floor(truck.x / cellSize), Math.floor(truck.y / cellSize));
+	}
+
+	/**
+	 * The oil defence threat test, shared by planning, truck picking and the abort check: an enemy armed land unit or built ground defence within `radius` of (x, y).
+	 * @param {worldState} state
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {number} radius
+	 * @returns {boolean}
+	 */
+	isThreatenedWithin(state, x, y, radius) {
+		const ARMED_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
+		const BUILT_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+		const nearby = state.grid.enumRangeLazy(x, y, radius, true, false);
+		return nearby['targetUnits'].some(unit => unit.flags & ARMED_LAND_UNITS) ||
+			nearby['targetStructures'].some(obj => (obj.flags & BUILT_DEFENCE) === BUILT_DEFENCE && !(obj.flags & OBJ_FLAGS.ADA));
+	}
+
+	/**
+	 * The oil capture threat test, shared by planning, truck picking and the abort check: enemy armed land units or a built enemy ground defence in a grid cell.
+	 * @param {worldState} state
+	 * @param {number} gx
+	 * @param {number} gy
+	 * @returns {boolean}
+	 */
+	isCellThreatened(state, gx, gy) {
+		// ">= 1" as some unit threat bleeds over from adjacent cells through the smoothing kernel
+		return state.fields.enemyUnitThreat[gx][gy] >= 1 || state.fields.enemyStaticDefenceThreat[gx][gy] !== 0;
 	}
 
 	/**
@@ -73,11 +100,7 @@ class armyEngineering {
 	 * @returns {Array}
 	 */
 	generateOilCaptureOptions(state, excludedClusterIDs) {
-		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
-
-		// it is "< 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
-		const isCapturable = (d) => !d.isClaimed && enemyStaticDefenceThreat[d.gx][d.gy] === 0 && enemyUnitThreat[d.gx][d.gy] < 1;
+		const isCapturable = (d) => !d.isClaimed && !this.isCellThreatened(state, d.gx, d.gy);
 		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 			structureData: STRUCTURES["Oil Derrick"],
@@ -119,7 +142,6 @@ class armyEngineering {
 
 		const MAX_CONTROL = 5;
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
-		const ENEMY_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
 
 		/** @param {FbObject} obj */
 		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
@@ -137,11 +159,10 @@ class armyEngineering {
 
 			// Intent: enumRange is used as this offers better granularity compared to directly accessing the grid
 			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
-			const HAS_ENEMY_UNITS_NEARBY = nearby['targetUnits'].some(unit => unit.flags & ENEMY_LAND_UNITS);
-			const HAS_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence) || nearby['targetStructures'].some(isBuiltDefence);
+			const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence);
 			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
 			const IS_SAFELY_HELD = controlStability[gx][gy] >= MAX_CONTROL && !HAS_ENEMY_DERRICK_NEARBY;
-			if (HAS_ENEMY_UNITS_NEARBY || HAS_DEFENCE_NEARBY || IS_SAFELY_HELD) return -1;
+			if (this.isThreatenedWithin(state, site.x, site.y, siteRadius) || HAS_FRIENDLY_DEFENCE_NEARBY || IS_SAFELY_HELD) return -1;
 
 			const IS_CONTESTED = site.derricks.some(member => tileIsBurning(member.x, member.y)) || HAS_ENEMY_DERRICK_NEARBY;
 			return Number(IS_CONTESTED) + Number(site.derricks.length >= 2) + Number(site.derricks.length >= 4);

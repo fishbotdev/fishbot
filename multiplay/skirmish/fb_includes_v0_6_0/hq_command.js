@@ -1113,18 +1113,7 @@ class CommandCenter {
 	#abortDangerousConstructionTasks(state, activeRemoteMissions) {
 		const cellSize = state.grid.cellSize;
 
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
-		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
-
 		const DEFENCE_SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.DEFENCE_SITE_RADIUS;
-		const ENEMY_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
-		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
-		const isEnemyLandUnit = (unit) => unit.flags & ENEMY_LAND_UNITS;
-		const isBuiltDefence = (obj) => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
-		const isDefenceSiteThreatened = (x, y) => {
-			const nearby = state.grid.enumRangeLazy(x, y, DEFENCE_SITE_RADIUS, true, false);
-			return nearby['targetUnits'].some(isEnemyLandUnit) || nearby['targetStructures'].some(isBuiltDefence);
-		};
 		const cellOf = (obj) => [Math.floor(obj.x / cellSize), Math.floor(obj.y / cellSize)];
 
 		/** @type {(number | string)[]} */
@@ -1141,11 +1130,11 @@ class CommandCenter {
 			const assignedTrucks = state.g.enumGroup(md.id);
 
 			const isTruckInDanger = (truck) => engineering.isTruckInDanger(state, truck, md.missionType, DEFENCE_SITE_RADIUS);
-			let isSiteThreatened = enemyUnitThreat[md.gx][md.gy] >= 1 || enemyStaticDefenceThreat[md.gx][md.gy] !== 0;
+			let isSiteThreatened = engineering.isCellThreatened(state, md.gx, md.gy);
 			let hasReachedSite = (truck) => distSq(cellOf(truck)[0], md.gx, cellOf(truck)[1], md.gy) < 1;
 			if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
 				// The same radius test as defence planning, so a site is never planned and then aborted straight away
-				isSiteThreatened = isDefenceSiteThreatened(md.x, md.y);
+				isSiteThreatened = engineering.isThreatenedWithin(state, md.x, md.y, DEFENCE_SITE_RADIUS);
 				hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= DEFENCE_SITE_RADIUS ** 2;
 			}
 
@@ -1184,7 +1173,7 @@ class CommandCenter {
 		const IS_DEFENCE = md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE;
 		if (dangerTruck !== undefined) {
 			const [gx, gy] = [Math.floor(dangerTruck.x / cellSize), Math.floor(dangerTruck.y / cellSize)];
-			const threat = IS_DEFENCE ? '' : `unit threat ${unitThreat[gx][gy].toFixed(1)} in its cell; `;
+			const threat = IS_DEFENCE ? '' : `unit threat ${unitThreat[gx][gy].toFixed(1)}, defences ${state.fields.enemyStaticDefenceThreat[gx][gy]} in its cell; `;
 			return `truck ${dangerTruck.id} at (${dangerTruck.x}, ${dangerTruck.y}) in danger: ${threat}${describeArmedEnemiesNear(dangerTruck.x, dangerTruck.y, 15)}`;
 		}
 		const [x, y] = IS_DEFENCE ? [md.x, md.y] : [Math.floor((md.gx + 0.5) * cellSize), Math.floor((md.gy + 0.5) * cellSize)];
@@ -1233,11 +1222,10 @@ class CommandCenter {
 			.slice(0, 5)
 			.map(request => `${request.payload.id} (${request.payload.derricks.length} open, ${request.payload.derricks[0].pathStepsFromBase} tiles)`);
 
-		// shortcut: repeats the capture planner's threat thresholds, keep in step with `isCapturable` in `generateOilCaptureOptions`
 		const defences = state.fields.enemyStaticDefenceThreat;
 		const units = state.fields.enemyUnitThreat;
 		const blocked = state.poi.derricks
-			.filter(d => !d.isClaimed && (defences[d.gx][d.gy] !== 0 || units[d.gx][d.gy] >= 1))
+			.filter(d => !d.isClaimed && engineering.isCellThreatened(state, d.gx, d.gy))
 			.map(d => `(${d.x}, ${d.y}) defences ${defences[d.gx][d.gy]} units ${units[d.gx][d.gy].toFixed(1)}`);
 		const blockedText = blocked.length > 6 ? `${blocked.slice(0, 6).join('; ')} +${blocked.length - 6} more` : blocked.join('; ');
 
