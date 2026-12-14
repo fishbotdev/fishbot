@@ -1047,6 +1047,11 @@ class CommandCenter {
 			manned.add(post).add(guard);
 			const target = findTarget(post.x, post.y, parameters.GUARD_POST_RADIUS);
 			guardLocation([guard], post.x, post.y, target, parameters.GUARD_POST_LEASH_RADIUS, parameters.GUARD_POST_IDLE_RADIUS);
+			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, target, `manned by guard ${guard.id}`);
+		});
+		parameters.GUARD_POSTS.filter(post => !manned.has(post)).forEach(post => {
+			const status = openPosts.includes(post) ? 'unmanned' : `closed: a finished enemy defence is within ${parameters.GUARD_POST_FORTIFIED_RADIUS} tiles`;
+			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, null, status);
 		});
 
 		const unpostedGuards = guards.filter(guard => !manned.has(guard));
@@ -1060,6 +1065,42 @@ class CommandCenter {
 		const anchor = baseRepairFacility ?? baseLocation;
 		const target = findTarget(bx, by, parameters.BASE_GUARD_RADIUS);
 		guardLocation(unpostedGuards, anchor.x, anchor.y, target, parameters.BASE_GUARD_LEASH_RADIUS, parameters.BASE_GUARD_IDLE_RADIUS);
+		this.#logGuardTelemetry('base', baseLocation, parameters.BASE_GUARD_RADIUS, target, `${unpostedGuards.length} guards`);
+	}
+
+	/**
+	 * Telemetry: logs each enemy a guard engages, whether it was destroyed or left the guarded area, and each change of status.
+	 * @param {string} label
+	 * @param {{x: number, y: number}} centre
+	 * @param {number} radius
+	 * @param {any} target
+	 * @param {string} status
+	 */
+	#logGuardTelemetry(label, centre, radius, target, status) {
+		if (this.guardTelemetry === undefined) {
+			this.guardTelemetry = new Map();
+		}
+		if (!this.guardTelemetry.has(label)) {
+			this.guardTelemetry.set(label, {'status': undefined, 'engaged': new Map()});
+		}
+		const tel = this.guardTelemetry.get(label);
+		const tilesAway = obj => Math.round(Math.sqrt(distSq(obj.x, centre.x, obj.y, centre.y)));
+
+		if (status !== tel.status) {
+			deb(`GUARDTEL ${label} ${status}`);
+			tel.status = status;
+		}
+		tel.engaged.forEach((t, id) => {
+			const obj = getObject(t.type, t.player, id);
+			if (obj != null && tilesAway(obj) <= radius) return;
+			const outcome = (obj == null) ? 'destroyed' : `left, now ${tilesAway(obj)} tiles away`;
+			deb(`GUARDTEL ${label} ${t.name} P${t.player} ${outcome} after ${Math.round((gameTime - t.since) / 1000)} s`);
+			tel.engaged.delete(id);
+		});
+		if (target != null && !tel.engaged.has(target.id)) {
+			deb(`GUARDTEL ${label} engaging ${target.name} P${target.player} at (${target.x}, ${target.y}), ${tilesAway(target)} tiles away`);
+			tel.engaged.set(target.id, {'type': target.type, 'player': target.player, 'name': target.name, 'since': gameTime});
+		}
 	}
 
 	/**
