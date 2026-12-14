@@ -57,6 +57,8 @@ class CommandCenter {
 		// Total ground force budget, counted in brigades' worth of units (BCT + reserve).
 		this.FORCE_BUDGET_BRIGADES = 2;
 		this.BASE_GUARD_SIZE = 4;					// units held at base, outside the force budget
+		this.guardAirSupportRequests = [];			// CAS strikes called in by posted guards this tick
+		this.guardAirSupportLogged = new Set();
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
 			'MAX_HEAVY_CAVALRY': 6,
@@ -97,6 +99,7 @@ class CommandCenter {
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
 			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to a post sends its guard back to base
+			GUARD_AIR_SUPPORT_AIRCRAFT: 2,			// VTOLs a posted guard calls in on each armed enemy near its post; trucks are only chased off
 			BASE_GUARD_RADIUS: 30,					// a guard without a post attacks enemies within this many tiles of the base
 			BASE_GUARD_LEASH_RADIUS: 35,			// a base guard beyond this is recalled, whatever it is doing
 			BASE_GUARD_IDLE_RADIUS: 4,				// how far an idle base guard may sit from the base repair facility
@@ -880,7 +883,8 @@ class CommandCenter {
 			}
 
 			const nearPosition = (gameObj, groupPos) => {return distSq(gameObj.x, groupPos.x, gameObj.y, groupPos.y) <= parameters.CAS_SUPPORT_RADIUS ** 2};
-			if (c.missionType === MISSION_TYPE.CAS_STRIKE) {
+			const IS_CALLED_IN_BY_GUARD = this.guardAirSupportRequests.some(r => r.target.id === currObj.id);
+			if (c.missionType === MISSION_TYPE.CAS_STRIKE && !IS_CALLED_IN_BY_GUARD) {
 				if (!GROUP_POSITIONS.some(p => nearPosition(currObj, p))) {
 					// debug(`aborted CAS_STRIKE: ${c.target.name} @ ${gameTime}, too far away`);
 					c.missionStatus = MISSION_STATUS.ABORT;					
@@ -911,7 +915,7 @@ class CommandCenter {
 		const cellSize = state.grid.cellSize;
 
 		/** @type {AirStrikeMissionRequest[]} */
-		const casTargets = [];
+		const casTargets = [...this.guardAirSupportRequests];
 		this.BRIGADE_DESIGNATIONS.forEach(id => {
 			casTargets.push(...state.brigades[id]['casStrikeRequests']);
 		});
@@ -1029,9 +1033,27 @@ class CommandCenter {
 			return findFirstReachable(groundUnits) ?? findFirstReachable(softStructures);
 		};
 
+		const ARMED_LAND_UNIT = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
+		/** @param {FbObject} t */
+		const isArmedLandUnit = (t) => (t.flags & ARMED_LAND_UNIT) && !(t.flags & OBJ_FLAGS.AVIATION);
+
+		const callAirSupport = (post) => {
+			const armedEnemies = state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_RADIUS, true, false)['targetUnits'].filter(isArmedLandUnit);
+			armedEnemies.forEach(t => {
+				const obj = getObject(t.type, t.player, t.id);
+				if (obj == null) return;
+				this.guardAirSupportRequests.push(aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.GUARD_AIR_SUPPORT_AIRCRAFT));
+				if (this.guardAirSupportLogged.has(obj.id)) return;
+				this.guardAirSupportLogged.add(obj.id);
+				const vtolsInReserve = state.g.enumGroup(DIVISION.AIR_RESERVE).length;
+				deb(`GUARDTEL post (${post.x}, ${post.y}) calling ${parameters.GUARD_AIR_SUPPORT_AIRCRAFT} VTOLs on ${obj.name} P${obj.player} at (${obj.x}, ${obj.y}), ${vtolsInReserve} VTOLs in reserve`);
+			});
+		};
+
 		const isFortified = (post) => state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
 		const openPosts = parameters.GUARD_POSTS.filter(post => !isFortified(post));
 		const guards = state.g.enumGroup(DIVISION.BASE_GUARD);
+		this.guardAirSupportRequests = [];
 
 		const pairs = [];
 		openPosts.forEach(post => guards.forEach(guard => {
@@ -1048,6 +1070,7 @@ class CommandCenter {
 			const target = findTarget(post.x, post.y, parameters.GUARD_POST_RADIUS);
 			guardLocation([guard], post.x, post.y, target, parameters.GUARD_POST_LEASH_RADIUS, parameters.GUARD_POST_IDLE_RADIUS);
 			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, target, `manned by guard ${guard.id}`);
+			callAirSupport(post);
 		});
 		parameters.GUARD_POSTS.filter(post => !manned.has(post)).forEach(post => {
 			const status = openPosts.includes(post) ? 'unmanned' : `closed: a finished enemy defence is within ${parameters.GUARD_POST_FORTIFIED_RADIUS} tiles`;
