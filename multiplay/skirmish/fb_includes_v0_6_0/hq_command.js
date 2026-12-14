@@ -1056,6 +1056,7 @@ class CommandCenter {
 
 		const unpostedGuards = guards.filter(guard => !manned.has(guard));
 		if (unpostedGuards.length === 0) {
+			this.#logGuardTelemetry('base', baseLocation, parameters.BASE_GUARD_RADIUS, null, '0 guards');
 			return;
 		}
 
@@ -1092,7 +1093,8 @@ class CommandCenter {
 		}
 		tel.engaged.forEach((t, id) => {
 			const obj = getObject(t.type, t.player, id);
-			if (obj != null && tilesAway(obj) <= radius) return;
+			// Targets are picked from the last intel update's positions, so a chased target can be past the radius and still targeted
+			if (obj != null && (id === target?.id || tilesAway(obj) <= radius)) return;
 			const outcome = (obj == null) ? 'destroyed' : `left, now ${tilesAway(obj)} tiles away`;
 			deb(`GUARDTEL ${label} ${t.name} P${t.player} ${outcome} after ${Math.round((gameTime - t.since) / 1000)} s`);
 			tel.engaged.delete(id);
