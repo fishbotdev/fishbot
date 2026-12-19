@@ -95,6 +95,8 @@ class CommandCenter {
 			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites we hold, then burning ones (by hardpoint priority), each get one posted guard
 			BASE_GUARDS_KEPT: 1,					// guards never posted away from base; when short, the highest-priority posts are manned first
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
+			GUARD_POST_UNIT_FIRST_RADIUS: 5,		// a posted guard attacks the closest ground unit this near its post first,
+			GUARD_POST_STRUCTURE_FIRST_RADIUS: 6,	// then the closest structure this near (e.g. a bunker going up), then anything else in GUARD_POST_RADIUS
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
 			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to an oil site rules it out as a post
@@ -1033,6 +1035,19 @@ class CommandCenter {
 			return findFirstReachable(groundUnits) ?? findFirstReachable(softStructures);
 		};
 
+		const findPostTarget = (post) => {
+			const nearby = state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_RADIUS, true, false);
+			const distSqToPost = t => distSq(t.x, post.x, t.y, post.y);
+			const isWithin = radius => t => distSqToPost(t) <= radius ** 2;
+			const byDistance = (a, b) => distSqToPost(a) - distSqToPost(b);
+			const groundUnits = nearby['targetUnits'].filter(t => !(t.flags & OBJ_FLAGS.AVIATION)).sort(byDistance);
+			const softStructures = nearby['targetStructures'].filter(t => !isFinishedDefence(t)).sort(byDistance);
+			return findFirstReachable(groundUnits.filter(isWithin(parameters.GUARD_POST_UNIT_FIRST_RADIUS)))
+				?? findFirstReachable(softStructures.filter(isWithin(parameters.GUARD_POST_STRUCTURE_FIRST_RADIUS)))
+				?? findFirstReachable(groundUnits)
+				?? findFirstReachable(softStructures);
+		};
+
 		const ARMED_LAND_UNIT = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
 		/** @param {FbObject} t */
 		const isArmedLandUnit = (t) => (t.flags & ARMED_LAND_UNIT) && !(t.flags & OBJ_FLAGS.AVIATION);
@@ -1085,7 +1100,7 @@ class CommandCenter {
 				return;
 			}
 			manned.add(post).add(guard);
-			const target = findTarget(post.x, post.y, parameters.GUARD_POST_RADIUS);
+			const target = findPostTarget(post);
 			guardLocation([guard], post.x, post.y, target, parameters.GUARD_POST_LEASH_RADIUS, parameters.GUARD_POST_IDLE_RADIUS);
 			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, target, `manned by guard ${guard.id}`);
 			callAirSupport(post);

@@ -355,6 +355,8 @@
  * @property {number} GUARD_POST_COUNT
  * @property {number} BASE_GUARDS_KEPT
  * @property {number} GUARD_POST_RADIUS
+ * @property {number} GUARD_POST_UNIT_FIRST_RADIUS
+ * @property {number} GUARD_POST_STRUCTURE_FIRST_RADIUS
  * @property {number} GUARD_POST_LEASH_RADIUS
  * @property {number} GUARD_POST_IDLE_RADIUS
  * @property {number} GUARD_POST_FORTIFIED_RADIUS
