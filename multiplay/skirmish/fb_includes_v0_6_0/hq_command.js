@@ -1069,9 +1069,10 @@ class CommandCenter {
 		if (state.grid.lastUpdatedAt !== this.guardPostsUpdatedAt) {
 			this.guardPostsUpdatedAt = state.grid.lastUpdatedAt;
 			const previousPosts = this.guardPosts;
-			// Guards expect little combat: oil we hold comes first (ranked first), then burning oil; enemy derricks are left for raiders
-			this.guardPosts = engineering.rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS)
-				.filter(({kind}) => kind === OIL_SITE_KIND.HELD || kind === OIL_SITE_KIND.BURNING)
+			// Guards expect little combat: oil we hold comes first, then burning oil; enemy derricks are left for raiders
+			const ranking = engineering.rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS);
+			this.guardPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
+				.flatMap(postKind => ranking.filter(({kind}) => kind === postKind))
 				.filter(({site}) => !isFortified(site))
 				.slice(0, parameters.GUARD_POST_COUNT)
 				.map(({site, priority}) => ({'id': site.id, 'x': site.x, 'y': site.y, 'priority': priority}));

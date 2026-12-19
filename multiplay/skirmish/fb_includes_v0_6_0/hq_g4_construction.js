@@ -101,8 +101,8 @@ class armyEngineering {
 	}
 
 	/**
-	 * Ranks the oil defence sites without a friendly defence: held sites, then contested ones (both furthest from the enemy base first), then uncontested ones
-	 * on our side (nearest base first). Within each, sites covering more derricks go first. Shared by hardpoint planning and guard posts.
+	 * Ranks the oil defence sites without a friendly defence (held, contested, or uncontested on our side), least travel per oil first: ground path
+	 * from base divided by the derricks the site covers. Shared by hardpoint planning and guard posts.
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: enemy units, defences and derricks within this many tiles count
@@ -147,16 +147,13 @@ class armyEngineering {
 			if (!IS_HELD && !IS_CONTESTED && !IS_OUR_SIDE) return undefined;
 
 			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
-			const tier = IS_HELD ? 0 : IS_CONTESTED ? 1 : 2;
-			const distance = IS_HELD || IS_CONTESTED ? enemyPath : myPath;
+			const travelPerOil = myPath / site.derricks.length;
 			return {
 				'site': site,
-				'tier': tier,
-				'coverage': Number(site.derricks.length >= 2) + Number(site.derricks.length >= 4),
-				'distance': distance,
+				'travelPerOil': travelPerOil,
 				'kind': kind,
 				'isThreatened': this.isThreatenedWithin(state, site.x, site.y, siteRadius),
-				'priority': `${kind}, covers ${site.derricks.length}, ${distance} tiles from ${tier === 2 ? 'base' : 'the enemy base'}`,
+				'priority': `${kind}, covers ${site.derricks.length}, ${myPath} tiles from base (${Math.round(travelPerOil)} per oil)`,
 			};
 		};
 
@@ -164,7 +161,7 @@ class armyEngineering {
 			.flatMap(sector => sector.defenceSites)
 			.map(rankSite)
 			.filter(option => option !== undefined)
-			.sort((p, q) => p.tier - q.tier || q.coverage - p.coverage || (p.tier === 2 ? p.distance - q.distance : q.distance - p.distance));
+			.sort((p, q) => p.travelPerOil - q.travelPerOil);
 	}
 
 	/**
