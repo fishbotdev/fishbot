@@ -353,6 +353,7 @@
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
  * @property {number} GUARD_POST_COUNT
+ * @property {number} REMOTE_GUARD_SECTORS
  * @property {number} BASE_GUARDS_KEPT
  * @property {number} GUARD_POST_RADIUS
  * @property {number} GUARD_POST_PRIORITY_RADIUS

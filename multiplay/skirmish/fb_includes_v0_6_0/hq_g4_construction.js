@@ -116,9 +116,6 @@ class armyEngineering {
 
 		/** @param {FbObject} obj */
 		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
-		// A ground-path Voronoi of the living players: an oil is on our side if no living enemy's base is closer by ground
-		const livingEnemies = state.enumLivingPlayers().filter(player => isEnemy(player));
-		const enemyStepsTo = derrick => Math.min(...livingEnemies.map(player => derrick.pathStepsFromStarts[player]));
 
 		/**
 		 * Ranks a defence site for a hardpoint, or returns undefined if it should not get one.
@@ -140,8 +137,7 @@ class armyEngineering {
 			const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
 			const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
 			const myPath = site.centre.pathStepsFromBase;
-			const enemyPath = enemyStepsTo(site.centre);
-			const IS_OUR_SIDE = myPath <= enemyPath;
+			const IS_OUR_SIDE = this.isOnOurSide(state, site.centre);
 			// Fortifying what we hold makes the enemy send units to dislodge it, which our army can then engage
 			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
 			if (!IS_HELD && !IS_CONTESTED && !IS_OUR_SIDE) return undefined;
@@ -162,6 +158,38 @@ class armyEngineering {
 			.map(rankSite)
 			.filter(option => option !== undefined)
 			.sort((p, q) => p.travelPerOil - q.travelPerOil);
+	}
+
+	/**
+	 * A ground-path Voronoi of the living players: an oil is on our side if no living enemy's base is closer by ground.
+	 * @param {worldState} state
+	 * @param {DerrickObject} derrick
+	 */
+	isOnOurSide(state, derrick) {
+		const livingEnemies = state.enumLivingPlayers().filter(player => isEnemy(player));
+		return derrick.pathStepsFromBase <= Math.min(...livingEnemies.map(player => derrick.pathStepsFromStarts[player]));
+	}
+
+	/**
+	 * Picks the remote guard post: of the furthest oil sectors on our side beyond the base guards' reach, the one with the most oil
+	 * (the nearer on a tie, as guards reach it sooner), at its defence site covering the most derricks.
+	 * @param {worldState} state
+	 * @param {number} baseGuardRadius sectors this close to base are left to the base guards
+	 * @param {number} sectorsConsidered how many of the furthest sectors on our side to choose from
+	 * @returns {DefenceSiteObject | undefined}
+	 */
+	pickRemoteGuardSite(state, baseGuardRadius, sectorsConsidered) {
+		const oilsIn = sector => sector.clusters.reduce((count, cluster) => count + cluster.derricks.length, 0);
+		const biggestSiteOf = sector => sector.defenceSites.reduce((best, site) => site.derricks.length > best.derricks.length ? site : best);
+		const isBeyondBaseGuards = site => distSq(site.x, baseLocation.x, site.y, baseLocation.y) > baseGuardRadius ** 2;
+		const pathTo = candidate => candidate.site.centre.pathStepsFromBase;
+
+		const furthest = state.poi.oilSectors
+			.map(sector => ({'oils': oilsIn(sector), 'site': biggestSiteOf(sector)}))
+			.filter(({site}) => isBeyondBaseGuards(site) && Number.isFinite(site.centre.pathStepsFromBase) && this.isOnOurSide(state, site.centre))
+			.sort((p, q) => pathTo(q) - pathTo(p))
+			.slice(0, sectorsConsidered);
+		return furthest.sort((p, q) => q.oils - p.oils || pathTo(p) - pathTo(q))[0]?.site;
 	}
 
 	/**
