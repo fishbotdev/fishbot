@@ -50,17 +50,30 @@ class armyEngineering {
 	}
 
 	/**
+	 * The remote construction threat test, shared by planning and the abort check: an enemy armed land unit or built ground defence within `radius` of (x, y).
+	 * @param {worldState} state
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {number} radius
+	 * @returns {boolean}
+	 */
+	isThreatenedWithin(state, x, y, radius) {
+		const ARMED_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
+		const BUILT_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+		const nearby = state.grid.enumRangeLazy(x, y, radius, true, false);
+		return nearby['targetUnits'].some(unit => unit.flags & ARMED_LAND_UNITS) ||
+			nearby['targetStructures'].some(obj => (obj.flags & BUILT_DEFENCE) === BUILT_DEFENCE && !(obj.flags & OBJ_FLAGS.ADA));
+	}
+
+	/**
 	 * Generates one capture option per oil cluster with open derricks, nearest cluster (by ground path from base) first.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
+	 * @param {number} siteRadius
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(state, excludedClusterIDs) {
-		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
-
-		// it is "< 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
-		const isCapturable = (d) => !d.isClaimed && enemyStaticDefenceThreat[d.gx][d.gy] === 0 && enemyUnitThreat[d.gx][d.gy] < 1;
+	generateOilCaptureOptions(state, excludedClusterIDs, siteRadius) {
+		const isCapturable = (d) => !d.isClaimed && !this.isThreatenedWithin(state, d.x, d.y, siteRadius);
 		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 			structureData: STRUCTURES["Oil Derrick"],
@@ -84,9 +97,10 @@ class armyEngineering {
 	 * Generates options for constructing defenses near oil derricks.
 	 * @param {worldState} state
 	 * @param {(number | string)[]} excludedDerrickIDs derricks already covered by an active defence-build task, or cooling down after one was called off as dangerous
+	 * @param {number} siteRadius
 	 * @returns {Array}
 	 */
-	generateOilDefenceConstructionOptions(state, excludedDerrickIDs) {
+	generateOilDefenceConstructionOptions(state, excludedDerrickIDs, siteRadius) {
 		/*
 		Algorithm:
 		- Seed the derrick grouping with the excluded derricks, so an excluded derrick denies its whole cluster
@@ -102,7 +116,6 @@ class armyEngineering {
 		const grid = state.grid.grid;
 		const derricks = state.poi.derricks;
 		const controlStability = state.fields.controlStability;
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
 
 		// Note: tiles with Oil Resources are treated as non-walkable, so we use the 'isReachable' lookup table instead.
 		const isReachable = state.mapData.isReachable;		
@@ -151,10 +164,10 @@ class armyEngineering {
 
 			seenDerricks.push(d);
 
-			if (enemyUnitThreat[d.gx][d.gy] > 0) {
-				// debug(`skipped ${d.id}: unit threat`);
-				continue
-			};			// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
+			if (this.isThreatenedWithin(state, d.x, d.y, siteRadius)) {
+				// debug(`skipped ${d.id}: enemy armed units or defences nearby`);
+				continue;
+			}
 
 			if (controlStability[d.gx][d.gy] <= -1 * MAX_CONTROL) {		// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
 				// debug(`skipped ${d.id}: (${d.gx}, ${d.gy}); control too large (${controlStability[d.gx][d.gy]})`);
@@ -173,23 +186,7 @@ class armyEngineering {
 				}
 			});
 
-			let enemyDefencesNearby = 0, enemyDerricksNearby = 0;
-			nearby['targetStructures'].forEach(obj => {
-				const flags = obj.flags;
-
-				if (flags & OBJ_FLAGS.RESOURCE_EXTRACTOR) {
-					enemyDerricksNearby++;
-				}
-
-				if ((flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(flags & OBJ_FLAGS.ADA)) {
-					enemyDefencesNearby++;
-				}
-			});
-
-			if (enemyDefencesNearby > 0) {
-				// debug(`skipped ${d.id}: friendlyDefencesNearby`);
-				continue;
-			}
+			const enemyDerricksNearby = nearby['targetStructures'].filter(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR).length;
 
 			if (controlStability[d.gx][d.gy] >= 5 && enemyDerricksNearby === 0) {		// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
 				// debug(`skipped ${d.id}: (${d.gx}, ${d.gy}); control too large (${controlStability[d.gx][d.gy]})`);
@@ -706,8 +703,10 @@ class armyEngineering {
 		const id = gameTime + "_CONSTRUCT_OIL_CLUSTER_" + tickUID;
 		const regionID = cluster.id;				
 
-		// shortcut: the danger check watches only the first derrick's cell, switch to every derrick once clusters span several cells
+		// shortcut: the danger check watches only the first derrick, switch to every derrick if far-apart pairs get aborted late
 		const md = this.#createMissionOrders(missionType, id, id, regionID, firstDerrick.gx, firstDerrick.gy);
+		md.x = firstDerrick.x;
+		md.y = firstDerrick.y;
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
@@ -841,6 +840,8 @@ class armyEngineering {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});		
+		md.x = x;
+		md.y = y;
 		md.orders = () => buildSingleStructure(md.taskForceID, buildTask.structureID, preferredLoc.x, preferredLoc.y);		
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
 
