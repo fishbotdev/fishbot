@@ -1123,12 +1123,12 @@ class CommandCenter {
 		activeRemoteMissions.forEach(md => {
 			const assignedTrucks = state.g.enumGroup(md.id);
 
+			const SITE_IS_THREATENED = isThreatenedWithin(state, md.x, md.y, SITE_DANGER_RADIUS);
 			const isTruckInDanger = (truck) => isThreatenedWithin(state, truck.x, truck.y, SITE_DANGER_RADIUS);
-			const isSiteThreatened = isThreatenedWithin(state, md.x, md.y, SITE_DANGER_RADIUS);
 			const hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= SITE_DANGER_RADIUS ** 2;
 
 			const ANY_TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(isTruckInDanger);
-			if (!isSiteThreatened && !ANY_TRUCK_CURRENTLY_IN_DANGER) {
+			if (!SITE_IS_THREATENED && !ANY_TRUCK_CURRENTLY_IN_DANGER) {
 				return;
 			}
 
