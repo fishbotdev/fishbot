@@ -112,6 +112,8 @@
  * @property {number} gy
  * @property {boolean} isClaimed
  * @property {number | undefined} playerID
+ * @property {number} pathStepsFromBase ground path steps from base; Infinity if unreachable
+ * @property {number[]} pathStepsFromStarts ground path steps from each start position, indexed by player ID; Infinity if unreachable
  */
 
 /**
@@ -119,6 +121,24 @@
  * @typedef {Object} OilClusterObject
  * @property {string} id
  * @property {DerrickObject[]} derricks in build order (nearest to base first)
+ */
+
+/**
+ * Type definitions for a defence site: where one hardpoint covers the derricks within its reach.
+ * @typedef {Object} DefenceSiteObject
+ * @property {string} id
+ * @property {DerrickObject} centre the derrick the hardpoint is built next to
+ * @property {DerrickObject[]} derricks the derricks this site covers (its centre may already belong to an earlier site)
+ * @property {number} x build point: the middle of its derricks if they share a cluster, else the centre
+ * @property {number} y
+ */
+
+/**
+ * Type definitions for `worldState.poi.oilSectors`. An 'oil sector' is the smallest group of whole oil clusters and whole defence sites.
+ * @typedef {Object} OilSectorObject
+ * @property {string} id
+ * @property {OilClusterObject[]} clusters nearest to base first
+ * @property {DefenceSiteObject[]} defenceSites
  */
 
 /**
