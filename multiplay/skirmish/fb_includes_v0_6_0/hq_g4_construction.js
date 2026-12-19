@@ -50,22 +50,6 @@ class armyEngineering {
 	}
 
 	/**
-	 * The remote construction threat test, shared by planning, truck picking and the abort check: an enemy armed land unit or built ground defence within `radius` of (x, y).
-	 * @param {worldState} state
-	 * @param {number} x
-	 * @param {number} y
-	 * @param {number} radius
-	 * @returns {boolean}
-	 */
-	isThreatenedWithin(state, x, y, radius) {
-		const ARMED_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
-		const BUILT_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
-		const nearby = state.grid.enumRangeLazy(x, y, radius, true, false);
-		return nearby['targetUnits'].some(unit => unit.flags & ARMED_LAND_UNITS) ||
-			nearby['targetStructures'].some(obj => (obj.flags & BUILT_DEFENCE) === BUILT_DEFENCE && !(obj.flags & OBJ_FLAGS.ADA));
-	}
-
-	/**
 	 * Generates one capture option per oil cluster with open derricks, nearest cluster (by ground path from base) first.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
@@ -73,7 +57,7 @@ class armyEngineering {
 	 * @returns {Array}
 	 */
 	generateOilCaptureOptions(state, excludedClusterIDs, siteRadius) {
-		const isCapturable = (d) => !d.isClaimed && !this.isThreatenedWithin(state, d.x, d.y, siteRadius);
+		const isCapturable = (d) => !d.isClaimed && !isThreatenedWithin(state, d.x, d.y, siteRadius);
 		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 			structureData: STRUCTURES["Oil Derrick"],
@@ -164,7 +148,7 @@ class armyEngineering {
 
 			seenDerricks.push(d);
 
-			if (this.isThreatenedWithin(state, d.x, d.y, siteRadius)) {
+			if (isThreatenedWithin(state, d.x, d.y, siteRadius)) {
 				// debug(`skipped ${d.id}: enemy armed units or defences nearby`);
 				continue;
 			}
@@ -685,7 +669,7 @@ class armyEngineering {
 		const cluster = buildTask.payload;
 		const firstDerrick = cluster.derricks[0];
 
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isThreatenedWithin(state, truck.x, truck.y, cluster.radius));
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !isThreatenedWithin(state, truck.x, truck.y, cluster.radius));
 		if (engineeringReserve.length === 0) {
 			return undefined;
 		}
@@ -810,7 +794,7 @@ class armyEngineering {
 
 		const MINIMUM_TRUCKS = 2;
 		
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isThreatenedWithin(state, truck.x, truck.y, currDerrick.radius));
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !isThreatenedWithin(state, truck.x, truck.y, currDerrick.radius));
 		if (engineeringReserve.length < MINIMUM_TRUCKS) {
 			return undefined;
 		}
