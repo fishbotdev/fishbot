@@ -66,7 +66,7 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates one capture option per oil cluster with open derricks, nearest (by ground path from base) first, but bigger sectors promoted one place.
+	 * Generates one capture option per oil cluster with open derricks, least travel per oil first: ground path from base divided by the oils in its sector.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
 	 * @param {number} siteRadius
@@ -80,24 +80,22 @@ class armyEngineering {
 			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
 		});
 
+		const sectorOilsOf = new Map(state.poi.oilSectors.flatMap(sector => {
+			const oils = sector.clusters.reduce((count, cluster) => count + cluster.derricks.length, 0);
+			return sector.clusters.map(cluster => [cluster.id, oils]);
+		}));
+
 		const openClusters = [];
 		state.poi.oilClusters.forEach(cluster => {
 			if (excludedClusterIDs.includes(cluster.id)) return;
 
 			const capturableDerricks = cluster.derricks.filter(isCapturable);
 			if (capturableDerricks.length > 0) {
-				openClusters.push({'id': cluster.id, 'derricks': capturableDerricks});
+				const travelPerOil = cluster.derricks[0].pathStepsFromBase / sectorOilsOf.get(cluster.id);
+				openClusters.push({'id': cluster.id, 'derricks': capturableDerricks, 'travelPerOil': travelPerOil});
 			}
 		});
-
-		// A cluster in a sector of more clusters (e.g. half of a 4-oil group) moves up one place, above the cluster before it
-		const sectorSizeOf = new Map(state.poi.oilSectors.flatMap(sector => sector.clusters.map(cluster => [cluster.id, sector.clusters.length])));
-		for (let i = 1; i < openClusters.length; i++) {
-			const IS_IN_BIGGER_SECTOR = sectorSizeOf.get(openClusters[i].id) > sectorSizeOf.get(openClusters[i - 1].id);
-			if (IS_IN_BIGGER_SECTOR) {
-				[openClusters[i - 1], openClusters[i]] = [openClusters[i], openClusters[i - 1]];
-			}
-		}
+		openClusters.sort((p, q) => p.travelPerOil - q.travelPerOil);
 
 		return openClusters.map(cluster => createOilClusterCaptureRequest(cluster.id, cluster.derricks));
 	}
