@@ -78,6 +78,65 @@ class armyEngineering {
 	}
 
 	/**
+	 * Ranks the oil defence sites without a friendly defence (held, contested, or uncontested on our side), least travel per oil first: ground path
+	 * from base divided by the derricks the site covers.
+	 * @param {worldState} state
+	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
+	 * @param {number} siteRadius a site's surroundings: friendly defences and enemy derricks within this many tiles count
+	 * @returns {{site: DefenceSiteObject, travelPerOil: number, kind: string}[]}
+	 */
+	rankOilDefenceSites(state, baseGuardRadius, siteRadius) {
+		const controlStability = state.fields.controlStability;
+
+		const MAX_CONTROL = 5;
+		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+
+		/** @param {FbObject} obj */
+		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
+
+		/**
+		 * Ranks a defence site, or returns undefined if it should not be defended.
+		 * @param {DefenceSiteObject} site
+		 */
+		const rankSite = site => {
+			const gx = Math.floor(site.x / state.grid.cellSize);
+			const gy = Math.floor(site.y / state.grid.cellSize);
+			const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= baseGuardRadius ** 2;
+			const IS_HELD_BY_ENEMY = controlStability[gx][gy] <= -MAX_CONTROL;
+			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return undefined;
+
+			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
+			const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence);
+			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
+			if (HAS_FRIENDLY_DEFENCE_NEARBY) return undefined;
+
+			const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
+			const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
+			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
+			if (!IS_HELD && !IS_CONTESTED && !this.isOnOurSide(state, site.centre)) return undefined;
+
+			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
+			return {'site': site, 'travelPerOil': site.centre.pathStepsFromBase / site.derricks.length, 'kind': kind};
+		};
+
+		return state.poi.oilSectors
+			.flatMap(sector => sector.defenceSites)
+			.map(rankSite)
+			.filter(option => option !== undefined)
+			.sort((p, q) => p.travelPerOil - q.travelPerOil);
+	}
+
+	/**
+	 * A ground-path Voronoi of the living players: an oil is on our side if no living enemy's base is closer by ground.
+	 * @param {worldState} state
+	 * @param {DerrickObject} derrick
+	 */
+	isOnOurSide(state, derrick) {
+		const livingEnemies = state.enumLivingPlayers().filter(player => isEnemy(player));
+		return derrick.pathStepsFromBase <= Math.min(...livingEnemies.map(player => derrick.pathStepsFromStarts[player]));
+	}
+
+	/**
 	 * Generates options for constructing defenses near oil derricks.
 	 * @param {worldState} state
 	 * @param {(number | string)[]} excludedDerrickIDs derricks already covered by an active defence-build task, or cooling down after one was called off as dangerous

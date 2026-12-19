@@ -57,6 +57,8 @@ class CommandCenter {
 		// Total ground force budget, counted in brigades' worth of units (BCT + reserve).
 		this.FORCE_BUDGET_BRIGADES = 2;
 		this.BASE_GUARD_SIZE = 2;					// units held at base, outside the force budget
+		this.guardPosts = [];						// the top unprotected oil defence sites we hold, then burning ones, refreshed once per intel update
+		this.guardPostsUpdatedAt = -1;
 		this.postedGuardIDs = new Map();			// guard post -> the id of the guard holding it, kept while both remain
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
@@ -89,12 +91,11 @@ class CommandCenter {
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
-			// temporary: 3c-Vision derricks hard to reach from each base (top-left: player 2, bottom-right: player 1); one guard each. No posts on other maps.
-			GUARD_POSTS: /vision/i.test(mapName) ? ((me === 2) ? [{x: 53, y: 9}, {x: 10, y: 56}] : [{x: 85, y: 37}, {x: 40, y: 85}]) : [],
+			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites we hold, then burning ones (least travel per oil first), each get one posted guard
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
-			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to a post sends its guard back to base
+			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to an oil site rules it out as a post
 			BASE_GUARD_RADIUS: 30,					// a guard without a post attacks enemies within this many tiles of the base
 			BASE_GUARD_LEASH_RADIUS: 35,			// a base guard beyond this is recalled, whatever it is doing
 			BASE_GUARD_IDLE_RADIUS: 4,				// how far an idle base guard may sit from the base repair facility
@@ -1001,6 +1002,7 @@ class CommandCenter {
 	/**
 	 * Puts one base guard on each unfortified guard post. A guard keeps its post while both remain; other posts take the closest
 	 * free guard. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
+	 * Posts are the top unprotected oil defence sites we hold, then burning ones, threatened ones included, so a guard holds its post when the enemy turns up.
 	 * @param {worldState} state
 	 * @param {GroundForceParameters} parameters
 	 */
@@ -1027,8 +1029,19 @@ class CommandCenter {
 			return findFirstReachable(groundUnits) ?? findFirstReachable(softStructures);
 		};
 
-		const isFortified = (post) => state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
-		const openPosts = parameters.GUARD_POSTS.filter(post => !isFortified(post));
+		const isFortified = (site) => state.grid.enumRangeLazy(site.x, site.y, parameters.GUARD_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
+		if (state.grid.lastUpdatedAt !== this.guardPostsUpdatedAt) {
+			this.guardPostsUpdatedAt = state.grid.lastUpdatedAt;
+			// Guards expect little combat: oil we hold comes first, then burning oil; enemy derricks are left for raiders
+			const ranking = engineering.rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
+			this.guardPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
+				.flatMap(postKind => ranking.filter(({kind}) => kind === postKind))
+				.map(({site}) => site)
+				.filter(site => !isFortified(site))
+				.slice(0, parameters.GUARD_POST_COUNT);
+		}
+
+		const openPosts = this.guardPosts;
 		const guards = state.g.enumGroup(DIVISION.BASE_GUARD);
 
 		const pairs = [];

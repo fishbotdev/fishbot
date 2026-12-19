@@ -350,7 +350,7 @@
  * @property {number} BLOCKED_APPROACH_WEIGHT
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
- * @property {{x: number, y: number}[]} GUARD_POSTS
+ * @property {number} GUARD_POST_COUNT
  * @property {number} GUARD_POST_RADIUS
  * @property {number} GUARD_POST_LEASH_RADIUS
  * @property {number} GUARD_POST_IDLE_RADIUS
@@ -422,6 +422,15 @@ const MISSION_STATUS = {
 	FAILED_ABORTED: 6
 };
 Object.freeze(MISSION_STATUS);
+
+/** How an oil defence site stands: guards hold HELD then BURNING sites; ENEMY_DERRICK sites are for raiders. */
+const OIL_SITE_KIND = {
+	HELD: 'held',
+	BURNING: 'contested, burning',
+	ENEMY_DERRICK: 'contested, enemy derrick',
+	UNCONTESTED: 'uncontested, our side',
+};
+Object.freeze(OIL_SITE_KIND);
 
 
 const MISSION_PRIORITY = {
