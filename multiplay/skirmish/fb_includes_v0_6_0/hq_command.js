@@ -96,8 +96,7 @@ class CommandCenter {
 			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites we hold, then burning ones (by hardpoint priority), each get one posted guard
 			BASE_GUARDS_KEPT: 1,					// guards never posted away from base; when short, the highest-priority posts are manned first
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
-			GUARD_POST_UNIT_FIRST_RADIUS: 5,		// a posted guard attacks the closest ground unit this near its post first,
-			GUARD_POST_STRUCTURE_FIRST_RADIUS: 6,	// then the closest structure this near (e.g. a bunker going up), then anything else in GUARD_POST_RADIUS
+			GUARD_POST_PRIORITY_RADIUS: 8,			// a posted guard attacks the closest ground unit, then structure (e.g. a bunker going up), this near its post before anything else
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
 			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to an oil site rules it out as a post
@@ -1043,8 +1042,8 @@ class CommandCenter {
 			const byDistance = (a, b) => distSqToPost(a) - distSqToPost(b);
 			const groundUnits = nearby['targetUnits'].filter(t => !(t.flags & OBJ_FLAGS.AVIATION)).sort(byDistance);
 			const softStructures = nearby['targetStructures'].filter(t => !isFinishedDefence(t)).sort(byDistance);
-			return findFirstReachable(groundUnits.filter(isWithin(parameters.GUARD_POST_UNIT_FIRST_RADIUS)))
-				?? findFirstReachable(softStructures.filter(isWithin(parameters.GUARD_POST_STRUCTURE_FIRST_RADIUS)))
+			return findFirstReachable(groundUnits.filter(isWithin(parameters.GUARD_POST_PRIORITY_RADIUS)))
+				?? findFirstReachable(softStructures.filter(isWithin(parameters.GUARD_POST_PRIORITY_RADIUS)))
 				?? findFirstReachable(groundUnits)
 				?? findFirstReachable(softStructures);
 		};
