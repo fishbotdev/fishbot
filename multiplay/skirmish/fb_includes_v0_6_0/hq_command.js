@@ -92,6 +92,7 @@ class CommandCenter {
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
 			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites we hold, then burning ones (least travel per oil first), each get one posted guard
+			REMOTE_GUARD_SECTORS: 3,				// the oil-richest of this many furthest oil sectors on our side gets the first guard post, held or not
 			BASE_GUARDS_KEPT: 1,					// guards never posted away from base; when short, the highest-priority posts are manned first
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_PRIORITY_RADIUS: 8,			// a posted guard attacks the closest ground unit, then structure (e.g. a bunker going up), this near its post before anything else
@@ -1004,7 +1005,7 @@ class CommandCenter {
 	/**
 	 * Puts one base guard on each unfortified guard post. A guard keeps its post while both remain; other posts take the closest
 	 * free guard. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
-	 * Posts are the top unprotected oil defence sites we hold, then burning ones, threatened ones included, so a guard holds its post when the enemy turns up.
+	 * Posts are the remote post, then the top unprotected oil defence sites we hold, then burning ones, threatened ones included, so a guard holds its post when the enemy turns up.
 	 * @param {worldState} state
 	 * @param {GroundForceParameters} parameters
 	 */
@@ -1049,9 +1050,13 @@ class CommandCenter {
 			this.guardPostsUpdatedAt = state.grid.lastUpdatedAt;
 			// Guards expect little combat: oil we hold comes first, then burning oil; enemy derricks are left for raiders
 			const ranking = engineering.rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
-			this.guardPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
-				.flatMap(postKind => ranking.filter(({kind}) => kind === postKind))
-				.map(({site}) => site)
+			// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
+			const remoteSite = engineering.pickRemoteGuardSite(state, parameters.BASE_GUARD_RADIUS, parameters.REMOTE_GUARD_SECTORS);
+			const remotePost = ranking.filter(({site}) => site === remoteSite).map(({site}) => site);
+			const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
+				.flatMap(postKind => ranking.filter(({kind, site}) => kind === postKind && site !== remoteSite))
+				.map(({site}) => site);
+			this.guardPosts = [...remotePost, ...oilPosts]
 				.filter(site => !isFortified(site))
 				.slice(0, parameters.GUARD_POST_COUNT);
 		}

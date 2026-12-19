@@ -137,6 +137,28 @@ class armyEngineering {
 	}
 
 	/**
+	 * Picks the remote guard post: of the furthest oil sectors on our side beyond the base guards' reach, the one with the most oil
+	 * (the further on a tie), at its defence site covering the most derricks.
+	 * @param {worldState} state
+	 * @param {number} baseGuardRadius sectors this close to base are left to the base guards
+	 * @param {number} sectorsConsidered how many of the furthest sectors on our side to choose from
+	 * @returns {DefenceSiteObject | undefined}
+	 */
+	pickRemoteGuardSite(state, baseGuardRadius, sectorsConsidered) {
+		const oilsIn = sector => sector.clusters.reduce((count, cluster) => count + cluster.derricks.length, 0);
+		const biggestSiteOf = sector => sector.defenceSites.reduce((best, site) => site.derricks.length > best.derricks.length ? site : best);
+		const isBeyondBaseGuards = site => distSq(site.x, baseLocation.x, site.y, baseLocation.y) > baseGuardRadius ** 2;
+		const pathTo = candidate => candidate.site.centre.pathStepsFromBase;
+
+		const furthest = state.poi.oilSectors
+			.map(sector => ({'oils': oilsIn(sector), 'site': biggestSiteOf(sector)}))
+			.filter(({site}) => isBeyondBaseGuards(site) && Number.isFinite(site.centre.pathStepsFromBase) && this.isOnOurSide(state, site.centre))
+			.sort((p, q) => pathTo(q) - pathTo(p))
+			.slice(0, sectorsConsidered);
+		return furthest.sort((p, q) => q.oils - p.oils)[0]?.site;
+	}
+
+	/**
 	 * Generates options for constructing defenses near oil derricks.
 	 * @param {worldState} state
 	 * @param {(number | string)[]} excludedDerrickIDs derricks already covered by an active defence-build task, or cooling down after one was called off as dangerous
