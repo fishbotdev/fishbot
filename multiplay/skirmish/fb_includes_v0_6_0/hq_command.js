@@ -1127,13 +1127,13 @@ class CommandCenter {
 			const isSiteThreatened = isThreatenedWithin(state, md.x, md.y, SITE_DANGER_RADIUS);
 			const hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= SITE_DANGER_RADIUS ** 2;
 
-			const TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(isTruckInDanger);
-			if (!isSiteThreatened && !TRUCK_CURRENTLY_IN_DANGER) {
+			const ANY_TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(isTruckInDanger);
+			if (!isSiteThreatened && !ANY_TRUCK_CURRENTLY_IN_DANGER) {
 				return;
 			}
 
 			const NO_TRUCK_HAS_REACHED_SITE = !assignedTrucks.some(hasReachedSite);
-			if (TRUCK_CURRENTLY_IN_DANGER || NO_TRUCK_HAS_REACHED_SITE) {
+			if (ANY_TRUCK_CURRENTLY_IN_DANGER || NO_TRUCK_HAS_REACHED_SITE) {
 				// debug(`aborted (${md.id}) @ (${md.x}, ${md.y}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
