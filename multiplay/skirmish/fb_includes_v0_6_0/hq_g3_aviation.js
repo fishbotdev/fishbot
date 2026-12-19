@@ -32,14 +32,16 @@ class armyAviation {
 	/**
 	 * Creates a request for a CAS mission from a provided `targetObject`.
 	 * @param {DroidObject | StructureObject | FeatureObject} targetObject 
+	 * @param {number} priority
+	 * @param {number} numAircraft
 	 * @returns {AirStrikeMissionRequest}
 	 */
-	translateIntoCASRequest(targetObject, priority) {
+	translateIntoCASRequest(targetObject, priority, numAircraft = 1) {
 		return this.#createAirStrikeRequest({
 			'missionType': MISSION_TYPE.CAS_STRIKE,
 			'target': targetObject,
 			'priority': priority,
-			'numAircraft': 1
+			'numAircraft': numAircraft
 		});
 	}
 	

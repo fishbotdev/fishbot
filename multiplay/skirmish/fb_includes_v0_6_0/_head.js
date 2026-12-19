@@ -358,6 +358,7 @@
  * @property {number} GUARD_POST_LEASH_RADIUS
  * @property {number} GUARD_POST_IDLE_RADIUS
  * @property {number} GUARD_POST_FORTIFIED_RADIUS
+ * @property {number} GUARD_AIR_SUPPORT_AIRCRAFT
  * @property {number} BASE_GUARD_RADIUS
  * @property {number} BASE_GUARD_LEASH_RADIUS
  * @property {number} BASE_GUARD_IDLE_RADIUS
