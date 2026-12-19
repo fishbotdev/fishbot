@@ -22,6 +22,37 @@ class FishBotResearchOrders {
 	}
 
 	/**
+	 * @returns {ResearchPath} Research priorities and & blacklist for Rockets @ Tech Level 2 (T2).
+	 */
+	getFocusedT2RocketResearchPath() {
+		const FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES = [
+			RESEARCHES["Tank Killer Rocket"].id,
+			"R-Struc-Power",
+			RESEARCHES["HEAP Mortar Shells Mk2"].id,
+			RESEARCHES["HEAT Rocket Warhead Mk3"].id,
+			RESEARCHES["HEAP Mortar Shells Mk3"].id,
+			RESEARCHES["Thermal Imaging Rockets"].id,
+			RESEARCHES["Super Tank-Killer Cyborg"].id,
+			"R-Wpn-Mortar-ROF",
+			RESEARCHES["Dense Composite Alloys Mk2"].id,
+			"R-Wpn-Rocket-Damage",
+			"R-Wpn-Rocket-Accuracy",
+			"R-Vehicle-Metals",
+			"R-Wpn-MG-Damage",
+			"R-Vehicle-Engine",
+		];
+
+		const FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST = [
+			"Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
+		];
+
+		return {
+			'researchPriorities': FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES,
+			'researchBlacklist': FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST,
+		};
+	}
+
+	/**
 	 * @returns {ResearchPath} Research priorities and & blacklist for Cannons @ Tech Level 2 (T2).
 	 */
 	getT2CannonResearchPath() {

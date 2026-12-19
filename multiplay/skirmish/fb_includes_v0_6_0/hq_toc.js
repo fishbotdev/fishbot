@@ -127,6 +127,7 @@ class TacticalOperationsCenter {
 
 			// Close aborted missions
 			if (md.missionStatus === MISSION_STATUS.ABORT) {
+				// ceaseOrders() must run before the status is overwritten: some read ABORT to tell an abort from a finish
 				if (md.ceaseOrders != undefined) {
 					md.ceaseOrders();
 				}
@@ -204,7 +205,7 @@ class TacticalOperationsCenter {
 	 * Prints out a newly assigned construction task, where `task.missionType` matches any one of the search terms in `missionFilter`.
 	 * @param {*} task 
 	 * @param {*} missionID 
-	 * @param {number[]?} missionFilter optional array for mission IDs e.g. [MISSION_TYPE.CONSTRUCT_OIL_DERRICK, MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE]
+	 * @param {number[]?} missionFilter optional array for mission IDs e.g. [MISSION_TYPE.CONSTRUCT_OIL_CLUSTER, MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE]
 	 */
 	#printConstructionDebugOutput(task, missionID, missionFilter=null) {
 		let structureID = '', coordinate = '';
@@ -241,38 +242,38 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-	 * Prunes expired entries from an aborted-sector record, then records the sectors called off this tick.
+	 * Prunes expired entries from an aborted-region record, then records the regions called off this tick.
 	 * Everything left in the record afterwards is still cooling down.
-	 * @param {Map<number | string, number>} record Map from `sectorID` to the `gameTime` it was called off.
-	 * @param {(number | string)[]} abortedSectorIDs Sectors called off as dangerous this tick.
-	 * @param {number} cooldownMs How long an aborted sector stays off the option list.
+	 * @param {Map<number | string, number>} record Map from `regionID` to the `gameTime` it was called off.
+	 * @param {(number | string)[]} abortedRegionIDs Regions called off as dangerous this tick.
+	 * @param {number} cooldownMs How long an aborted region stays off the option list.
 	 * @returns {void}
 	 */
-	#updateAbortedSectorRecord(record, abortedSectorIDs, cooldownMs) {
-		record.forEach((abortedAt, sectorID) => {
+	#updateAbortedRegionRecord(record, abortedRegionIDs, cooldownMs) {
+		record.forEach((abortedAt, regionID) => {
 			if (gameTime - abortedAt >= cooldownMs) {
-				record.delete(sectorID);
+				record.delete(regionID);
 			}
 		});
 
-		abortedSectorIDs.forEach(sectorID => record.set(sectorID, gameTime));
+		abortedRegionIDs.forEach(regionID => record.set(regionID, gameTime));
 	}
 
 	/**
-	 * Writes back what a construction tick learned about remote construction planning: the sectors called off
+	 * Writes back what a construction tick learned about remote construction planning: the regions called off
 	 * as too dangerous (oil capture and derrick defences are recorded separately, as a defence mission reuses
-	 * the derrick's ID as its sectorID), and whether a planning pass ran.
+	 * the derrick's ID as its regionID), and whether a planning pass ran.
 	 * @param {worldState} state
-	 * @param {Object} abortedSectors Sectors called off as dangerous this tick.
-	 * @param {(number | string)[]} abortedSectors.abortedOilSectorIDs
-	 * @param {(number | string)[]} abortedSectors.abortedDefenceSectorIDs
+	 * @param {Object} abortedRegions Regions called off as dangerous this tick.
+	 * @param {(number | string)[]} abortedRegions.abortedOilRegionIDs
+	 * @param {(number | string)[]} abortedRegions.abortedDefenceRegionIDs
 	 * @param {boolean} planningPassRan Whether construction options were regenerated this tick.
-	 * @param {number} cooldownMs How long an aborted sector stays off the option list.
+	 * @param {number} cooldownMs How long an aborted region stays off the option list.
 	 * @returns {void}
 	 */
-	updateConstructionPlanningRecord(state, {abortedOilSectorIDs, abortedDefenceSectorIDs}, planningPassRan, cooldownMs) {
-		this.#updateAbortedSectorRecord(state.abortedOilSectors, abortedOilSectorIDs, cooldownMs);
-		this.#updateAbortedSectorRecord(state.abortedDefenceSectors, abortedDefenceSectorIDs, cooldownMs);
+	updateConstructionPlanningRecord(state, {abortedOilRegionIDs, abortedDefenceRegionIDs}, planningPassRan, cooldownMs) {
+		this.#updateAbortedRegionRecord(state.abortedOilRegions, abortedOilRegionIDs, cooldownMs);
+		this.#updateAbortedRegionRecord(state.abortedDefenceRegions, abortedDefenceRegionIDs, cooldownMs);
 
 		if (planningPassRan) {
 			state.constructionPlannedAt = state.grid.lastUpdatedAt;
@@ -297,7 +298,7 @@ class TacticalOperationsCenter {
 				AVIATION MISSIONS
 			*/
 			case MISSION_TYPE.VTOL_STAGING_MISSION:
-				md = aviation.createVtolStagingMission({missionType: missionType});		
+				md = aviation.createVtolStagingMission({missionType: missionType, parameters: args[0]});
 				break;
 			case MISSION_TYPE.CAS_STRIKE:
 				md = aviation.createAirStrikeMission({missionType: missionType, target: args[0], numRaidAircraft: args[1], tickUID: args[2], type: "CAS_STRIKE"});
@@ -322,9 +323,6 @@ class TacticalOperationsCenter {
 			case MISSION_TYPE.HELP_CONSTRUCT:
 				md = engineering.createHelpConstructTask({missionType: missionType});		
 				break;
-			case MISSION_TYPE.CONSTRUCT_OIL_DERRICK:
-				md = engineering.createBuildDerrickTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});
-				break;
 			case MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE:
 				md = engineering.createBuildBaseStructureTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});		
 				break;
@@ -334,8 +332,8 @@ class TacticalOperationsCenter {
 			case MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE:
 				md = engineering.createBuildNearbyDefenceTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});		
 				break;
-			case MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR:
-				md = engineering.createBuildAllDerricksInSectorTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});
+			case MISSION_TYPE.CONSTRUCT_OIL_CLUSTER:
+				md = engineering.createBuildOilClusterTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});
 				break;
 			case MISSION_TYPE.CONSTRUCT_REPAIR_CENTER:
 				md = engineering.createBuildRepairCenterTask({missionType: missionType, buildTask: args[0], tickUID: args[1]});		
@@ -361,11 +359,12 @@ class TacticalOperationsCenter {
 
 	/**
 	 * Sets the default behaviours of the bot for the specified `missionTypes`.
-	 * @param {worldState} state 
+	 * @param {worldState} state
+	 * @param {AviationParameters} aviationParameters
 	 */
-	setDefaultMissions(state) {
+	setDefaultMissions(state, aviationParameters) {
 
-		const md1 = this.createNewMission({missionType: MISSION_TYPE.VTOL_STAGING_MISSION, priority: MISSION_PRIORITY.LOW});		
+		const md1 = this.createNewMission({missionType: MISSION_TYPE.VTOL_STAGING_MISSION, priority: MISSION_PRIORITY.LOW}, aviationParameters);
 
 		const md2 = this.createNewMission({missionType: MISSION_TYPE.HELP_CONSTRUCT, priority: MISSION_PRIORITY.LOW});
 		
@@ -491,7 +490,6 @@ class TacticalOperationsCenter {
 				state.fields['adaThreat'][gx][gy] = TEMP_GRID[gx][gy]['adaCount'];
 				state.fields['enemyUnitThreat'][gx][gy] = TEMP_GRID[gx][gy]['enemyDirectFireUnitCount'];				
 				state.fields['enemyStaticDefenceThreat'][gx][gy] = TEMP_GRID[gx][gy]['fixedDefenceCount'];
-				state.fields['unclaimedDerricksInCell'][gx][gy] = grid[gx][gy]['derricks'].length - TEMP_GRID[gx][gy]['claimedDerricks'].length;
 
 				let numFriendlyDerricks = 0, numEnemyDerricks = 0;
 				TEMP_GRID[gx][gy]['claimedDerricks'].forEach(d => {
@@ -535,7 +533,6 @@ class TacticalOperationsCenter {
 		if (false) this.#debugPrintSpatialField(state.fields['enemyUnitThreat'], 'enemyUnitThreat');
 		state.fields['enemyUnitThreat'] = this.#filterField(state.fields['enemyUnitThreat'], numXCells, numYCells);		
 		if (false) this.#debugPrintSpatialField(state.fields['enemyUnitThreat'], 'enemyUnitThreat');
-		if (false) this.#debugPrintSpatialField(state.fields['unclaimedDerricksInCell'], 'unclaimedDerricksInCell');
 		state.fields['controlStability'] = this.#filterField(state.fields['controlStability'], numXCells, numYCells);						
 						
 		if (false) this.#debugPrintSpatialField(state.fields['controlStability'], 'controlStability - BEFORE');
@@ -713,13 +710,17 @@ class TacticalOperationsCenter {
 
 		// Write new grid cells
 		const PLAYER_ID_LIST = generateRange(maxPlayers);       // will create 0-indexed playerIDs from 0, 1, 2, ..., maxPlayers - 1
+		if (scavengers !== NO_SCAVENGERS) {
+			PLAYER_ID_LIST.push(scavengerPlayer);
+		}
 
-		for (let playerID=0; playerID<PLAYER_ID_LIST.length; playerID++) {
+		for (const playerID of PLAYER_ID_LIST) {
 
 			const p = createPlayerInfoEntry(playerID);
 
 			const PLAYER_IS_ENEMY = !p['isFriendly'];
 			const PLAYER_IS_ME = (playerID === me);
+			const PLAYER_IS_SCAVENGER = (playerID === scavengerPlayer);
 
 			((playerID) => {
 
@@ -877,7 +878,9 @@ class TacticalOperationsCenter {
 			})(playerID);	
 
 			// this.#debugPrintPlayerInfo(p);
-			state.playerInfo[playerID] = p;		
+			if (!PLAYER_IS_SCAVENGER) {
+				state.playerInfo[playerID] = p;
+			}
 		}
 	
 		this.updateSpatialFields(state, TEMP_GRID);
@@ -945,7 +948,7 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-	 * Updates unit lists for each battalion in a brigade, and the brigade's overall strength.
+	 * Updates unit lists for each battalion in a brigade, and the brigade's average body size.
 	 * @param {worldState} state
 	 * @param {number} brigadeID
      * @param {ProductionParameters} parameters
@@ -1027,11 +1030,7 @@ class TacticalOperationsCenter {
             battalionComposition["deficit"] = maxUnitCount - healthyUnitCount;
         };
 
-		// Brigade strength rises immediately with reinforcement but decays gradually, so it does not jitter when single units die and are replaced.
-        const directFireUnitCount = brigadeUnits.filter(unit => !unit.hasIndirect).length;
         const currBrigade = state.brigades[brigadeID];
-        currBrigade["directFireCount"] = directFireUnitCount;
-        currBrigade["strength"] = Math.max(directFireUnitCount, currBrigade["strength"] - parameters.STRENGTH_DECAY_RATE);
 
         // Update the brigade's average body size (vehicles only), which is used during formation keeping. Defaults to MEDIUM.
         currBrigade["avgBodySize"] = (vehicleCount === 0) ? BODY_WEIGHT.MEDIUM : (bodySizeSum / vehicleCount);
@@ -1068,13 +1067,22 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-     * Adds all newly manufactured droids into a FishBot reserve group (called by `eventDroidBuilt()`).
+     * Adds a newly manufactured droid to its designated (or default) reserve group.
 	 * @param {worldState} state
-     * @param {DroidObject} droid 
+     * @param {DroidObject} droid
+     * @param {StructureObject | null} factory the factory which built the droid, if any
      * @returns {number} new groupID
      */
-    setNewDroidGroup(state, droid) {
-		const groupID = getDroidFbGroupClassification(droid);
+    setNewDroidGroup(state, droid, factory = null) {
+		const SPECIAL_JOB_TYPES = [DIVISION.BASE_GUARD, ENGINEERING.BASE_BUILDER];
+		const hasDesignatedJob = job => factory != null && job.factory.id === factory.id && SPECIAL_JOB_TYPES.includes(job.type);
+		const DESIGNATED_JOB = state.activeProductionJobs.find(hasDesignatedJob);
+
+		let groupID = getDroidFbGroupClassification(droid);
+		if (DESIGNATED_JOB !== undefined) {
+			groupID = DESIGNATED_JOB.type;
+		}
+
 		state.g.addDroidToGroup({groupID: groupID, droidID: droid.id});
 		return groupID;
 	}
@@ -1088,7 +1096,7 @@ class TacticalOperationsCenter {
 	 */
 	resetDroidGroup(state, droid, groupIdToRemove) {
 		state.g.removeDroidFromGroup({groupID: groupIdToRemove, droidID: droid.id});
-		this.setNewDroidGroup(state, droid);
+		this.setNewDroidGroup(state, droid, null);
 	}
 
 	/**

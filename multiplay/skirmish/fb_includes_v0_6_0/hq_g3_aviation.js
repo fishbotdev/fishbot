@@ -36,10 +36,10 @@ class armyAviation {
 	 */
 	translateIntoCASRequest(targetObject, priority) {
 		return this.#createAirStrikeRequest({
-			'missionType': MISSION_TYPE.CAS_STRIKE, 
+			'missionType': MISSION_TYPE.CAS_STRIKE,
 			'target': targetObject,
 			'priority': priority,
-			'numAircraft': 2		
+			'numAircraft': 1
 		});
 	}
 	
@@ -111,13 +111,14 @@ class armyAviation {
 	 * This is the default behaviour of all AIR_RESERVE aircraft. `groupID` should be `DIVISION.AIR_RESERVE`.
 	 * @param {Object} missionConfig
 	 * @param {number} missionConfig.missionType
+	 * @param {AviationParameters} missionConfig.parameters read live, so strategy updates reach the mission
 	 * @returns {CombatMissionData}
 	 */
-	createVtolStagingMission({missionType}) {
+	createVtolStagingMission({missionType, parameters}) {
 		const target = undefined;
 		const md =  this.#createMissionOrders(missionType, "VTOL_STAGING_MISSION", DIVISION.AIR_RESERVE, target);
 
-		md.orders = () => rearmVtolGroup(md.taskForceID);		
+		md.orders = () => guardBase(md.taskForceID, parameters.BASE_DEFENCE_RADIUS, parameters.BASE_DEFENCE_LEASH_RADIUS);
 		md.ceaseOrders = () => {};
 		return md;
 	}

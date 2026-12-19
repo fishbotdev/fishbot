@@ -153,6 +153,41 @@ function moveReservesToShadow(state, reserveGroupIDs, anchorBrigadeID) {
 
 }
 
+/**
+ * TAC SOP: GUARD A LOCATION
+ *
+ * The guards attack the given target, or else wait at (x, y). A guard beyond the leash is recalled every tick,
+ * whatever it is doing, so a guard already on its way elsewhere is turned round.
+ * @param {DroidObject[]} guards
+ * @param {number} x
+ * @param {number} y
+ * @param {DroidObject | StructureObject | FeatureObject | null} target
+ * @param {number} leashRadius in tiles from (x, y)
+ * @param {number} idleRadius in tiles from (x, y)
+ */
+function guardLocation(guards, x, y, target, leashRadius, idleRadius) {
+	guards.forEach(guard => {
+		const BEYOND_LEASH = distSq(guard.x, x, guard.y, y) > leashRadius ** 2;
+		if (BEYOND_LEASH) {
+			orderDroidLoc(guard, DORDER_MOVE, x, y);
+			return;
+		}
+		if (guard.order === DORDER_ATTACK) {
+			return;
+		}
+		if (target != null) {
+			// temporary: flags enemies raiding, or building near, the guarded location
+			// deb(`guard ${guard.id} at (${x}, ${y}) attacking ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
+			attackTarget(guard, target);
+			return;
+		}
+		const AWAY_FROM_POST = distSq(guard.x, x, guard.y, y) > idleRadius ** 2;
+		if (AWAY_FROM_POST && guard.order !== DORDER_MOVE) {
+			orderDroidLoc(guard, DORDER_MOVE, x, y);
+		}
+	});
+}
+
 const COHESION_RADII = {
 	/** @type {CohesionRadius} */
 	REGROUP:         {tight: 8, relaxed: 12},		// beyond this, a unit breaks off what it is doing and rejoins the group
@@ -336,7 +371,7 @@ function moveBrigadeToAttack(state, brigadeID, groundTargets) {
 
 	const returnAllUnitsToBase = () => returnUnitGroupsToBase([ARMOUR_UNITS, INFANTRY_UNITS, SHORT_RANGE_FIRE_SUPPORT, AA_UNITS, SENSOR_UNITS]);
 
-	if (ARMOUR_UNITS.length === 0) {
+	if (ARMOUR_UNITS.length === 0 && INFANTRY_UNITS.length === 0) {
 		returnAllUnitsToBase();		
 		return;
 	}
@@ -345,13 +380,26 @@ function moveBrigadeToAttack(state, brigadeID, groundTargets) {
 		return;
 	}
 
-	const closestDroidToTarget = findClosestDroidToTarget(ARMOUR_UNITS, DIRECT_FIRE_TARGET);
+	const closestDroidToTarget = findClosestDroidToTarget([...ARMOUR_UNITS, ...INFANTRY_UNITS], DIRECT_FIRE_TARGET);
+
+	const CLOSEST_X = closestDroidToTarget.x, CLOSEST_Y = closestDroidToTarget.y;
+
+	let HAS_FIRE_SUPPORT = true;
+	if (DIRECT_FIRE_TARGET_AVAILABLE && 
+		SHORT_RANGE_FIRE_SUPPORT.length > 0 &&
+		distSq(CLOSEST_X, DIRECT_FIRE_TARGET.x, CLOSEST_Y, DIRECT_FIRE_TARGET.y) > 10 ** 2) 
+	{
+		const SOME_FIRE_SUPPORT_NEARBY = SHORT_RANGE_FIRE_SUPPORT.some(u => (distSq(u.x, CLOSEST_X, u.y, CLOSEST_Y)) < 9 ** 2);
+		if (!SOME_FIRE_SUPPORT_NEARBY) {
+			HAS_FIRE_SUPPORT = false;
+		}
+	}
 
 	const _distSqToClosestDroid = (droid) => distSq(droid.x, closestDroidToTarget.x, droid.y, closestDroidToTarget.y);
 
 	const moveToClosestDroid = (droid) => orderDroidLoc(droid, DORDER_MOVE, closestDroidToTarget.x, closestDroidToTarget.y);
 	
-	const attackDirectFireTarget = (droid, distSqGroupCenterToTarget) => {
+	const attackDirectFireTarget = (droid, distSqGroupCenterToTarget, hasFireSupport) => {
 		const UNIT_ROADBLOCKED = state.mapData.isChokepoint[droid.x][droid.y] && BRIGADE_CONGESTED;
 		const DISTSQ_TO_CENTER = distSq(LOCATION_X, droid.x, LOCATION_Y, droid.y);
 
@@ -361,20 +409,30 @@ function moveBrigadeToAttack(state, brigadeID, groundTargets) {
 		const DISTSQ_TO_TARGET = distSq(targetX, droid.x, targetY, droid.y);
 		const AHEAD_OF_GROUP = DISTSQ_TO_TARGET < distSqGroupCenterToTarget;
 
-		if (TOO_FAR_AWAY_FROM_CENTER) {
-			if (UNIT_ROADBLOCKED) {
-				attackTarget(droid, DIRECT_FIRE_TARGET);
+		if (hasFireSupport) {
+			if (TOO_FAR_AWAY_FROM_CENTER) {
+				if (UNIT_ROADBLOCKED) {
+					attackTarget(droid, DIRECT_FIRE_TARGET);
+				} else {
+					orderDroidLoc(droid, DORDER_MOVE, LOCATION_X, LOCATION_Y);
+				}
+			} else if (FAR_AWAY_FROM_CENTER) {
+				if (AHEAD_OF_GROUP || UNIT_ROADBLOCKED) {
+					attackTarget(droid, DIRECT_FIRE_TARGET);
+				} else {
+					orderDroidLoc(droid, DORDER_MOVE, LOCATION_X, LOCATION_Y);
+				}
 			} else {
-				orderDroidLoc(droid, DORDER_MOVE, LOCATION_X, LOCATION_Y);
-			}
-		} else if (FAR_AWAY_FROM_CENTER) {
-			if (AHEAD_OF_GROUP || UNIT_ROADBLOCKED) {
 				attackTarget(droid, DIRECT_FIRE_TARGET);
-			} else {
-				orderDroidLoc(droid, DORDER_MOVE, LOCATION_X, LOCATION_Y);
 			}
 		} else {
-			attackTarget(droid, DIRECT_FIRE_TARGET);
+			if (TOO_FAR_AWAY_FROM_CENTER) {
+				orderDroidLoc(droid, DORDER_MOVE, LOCATION_X, LOCATION_Y);
+			} else if (FAR_AWAY_FROM_CENTER && AHEAD_OF_GROUP) {
+				orderDroidLoc(droid, DORDER_MOVE, LOCATION_X, LOCATION_Y);
+			} else {
+				attackTarget(droid, DIRECT_FIRE_TARGET);
+			}
 		}
 	}
 
@@ -391,7 +449,8 @@ function moveBrigadeToAttack(state, brigadeID, groundTargets) {
 			moveToClosestDroid(droid);
 			return;
 		} 
-		if (droid.order === DORDER_REPAIR) {			// do not interrupt a repair in progress
+		const REPAIR_IN_PROGRESS = droid.order === DORDER_DROIDREPAIR;
+		if (REPAIR_IN_PROGRESS) {
 			return;	
 		}
 		const nearby = enumRange(droid.x, droid.y, 8, ALLIES);
@@ -401,7 +460,7 @@ function moveBrigadeToAttack(state, brigadeID, groundTargets) {
 				continue;
 			}
 			if (obj.health < 99) {
-				orderDroidObj(droid, DORDER_REPAIR, obj);
+				orderDroidObj(droid, DORDER_DROIDREPAIR, obj);
 				return;
 			}
 		}
@@ -414,9 +473,9 @@ function moveBrigadeToAttack(state, brigadeID, groundTargets) {
 		DISTSQ_CENTER_TO_TARGET = distSq(LOCATION_X, targetX, LOCATION_Y, targetY);
 	}
 
-	ARMOUR_UNITS.forEach(droid => attackDirectFireTarget(droid, DISTSQ_CENTER_TO_TARGET));
+	ARMOUR_UNITS.forEach(droid => attackDirectFireTarget(droid, DISTSQ_CENTER_TO_TARGET, HAS_FIRE_SUPPORT));
 
-	INFANTRY_UNITS.forEach(droid => attackDirectFireTarget(droid, DISTSQ_CENTER_TO_TARGET));
+	INFANTRY_UNITS.forEach(droid => attackDirectFireTarget(droid, DISTSQ_CENTER_TO_TARGET, HAS_FIRE_SUPPORT));
 
 	SENSOR_UNITS.forEach(maintainPosition);
 

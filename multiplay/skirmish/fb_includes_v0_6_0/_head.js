@@ -36,9 +36,9 @@
  * @property {Function} ceaseOrders		Mission cleanup callback
  * @property {number} timeStarted		= `gameTime` at mission start
  * @property {number} timeCompleted
- * @property {string} sectorID			Position parameter: (v0.3.0 sector system / object uid)
- * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 sector system)
- * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 sector system)
+ * @property {string} regionID			Position parameter: id of the oil cluster / derrick / location the mission targets
+ * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 grid system)
+ * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
  */
 
 /**
@@ -97,9 +97,6 @@
  * @property {number[][]} adaThreat
  * @property {number[][]} enemyStaticDefenceThreat
  * @property {number[][]} enemyUnitThreat
- * @property {number[][]} distanceFromMyBase
- * @property {number[][]} totalDerricksInCell
- * @property {number[][]} unclaimedDerricksInCell
  * @property {number[][]} controlStability
  */
 
@@ -113,6 +110,13 @@
  * @property {number} gy
  * @property {boolean} isClaimed
  * @property {number | undefined} playerID
+ */
+
+/**
+ * Type definitions for `worldState.poi.oilClusters`. An 'oil cluster' is a group of 1-5 derricks intended to be captured by one truck.
+ * @typedef {Object} OilClusterObject
+ * @property {string} id
+ * @property {DerrickObject[]} derricks in build order (nearest to base first)
  */
 
 /**
@@ -254,9 +258,7 @@
  * @typedef {Object} BrigadeMetadata
  * @property {number} id This is the brigade ID (duplicate of the key).
  * @property {PositionInfo} location  
- * @property {number} strength Smoothed count of direct-fire units in the brigade (mortars excluded).
  * @property {number} avgBodySize Average vehicle BODY_WEIGHT (excludes cyborgs). Affects formation keeping (bigger vehicles need more room to maneuver).
- * @property {number} directFireCount Raw count of direct-fire units this update. `strength - directFireCount` is what the brigade is down on its recent peak.
  * @property {NearbyTargets} nearbyTargets
  * @property {FbObject[]} currentDirectFireTargets Previous cycle's ranked target list. Only `[0]` is read today; the rest is stored to be stepped through later.
  * @property {AirStrikeMissionRequest[]} casStrikeRequests
@@ -309,6 +311,8 @@
  * @property {number} SATURATION_THREAT_THRESHOLD
  * @property {number} CAS_SUPPORT_RADIUS
  * @property {number} UNITS_FOR_ADA_STRIKE
+ * @property {number} BASE_DEFENCE_RADIUS
+ * @property {number} BASE_DEFENCE_LEASH_RADIUS
  */
 
 /**
@@ -320,17 +324,18 @@
  * @property {number} ADJACENCY_WEIGHT
  * @property {number} KNOCKOUT_WEIGHT
  * @property {number} LOW_HEALTH_THRESHOLD
+ * @property {number} THREAT_WEIGHT
  * @property {number} BLOCKED_APPROACH_WEIGHT
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
- */
-
-/**
- * @typedef {Object} ForceStructureParameters
- * @property {number} RELEASE_DWELL_TICKS
- * @property {number} MAX_THREAT_RATIO
- * @property {number} MAX_UNREPLACED_LOSSES
- * @property {number} releaseDwell
+ * @property {{x: number, y: number}[]} GUARD_POSTS
+ * @property {number} GUARD_POST_RADIUS
+ * @property {number} GUARD_POST_LEASH_RADIUS
+ * @property {number} GUARD_POST_IDLE_RADIUS
+ * @property {number} GUARD_POST_FORTIFIED_RADIUS
+ * @property {number} BASE_GUARD_RADIUS
+ * @property {number} BASE_GUARD_LEASH_RADIUS
+ * @property {number} BASE_GUARD_IDLE_RADIUS
  */
 
 /**
@@ -339,11 +344,9 @@
  * @property {number} MAX_PARALLEL_OIL_CAP_TASKS
  * @property {number} MAX_PARALLEL_DEFENCE_BUILD_TASKS
  * @property {number} MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS
- * @property {number} ABORTED_SECTOR_COOLDOWN_MS
+ * @property {number} ABORTED_REGION_COOLDOWN_MS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
- * @property {number} DYNAMIC_FACTORY_CAP
- * @property {number} DYNAMIC_RESEARCH_LAB_CAP
  * @property {number} MAX_VTOL_REARMING_PADS 
  * @property {boolean} SHOULD_BUILD_VTOLS 
  */
@@ -366,7 +369,8 @@
  * @property {boolean} SHOULD_PRODUCE_TRUCK_VEHICLES
  * @property {number} MAX_TRUCKS_THIS_TICK
  * @property {boolean} SHOULD_PRODUCE_TRUCK_CYBORGS
- * @property {number} DYNAMIC_TRUCK_CAP	
+ * @property {number} DYNAMIC_TRUCK_CAP
+ * @property {boolean} SHOULD_PRODUCE_BASE_GUARD
  * 
  * @property {Map<number, number>} BRIGADE_WEIGHTS
  * @property {Object} BRIGADE_COMPOSITION
@@ -379,7 +383,6 @@
  * 
  * @property {number} VEHICLE_REPAIR_THRESHOLD
  * @property {number} CYBORG_REPAIR_THRESHOLD
- * @property {number} STRENGTH_DECAY_RATE
  */
 
 /*
@@ -425,11 +428,10 @@ const MISSION_TYPE = {
 
 	// ARMY ENGINEERING
 	HELP_CONSTRUCT: 4000,
-	CONSTRUCT_OIL_DERRICK: 4001,
 	CONSTRUCT_BASE_STRUCTURE: 4002,
 	CONSTRUCT_SINGLE_MODULE: 4003,
 	CONSTRUCT_NEARBY_DEFENCE: 4004,
-	CONSTRUCT_ALL_DERRICKS_IN_SECTOR: 4005,
+	CONSTRUCT_OIL_CLUSTER: 4005,
 	CONSTRUCT_AUTO_DETECT_BY_STRUCTURE: 4006,
 	CONSTRUCT_REPAIR_CENTER: 4007,
 	DEMOLISH_REPAIR_CENTER: 4008,
@@ -438,11 +440,10 @@ const MISSION_TYPE = {
 const CONSTRUCTION_MISSION_TYPES = [
 	// For new missions; remember to change: `translateIntoBuildRequest()` in `hq_g4_construction.js`.
 	MISSION_TYPE.HELP_CONSTRUCT, 
-	MISSION_TYPE.CONSTRUCT_OIL_DERRICK,
 	MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_SINGLE_MODULE,
 	MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
-	MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR,
+	MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 	MISSION_TYPE.CONSTRUCT_AUTO_DETECT_BY_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_REPAIR_CENTER,
 	MISSION_TYPE.DEMOLISH_REPAIR_CENTER
@@ -484,6 +485,7 @@ const DIVISION = {
 	BCT_RESERVE: 3016,
 
 	RETURNING_FOR_REPAIR: 4000,
+	BASE_GUARD: 4001,
 };
 Object.freeze(DIVISION);
 
