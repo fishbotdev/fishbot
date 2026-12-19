@@ -172,7 +172,7 @@ class armyEngineering {
 
 	/**
 	 * Picks the remote guard post: of the furthest oil sectors on our side beyond the base guards' reach, the one with the most oil
-	 * (the nearer on a tie, as guards reach it sooner), at its defence site covering the most derricks.
+	 * (the further on a tie), at its defence site covering the most derricks.
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sectors this close to base are left to the base guards
 	 * @param {number} sectorsConsidered how many of the furthest sectors on our side to choose from
@@ -189,7 +189,7 @@ class armyEngineering {
 			.filter(({site}) => isBeyondBaseGuards(site) && Number.isFinite(site.centre.pathStepsFromBase) && this.isOnOurSide(state, site.centre))
 			.sort((p, q) => pathTo(q) - pathTo(p))
 			.slice(0, sectorsConsidered);
-		return furthest.sort((p, q) => q.oils - p.oils || pathTo(p) - pathTo(q))[0]?.site;
+		return furthest.sort((p, q) => q.oils - p.oils)[0]?.site;
 	}
 
 	/**
