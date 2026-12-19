@@ -108,14 +108,13 @@ class armyEngineering {
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: enemy units, defences and derricks within this many tiles count
-	 * @returns {{site: DefenceSiteObject, isHeld: boolean, isThreatened: boolean, priority: string}[]}
+	 * @returns {{site: DefenceSiteObject, kind: string, isThreatened: boolean, priority: string}[]}
 	 */
 	rankOilDefenceSites(state, baseGuardRadius, siteRadius) {
 		const controlStability = state.fields.controlStability;
 
 		const MAX_CONTROL = 5;
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
-		const TIER_NAMES = ['held', 'contested', 'uncontested, our side'];
 
 		/** @param {FbObject} obj */
 		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
@@ -140,7 +139,8 @@ class armyEngineering {
 			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
 			if (HAS_FRIENDLY_DEFENCE_NEARBY) return undefined;
 
-			const IS_CONTESTED = site.derricks.some(member => tileIsBurning(member.x, member.y)) || HAS_ENEMY_DERRICK_NEARBY;
+			const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
+			const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
 			const myPath = site.centre.pathStepsFromBase;
 			const enemyPath = enemyStepsTo(site.centre);
 			const IS_OUR_SIDE = myPath <= enemyPath;
@@ -148,6 +148,7 @@ class armyEngineering {
 			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
 			if (!IS_HELD && !IS_CONTESTED && !IS_OUR_SIDE) return undefined;
 
+			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
 			const tier = IS_HELD ? 0 : IS_CONTESTED ? 1 : 2;
 			const distance = IS_HELD || IS_CONTESTED ? enemyPath : myPath;
 			return {
@@ -155,9 +156,9 @@ class armyEngineering {
 				'tier': tier,
 				'coverage': Number(site.derricks.length >= 2) + Number(site.derricks.length >= 4),
 				'distance': distance,
-				'isHeld': IS_HELD,
+				'kind': kind,
 				'isThreatened': this.isThreatenedWithin(state, site.x, site.y, siteRadius),
-				'priority': `${TIER_NAMES[tier]}, covers ${site.derricks.length}, ${distance} tiles from ${tier === 2 ? 'base' : 'the enemy base'}`,
+				'priority': `${kind}, covers ${site.derricks.length}, ${distance} tiles from ${tier === 2 ? 'base' : 'the enemy base'}`,
 			};
 		};
 

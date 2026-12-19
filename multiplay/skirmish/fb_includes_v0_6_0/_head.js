@@ -428,6 +428,15 @@ const MISSION_STATUS = {
 Object.freeze(MISSION_STATUS);
 
 
+/** How an oil defence site stands: guards hold HELD then BURNING sites; ENEMY_DERRICK sites are for raiders. */
+const OIL_SITE_KIND = {
+	HELD: 'held',
+	BURNING: 'contested, burning',
+	ENEMY_DERRICK: 'contested, enemy derrick',
+	UNCONTESTED: 'uncontested, our side',
+};
+Object.freeze(OIL_SITE_KIND);
+
 const MISSION_PRIORITY = {
 	URGENT: 5,
 	VERY_HIGH: 4,

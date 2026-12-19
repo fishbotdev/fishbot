@@ -92,7 +92,7 @@ class CommandCenter {
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
-			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites holding our oil (by hardpoint priority) each get one posted guard
+			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites we hold, then burning ones (by hardpoint priority), each get one posted guard
 			BASE_GUARDS_KEPT: 1,					// guards never posted away from base; when short, the highest-priority posts are manned first
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
@@ -1006,7 +1006,7 @@ class CommandCenter {
 	/**
 	 * Puts one base guard on each unfortified guard post, closest pairs first, so a guard keeps its post when another
 	 * one dies. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
-	 * Posts are the top unprotected oil defence sites holding our oil, threatened ones included, so a guard holds its post when the enemy turns up.
+	 * Posts are the top unprotected oil defence sites we hold, then burning ones, threatened ones included, so a guard holds its post when the enemy turns up.
 	 * @param {worldState} state
 	 * @param {GroundForceParameters} parameters
 	 */
@@ -1053,9 +1053,9 @@ class CommandCenter {
 		if (state.grid.lastUpdatedAt !== this.guardPostsUpdatedAt) {
 			this.guardPostsUpdatedAt = state.grid.lastUpdatedAt;
 			const previousPostIDs = this.guardPosts.map(post => post.id).join();
-			// Guards expect little combat: they hold oil we have, never contested or empty sites
+			// Guards expect little combat: oil we hold comes first (ranked first), then burning oil; enemy derricks are left for raiders
 			this.guardPosts = engineering.rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS)
-				.filter(({isHeld}) => isHeld)
+				.filter(({kind}) => kind === OIL_SITE_KIND.HELD || kind === OIL_SITE_KIND.BURNING)
 				.slice(0, parameters.GUARD_POST_COUNT)
 				.map(({site, priority}) => ({'id': site.id, 'x': site.x, 'y': site.y, 'priority': priority}));
 			if (this.guardPosts.map(post => post.id).join() !== previousPostIDs) {
