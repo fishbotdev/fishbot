@@ -97,7 +97,7 @@ class CommandCenter {
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
-			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to a post sends its guard back to base
+			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to an oil site rules it out as a post
 			GUARD_AIR_SUPPORT_AIRCRAFT: 2,			// VTOLs a posted guard calls in on each armed enemy near its post; trucks are only chased off
 			BASE_GUARD_RADIUS: 30,					// a guard without a post attacks enemies within this many tiles of the base
 			BASE_GUARD_LEASH_RADIUS: 35,			// a base guard beyond this is recalled, whatever it is doing
@@ -1050,23 +1050,27 @@ class CommandCenter {
 			});
 		};
 
+		const isFortified = (post) => state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
 		if (state.grid.lastUpdatedAt !== this.guardPostsUpdatedAt) {
 			this.guardPostsUpdatedAt = state.grid.lastUpdatedAt;
-			const previousPostIDs = this.guardPosts.map(post => post.id).join();
+			const previousPosts = this.guardPosts;
 			// Guards expect little combat: oil we hold comes first (ranked first), then burning oil; enemy derricks are left for raiders
 			this.guardPosts = engineering.rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS)
 				.filter(({kind}) => kind === OIL_SITE_KIND.HELD || kind === OIL_SITE_KIND.BURNING)
+				.filter(({site}) => !isFortified(site))
 				.slice(0, parameters.GUARD_POST_COUNT)
 				.map(({site, priority}) => ({'id': site.id, 'x': site.x, 'y': site.y, 'priority': priority}));
-			if (this.guardPosts.map(post => post.id).join() !== previousPostIDs) {
+			if (this.guardPosts.map(post => post.id).join() !== previousPosts.map(post => post.id).join()) {
 				deb(`GUARDTEL posts: ${this.guardPosts.map(post => `${post.id} (${post.x}, ${post.y}) ${post.priority}`).join('; ') || 'none'}`);
 			}
+			const isStillPosted = post => this.guardPosts.some(({id}) => id === post.id);
+			previousPosts.filter(post => !isStillPosted(post) && isFortified(post)).forEach(post => {
+				this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, null, `closed: a finished enemy defence is within ${parameters.GUARD_POST_FORTIFIED_RADIUS} tiles`);
+			});
 		}
 
-		const isFortified = (post) => state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
 		const guards = state.g.enumGroup(DIVISION.BASE_GUARD);
-		const unfortifiedPosts = this.guardPosts.filter(post => !isFortified(post));
-		const openPosts = unfortifiedPosts.slice(0, Math.max(0, guards.length - parameters.BASE_GUARDS_KEPT));
+		const openPosts = this.guardPosts.slice(0, Math.max(0, guards.length - parameters.BASE_GUARDS_KEPT));
 		this.guardAirSupportRequests = [];
 
 		const pairs = [];
@@ -1087,8 +1091,7 @@ class CommandCenter {
 			callAirSupport(post);
 		});
 		this.guardPosts.filter(post => !manned.has(post)).forEach(post => {
-			const status = unfortifiedPosts.includes(post) ? 'unmanned' : `closed: a finished enemy defence is within ${parameters.GUARD_POST_FORTIFIED_RADIUS} tiles`;
-			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, null, status);
+			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, null, 'unmanned');
 		});
 
 		const unpostedGuards = guards.filter(guard => !manned.has(guard));
