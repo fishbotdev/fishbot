@@ -125,6 +125,7 @@ class CommandCenter {
 			MAX_PARALLEL_DEFENCE_BUILD_TASKS: 1,
 			MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS: 1,
 			ABORTED_REGION_COOLDOWN_MS: 30000,		// how long a region aborted as dangerous stays off the option list
+			BUILD_SITE_DANGER_RADIUS: 9,					
 
 			// Structure limits
 			DYNAMIC_POWER_GENERATOR_CAP: 2,
@@ -1110,48 +1111,30 @@ class CommandCenter {
 	 * @returns {{abortedOilRegionIDs: (number | string)[], abortedDefenceRegionIDs: (number | string)[]}} the regionIDs aborted, split by task type
 	 */
 	#abortDangerousConstructionTasks(state, activeRemoteMissions) {
-		const cellSize = state.grid.cellSize;
-
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
-		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
+		const SITE_DANGER_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
 
 		/** @type {(number | string)[]} */
 		const abortedOilRegionIDs = [];
 		/** @type {(number | string)[]} */
 		const abortedDefenceRegionIDs = [];
 
-		// New mission planning system has implemented .gx, .gy grid references for all missions
-		// This allows the following algorithm:
-		// 	1. Check threat @ grid ref and @ each truck's own cell
-		//	2. Check truck distances to grid ref
-		//	3. Cancel mission if any truck is in danger, or if the site is threatened and no truck has reached it yet
+		// Cancels a mission if any truck is in danger, or if the site is threatened and no truck has reached it yet.
+		// The same radius test as planning, so a mission is never planned and then aborted straight away.
 		activeRemoteMissions.forEach(md => {
 			const assignedTrucks = state.g.enumGroup(md.id);
-			
-			const TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(truck => {
-				const gx = Math.floor(truck.x / cellSize); 
-				const gy = Math.floor(truck.y / cellSize);
-				return enemyUnitThreat[gx][gy] >= 1;
-			});
-			const SITE_IS_SAFE = enemyUnitThreat[md.gx][md.gy] < 1 && enemyStaticDefenceThreat[md.gx][md.gy] === 0;
-			if (SITE_IS_SAFE && !TRUCK_CURRENTLY_IN_DANGER) {
+
+			const SITE_IS_THREATENED = isThreatenedWithin(state, md.x, md.y, SITE_DANGER_RADIUS);
+			const isTruckInDanger = (truck) => isThreatenedWithin(state, truck.x, truck.y, SITE_DANGER_RADIUS);
+			const hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= SITE_DANGER_RADIUS ** 2;
+
+			const ANY_TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(isTruckInDanger);
+			if (!SITE_IS_THREATENED && !ANY_TRUCK_CURRENTLY_IN_DANGER) {
 				return;
 			}
 
-			// Check truck locations relative to grid ref
-			const moreThanOneCellAway = assignedTrucks.every(truck => {
-				const tgx = Math.floor(truck.x / cellSize);
-				const tgy = Math.floor(truck.y / cellSize);
-
-				if (distSq(tgx, md.gx, tgy, md.gy) >= 1) {
-					return true;
-				} else {
-					return false;
-				}
-			});
-
-			if (TRUCK_CURRENTLY_IN_DANGER || moreThanOneCellAway) {
-				// debug(`aborted (${md.id}) @ (~ tileco ${md.gx * cellSize} ${md.gy * cellSize}); high threat`);
+			const NO_TRUCK_HAS_REACHED_SITE = !assignedTrucks.some(hasReachedSite);
+			if (ANY_TRUCK_CURRENTLY_IN_DANGER || NO_TRUCK_HAS_REACHED_SITE) {
+				// debug(`aborted (${md.id}) @ (${md.x}, ${md.y}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
 				// Todo: unify the oil and defence records into one 'denied region' record (regionID resolves to an oil cluster / derrick ID)
@@ -1238,7 +1221,7 @@ class CommandCenter {
 			// The record was pruned above, so everything left in it is still cooling down.
 			const excludedRegionIDs = [];
 			excludedRegionIDs.push(...activeOilCapTaskIDs, ...state.abortedOilRegions.keys());
-			const oilCapTasks = engineering.generateOilCaptureOptions(state, excludedRegionIDs);
+			const oilCapTasks = engineering.generateOilCaptureOptions(state, excludedRegionIDs, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
 			approvedConstructionTasks.push(...oilCapTasks.slice(0, oilCapDeficit));
 		}
 	
@@ -1250,7 +1233,7 @@ class CommandCenter {
 			// The record was pruned above, so everything left in it is still cooling down.
 			const excludedDerrickIDs = [];
 			excludedDerrickIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs);
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 

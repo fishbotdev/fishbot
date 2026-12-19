@@ -154,6 +154,33 @@ function hasEnemyDroidAround(x, y, nearbyObjects) {
 }
 
 /**
+ * Truck "threat" test used by construction planners.
+ * Returns true if there is an enemy armed land unit or built ground defence within `radius` of (x, y).
+ * @param {worldState} state
+ * @param {number} x
+ * @param {number} y
+ * @param {number} radius
+ * @returns {boolean}
+ */
+function isThreatenedWithin(state, x, y, radius) {
+	const nearbyObjects = state.grid.enumRangeLazy(x, y, radius, true, false);
+
+	const ARMED_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
+	const ENEMY_LAND_UNITS_NEARBY = nearbyObjects['targetUnits'].some(unit => unit.flags & ARMED_LAND_UNITS);
+	if (ENEMY_LAND_UNITS_NEARBY) {
+		return true;
+	}
+
+	const BUILT_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+	const ENEMY_LAND_DEFENCES_NEARBY = nearbyObjects['targetStructures'].some(obj => (obj.flags & BUILT_DEFENCE) === BUILT_DEFENCE && !(obj.flags & OBJ_FLAGS.ADA));
+	if (ENEMY_LAND_DEFENCES_NEARBY) {
+		return true;
+	}
+
+	return false;
+}
+
+/**
  * pickStructLocation3: Replaces the inbuilt `pickStructLocation`.
  * Searches for nearby tiles based on Manhattan distance. A lookup table is used for speed.
  * @param {string} structureID 

@@ -53,18 +53,15 @@ class armyEngineering {
 	 * Generates one capture option per oil cluster with open derricks, nearest cluster (by ground path from base) first.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
+	 * @param {number} siteRadius
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(state, excludedClusterIDs) {
-		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
-
-		// it is "< 1" as some 'threat-score' may bleed over from the adjacent cell if a smoothing kernel is used
-		const isCapturable = (d) => !d.isClaimed && enemyStaticDefenceThreat[d.gx][d.gy] === 0 && enemyUnitThreat[d.gx][d.gy] < 1;
+	generateOilCaptureOptions(state, excludedClusterIDs, siteRadius) {
+		const isCapturable = (d) => !d.isClaimed && !isThreatenedWithin(state, d.x, d.y, siteRadius);
 		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 			structureData: STRUCTURES["Oil Derrick"],
-			payload: {id: clusterID, derricks: capturableDerricks}
+			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
 		});
 
 		const options = [];
@@ -84,9 +81,10 @@ class armyEngineering {
 	 * Generates options for constructing defenses near oil derricks.
 	 * @param {worldState} state
 	 * @param {(number | string)[]} excludedDerrickIDs derricks already covered by an active defence-build task, or cooling down after one was called off as dangerous
+	 * @param {number} siteRadius
 	 * @returns {Array}
 	 */
-	generateOilDefenceConstructionOptions(state, excludedDerrickIDs) {
+	generateOilDefenceConstructionOptions(state, excludedDerrickIDs, siteRadius) {
 		/*
 		Algorithm:
 		- Seed the derrick grouping with the excluded derricks, so an excluded derrick denies its whole cluster
@@ -102,7 +100,6 @@ class armyEngineering {
 		const grid = state.grid.grid;
 		const derricks = state.poi.derricks;
 		const controlStability = state.fields.controlStability;
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
 
 		// Note: tiles with Oil Resources are treated as non-walkable, so we use the 'isReachable' lookup table instead.
 		const isReachable = state.mapData.isReachable;		
@@ -113,12 +110,12 @@ class armyEngineering {
 		const makePrimaryDefence = (derrickObj) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
 			structureData: STRUCTURES["Assault Gun Hardpoint"],
-			payload: derrickObj
+			payload: {id: derrickObj.id, x: derrickObj.x, y: derrickObj.y, radius: siteRadius}
 		});
 		const makeSecondaryDefence = (derrickObj) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
 			structureData: STRUCTURES["Assault Gun Hardpoint"],
-			payload: derrickObj
+			payload: {id: derrickObj.id, x: derrickObj.x, y: derrickObj.y, radius: siteRadius}
 		});
 
 		let highPrioOil = [], normalPrioOil = [];
@@ -151,10 +148,10 @@ class armyEngineering {
 
 			seenDerricks.push(d);
 
-			if (enemyUnitThreat[d.gx][d.gy] > 0) {
-				// debug(`skipped ${d.id}: unit threat`);
-				continue
-			};			// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
+			if (isThreatenedWithin(state, d.x, d.y, siteRadius)) {
+				// debug(`skipped ${d.id}: enemy armed units or defences nearby`);
+				continue;
+			}
 
 			if (controlStability[d.gx][d.gy] <= -1 * MAX_CONTROL) {		// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
 				// debug(`skipped ${d.id}: (${d.gx}, ${d.gy}); control too large (${controlStability[d.gx][d.gy]})`);
@@ -173,23 +170,7 @@ class armyEngineering {
 				}
 			});
 
-			let enemyDefencesNearby = 0, enemyDerricksNearby = 0;
-			nearby['targetStructures'].forEach(obj => {
-				const flags = obj.flags;
-
-				if (flags & OBJ_FLAGS.RESOURCE_EXTRACTOR) {
-					enemyDerricksNearby++;
-				}
-
-				if ((flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(flags & OBJ_FLAGS.ADA)) {
-					enemyDefencesNearby++;
-				}
-			});
-
-			if (enemyDefencesNearby > 0) {
-				// debug(`skipped ${d.id}: friendlyDefencesNearby`);
-				continue;
-			}
+			const enemyDerricksNearby = nearby['targetStructures'].filter(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR).length;
 
 			if (controlStability[d.gx][d.gy] >= 5 && enemyDerricksNearby === 0) {		// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
 				// debug(`skipped ${d.id}: (${d.gx}, ${d.gy}); control too large (${controlStability[d.gx][d.gy]})`);
@@ -678,16 +659,17 @@ class armyEngineering {
 
 	/**
 	 * Creates a task for one truck to build every open derrick in an oil cluster.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks}`, where:
-	 * 	- `id` is the cluster's id and 
-	 * 	- `derricks` are its derricks.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks, radius}`, where:
+	 * 	- `id` is the cluster's id,
+	 * 	- `derricks` are its derricks and
+	 * 	- `radius` is the danger radius a picked truck must be clear of.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildOilClusterTask({missionType, buildTask, tickUID}) {
 		const cluster = buildTask.payload;
 		const firstDerrick = cluster.derricks[0];
 
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !isThreatenedWithin(state, truck.x, truck.y, cluster.radius));
 		if (engineeringReserve.length === 0) {
 			return undefined;
 		}
@@ -706,8 +688,10 @@ class armyEngineering {
 		const id = gameTime + "_CONSTRUCT_OIL_CLUSTER_" + tickUID;
 		const regionID = cluster.id;				
 
-		// shortcut: the danger check watches only the first derrick's cell, switch to every derrick once clusters span several cells
+		// shortcut: the danger check watches only the first derrick, switch to every derrick if far-apart pairs get aborted late
 		const md = this.#createMissionOrders(missionType, id, id, regionID, firstDerrick.gx, firstDerrick.gy);
+		md.x = firstDerrick.x;
+		md.y = firstDerrick.y;
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
@@ -797,7 +781,7 @@ class armyEngineering {
 
 	/**
 	 * Creates a task to build one defensive structure near a specified location.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires the `.x` and `.y` properties.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, x, y, radius}`: the derrick to defend and the danger radius a picked truck must be clear of.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildNearbyDefenceTask({missionType, buildTask, tickUID}) {
@@ -810,7 +794,7 @@ class armyEngineering {
 
 		const MINIMUM_TRUCKS = 2;
 		
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !isThreatenedWithin(state, truck.x, truck.y, currDerrick.radius));
 		if (engineeringReserve.length < MINIMUM_TRUCKS) {
 			return undefined;
 		}
@@ -841,6 +825,8 @@ class armyEngineering {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});		
+		md.x = x;
+		md.y = y;
 		md.orders = () => buildSingleStructure(md.taskForceID, buildTask.structureID, preferredLoc.x, preferredLoc.y);		
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
 
