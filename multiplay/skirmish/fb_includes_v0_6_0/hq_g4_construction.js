@@ -50,23 +50,7 @@ class armyEngineering {
 	}
 
 	/**
-	 * True if the danger check would call off a remote construction mission because of this truck, so such a truck is never picked for one.
-	 * @param {worldState} state
-	 * @param {DroidObject} truck
-	 * @param {number} missionType oil capture tests the truck's grid cell, oil defence tests a radius around the truck
-	 * @param {number} [siteRadius] the radius, for oil defence missions
-	 * @returns {boolean}
-	 */
-	isTruckInDanger(state, truck, missionType, siteRadius) {
-		if (missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
-			return this.isThreatenedWithin(state, truck.x, truck.y, siteRadius);
-		}
-		const cellSize = state.grid.cellSize;
-		return this.isCellThreatened(state, Math.floor(truck.x / cellSize), Math.floor(truck.y / cellSize));
-	}
-
-	/**
-	 * The oil defence threat test, shared by planning, truck picking and the abort check: an enemy armed land unit or built ground defence within `radius` of (x, y).
+	 * The remote construction threat test, shared by planning, truck picking and the abort check: an enemy armed land unit or built ground defence within `radius` of (x, y).
 	 * @param {worldState} state
 	 * @param {number} x
 	 * @param {number} y
@@ -82,29 +66,18 @@ class armyEngineering {
 	}
 
 	/**
-	 * The oil capture threat test, shared by planning, truck picking and the abort check: enemy armed land units or a built enemy ground defence in a grid cell.
-	 * @param {worldState} state
-	 * @param {number} gx
-	 * @param {number} gy
-	 * @returns {boolean}
-	 */
-	isCellThreatened(state, gx, gy) {
-		// ">= 1" as some unit threat bleeds over from adjacent cells through the smoothing kernel
-		return state.fields.enemyUnitThreat[gx][gy] >= 1 || state.fields.enemyStaticDefenceThreat[gx][gy] !== 0;
-	}
-
-	/**
 	 * Generates one capture option per oil cluster with open derricks, nearest (by ground path from base) first, but bigger sectors promoted one place.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
+	 * @param {number} siteRadius
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(state, excludedClusterIDs) {
-		const isCapturable = (d) => !d.isClaimed && !this.isCellThreatened(state, d.gx, d.gy);
+	generateOilCaptureOptions(state, excludedClusterIDs, siteRadius) {
+		const isCapturable = (d) => !d.isClaimed && !this.isThreatenedWithin(state, d.x, d.y, siteRadius);
 		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 			structureData: STRUCTURES["Oil Derrick"],
-			payload: {id: clusterID, derricks: capturableDerricks}
+			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
 		});
 
 		const openClusters = [];
@@ -650,16 +623,17 @@ class armyEngineering {
 
 	/**
 	 * Creates a task for one truck to build every open derrick in an oil cluster.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks}`, where:
-	 * 	- `id` is the cluster's id and 
-	 * 	- `derricks` are its derricks.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks, radius}`, where:
+	 * 	- `id` is the cluster's id,
+	 * 	- `derricks` are its derricks and
+	 * 	- `radius` is the danger test's radius.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildOilClusterTask({missionType, buildTask, tickUID}) {
 		const cluster = buildTask.payload;
 		const firstDerrick = cluster.derricks[0];
 
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isTruckInDanger(state, truck, missionType));
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isThreatenedWithin(state, truck.x, truck.y, cluster.radius));
 		if (engineeringReserve.length === 0) {
 			return undefined;
 		}
@@ -678,8 +652,10 @@ class armyEngineering {
 		const id = gameTime + "_CONSTRUCT_OIL_CLUSTER_" + tickUID;
 		const regionID = cluster.id;				
 
-		// shortcut: the danger check watches only the first derrick's cell, switch to every derrick once clusters span several cells
+		// shortcut: the danger check watches only the first derrick, switch to every derrick if far-apart pairs get aborted late
 		const md = this.#createMissionOrders(missionType, id, id, regionID, firstDerrick.gx, firstDerrick.gy);
+		md.x = firstDerrick.x;
+		md.y = firstDerrick.y;
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
@@ -782,7 +758,7 @@ class armyEngineering {
 
 		const MINIMUM_TRUCKS = 2;
 		
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isTruckInDanger(state, truck, missionType, site.radius));
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isThreatenedWithin(state, truck.x, truck.y, site.radius));
 		if (engineeringReserve.length < MINIMUM_TRUCKS) {
 			return undefined;
 		}

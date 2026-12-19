@@ -131,7 +131,7 @@ class CommandCenter {
 			MAX_PARALLEL_DEFENCE_BUILD_TASKS: 1,
 			MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS: 1,
 			ABORTED_REGION_COOLDOWN_MS: 30000,		// how long a region aborted as dangerous stays off the option list
-			DEFENCE_SITE_RADIUS: 9,					// enemy units, defences and derricks this close to an oil defence site count, in planning and in the abort check
+			REMOTE_SITE_RADIUS: 9,					// enemy armed units or defences this close to an oil capture / defence site or its trucks call it off; defence planning also counts derricks this close
 
 			// Structure limits
 			DYNAMIC_POWER_GENERATOR_CAP: 2,
@@ -1180,32 +1180,21 @@ class CommandCenter {
 	 * @returns {{abortedOilRegionIDs: (number | string)[], abortedDefenceRegionIDs: (number | string)[]}} the regionIDs aborted, split by task type
 	 */
 	#abortDangerousConstructionTasks(state, activeRemoteMissions) {
-		const cellSize = state.grid.cellSize;
-
-		const DEFENCE_SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.DEFENCE_SITE_RADIUS;
-		const cellOf = (obj) => [Math.floor(obj.x / cellSize), Math.floor(obj.y / cellSize)];
+		const SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS;
 
 		/** @type {(number | string)[]} */
 		const abortedOilRegionIDs = [];
 		/** @type {(number | string)[]} */
 		const abortedDefenceRegionIDs = [];
 
-		// New mission planning system has implemented .gx, .gy grid references for all missions
-		// This allows the following algorithm:
-		// 	1. Check threat @ grid ref and @ each truck's own cell
-		//	2. Check truck distances to grid ref
-		//	3. Cancel mission if any truck is in danger, or if the site is threatened and no truck has reached it yet
+		// Cancels a mission if any truck is in danger, or if the site is threatened and no truck has reached it yet.
+		// The same radius test as planning and truck picking, so a mission is never planned and then aborted straight away.
 		activeRemoteMissions.forEach(md => {
 			const assignedTrucks = state.g.enumGroup(md.id);
 
-			const isTruckInDanger = (truck) => engineering.isTruckInDanger(state, truck, md.missionType, DEFENCE_SITE_RADIUS);
-			let isSiteThreatened = engineering.isCellThreatened(state, md.gx, md.gy);
-			let hasReachedSite = (truck) => distSq(cellOf(truck)[0], md.gx, cellOf(truck)[1], md.gy) < 1;
-			if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
-				// The same radius test as defence planning, so a site is never planned and then aborted straight away
-				isSiteThreatened = engineering.isThreatenedWithin(state, md.x, md.y, DEFENCE_SITE_RADIUS);
-				hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= DEFENCE_SITE_RADIUS ** 2;
-			}
+			const isTruckInDanger = (truck) => engineering.isThreatenedWithin(state, truck.x, truck.y, SITE_RADIUS);
+			const isSiteThreatened = engineering.isThreatenedWithin(state, md.x, md.y, SITE_RADIUS);
+			const hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= SITE_RADIUS ** 2;
 
 			const TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(isTruckInDanger);
 			if (!isSiteThreatened && !TRUCK_CURRENTLY_IN_DANGER) {
@@ -1237,17 +1226,10 @@ class CommandCenter {
 	 * @returns {string}
 	 */
 	#describeAbort(md, dangerTruck) {
-		const cellSize = state.grid.cellSize;
-		const unitThreat = state.fields.enemyUnitThreat;
-		const IS_DEFENCE = md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE;
 		if (dangerTruck !== undefined) {
-			const [gx, gy] = [Math.floor(dangerTruck.x / cellSize), Math.floor(dangerTruck.y / cellSize)];
-			const threat = IS_DEFENCE ? '' : `unit threat ${unitThreat[gx][gy].toFixed(1)}, defences ${state.fields.enemyStaticDefenceThreat[gx][gy]} in its cell; `;
-			return `truck ${dangerTruck.id} at (${dangerTruck.x}, ${dangerTruck.y}) in danger: ${threat}${describeArmedEnemiesNear(dangerTruck.x, dangerTruck.y, 15)}`;
+			return `truck ${dangerTruck.id} at (${dangerTruck.x}, ${dangerTruck.y}) in danger: ${describeArmedEnemiesNear(dangerTruck.x, dangerTruck.y, 15)}`;
 		}
-		const [x, y] = IS_DEFENCE ? [md.x, md.y] : [Math.floor((md.gx + 0.5) * cellSize), Math.floor((md.gy + 0.5) * cellSize)];
-		const threat = IS_DEFENCE ? '' : `unit threat ${unitThreat[md.gx][md.gy].toFixed(1)}, defences ${state.fields.enemyStaticDefenceThreat[md.gx][md.gy]} in its cell; `;
-		return `site threatened before a truck arrived: ${threat}${describeArmedEnemiesNear(x, y, 15)}`;
+		return `site threatened before a truck arrived: ${describeArmedEnemiesNear(md.x, md.y, 15)}`;
 	}
 
 	/**
@@ -1287,15 +1269,14 @@ class CommandCenter {
 		const oilMissionIDs = missionsOf(MISSION_TYPE.CONSTRUCT_OIL_CLUSTER).map(md => md.regionID);
 		const coolingDown = [...state.abortedOilRegions].map(([id, abortedAt]) => `${id} (${Math.round((abortedAt + this.CONSTRUCTION_PARAMETERS.ABORTED_REGION_COOLDOWN_MS - gameTime) / 1000)} s left)`);
 
-		const nextOptions = engineering.generateOilCaptureOptions(state, [...oilMissionIDs, ...state.abortedOilRegions.keys()])
+		const SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS;
+		const nextOptions = engineering.generateOilCaptureOptions(state, [...oilMissionIDs, ...state.abortedOilRegions.keys()], SITE_RADIUS)
 			.slice(0, 5)
 			.map(request => `${request.payload.id} (${request.payload.derricks.length} open, ${request.payload.derricks[0].pathStepsFromBase} tiles)`);
 
-		const defences = state.fields.enemyStaticDefenceThreat;
-		const units = state.fields.enemyUnitThreat;
 		const blocked = state.poi.derricks
-			.filter(d => !d.isClaimed && engineering.isCellThreatened(state, d.gx, d.gy))
-			.map(d => `(${d.x}, ${d.y}) defences ${defences[d.gx][d.gy]} units ${units[d.gx][d.gy].toFixed(1)}`);
+			.filter(d => !d.isClaimed && engineering.isThreatenedWithin(state, d.x, d.y, SITE_RADIUS))
+			.map(d => `(${d.x}, ${d.y}) ${describeArmedEnemiesNear(d.x, d.y, SITE_RADIUS)}`);
 		const blockedText = blocked.length > 6 ? `${blocked.slice(0, 6).join('; ')} +${blocked.length - 6} more` : blocked.join('; ');
 
 		deb(`OILTEL summary: oil ${oilText} (${burning} free burning) | trucks ${truckText} | mine: oil reserve ${state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).length}, base builders ${state.g.enumGroup(ENGINEERING.BASE_BUILDER).length}, on oil ${trucksOn(MISSION_TYPE.CONSTRUCT_OIL_CLUSTER)}, on defence ${trucksOn(MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE)}`);
@@ -1375,7 +1356,7 @@ class CommandCenter {
 			// The record was pruned above, so everything left in it is still cooling down.
 			const excludedRegionIDs = [];
 			excludedRegionIDs.push(...activeOilCapTaskIDs, ...state.abortedOilRegions.keys());
-			const oilCapTasks = engineering.generateOilCaptureOptions(state, excludedRegionIDs);
+			const oilCapTasks = engineering.generateOilCaptureOptions(state, excludedRegionIDs, this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS);
 			approvedConstructionTasks.push(...oilCapTasks.slice(0, oilCapDeficit));
 		}
 	
@@ -1387,7 +1368,7 @@ class CommandCenter {
 			// The record was pruned above, so everything left in it is still cooling down.
 			const excludedSiteIDs = [];
 			excludedSiteIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedSiteIDs, this.GROUND_FORCE_PARAMETERS.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.DEFENCE_SITE_RADIUS);
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedSiteIDs, this.GROUND_FORCE_PARAMETERS.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 

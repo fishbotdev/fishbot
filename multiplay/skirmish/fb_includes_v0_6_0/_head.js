@@ -39,8 +39,8 @@
  * @property {string} regionID			Position parameter: id of the oil cluster / defence site / location the mission targets
  * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 grid system)
  * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
- * @property {number} [x]				Position parameter: the defended derrick's tile x (defence missions only)
- * @property {number} [y]				Position parameter: the defended derrick's tile y (defence missions only)
+ * @property {number} [x]				Position parameter: the site's tile x (oil cluster: its first derrick; defence: the build point)
+ * @property {number} [y]				Position parameter: the site's tile y (oil cluster: its first derrick; defence: the build point)
  * @property {() => string} [describeTarget]	Telemetry: what the mission is after and who holds it now (oil and defence missions only)
  * @property {string} [abortReason]	Telemetry: why the danger check called the mission off
  */
@@ -370,7 +370,7 @@
  * @property {number} MAX_PARALLEL_DEFENCE_BUILD_TASKS
  * @property {number} MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS
  * @property {number} ABORTED_REGION_COOLDOWN_MS
- * @property {number} DEFENCE_SITE_RADIUS
+ * @property {number} REMOTE_SITE_RADIUS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
  * @property {number} MAX_VTOL_REARMING_PADS 
