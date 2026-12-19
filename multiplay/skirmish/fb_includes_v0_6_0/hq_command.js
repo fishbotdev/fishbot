@@ -91,8 +91,8 @@ class CommandCenter {
 			EFFECTIVE_ADA_RADIUS: 12,
 			// temporary: 3c-Vision derricks hard to reach from each base (top-left: player 2, bottom-right: player 1); one guard each. No posts on other maps.
 			GUARD_POSTS: /vision/i.test(mapName) ? ((me === 2) ? [{x: 53, y: 9}, {x: 10, y: 56}] : [{x: 85, y: 37}, {x: 40, y: 85}]) : [],
-			GUARD_POST_RADIUS: 10,					// a posted guard attacks enemies within this many tiles of its post
-			GUARD_POST_LEASH_RADIUS: 12,			// a posted guard beyond this is recalled, whatever it is doing
+			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
+			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
 			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to a post sends its guard back to base
 			BASE_GUARD_RADIUS: 30,					// a guard without a post attacks enemies within this many tiles of the base
