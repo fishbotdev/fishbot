@@ -93,6 +93,7 @@ class CommandCenter {
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
 			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites (by hardpoint priority) each get one posted guard
+			BASE_GUARDS_KEPT: 1,					// guards never posted away from base; when short, the highest-priority posts are manned first
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
@@ -1063,7 +1064,7 @@ class CommandCenter {
 		const isFortified = (post) => state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
 		const guards = state.g.enumGroup(DIVISION.BASE_GUARD);
 		const unfortifiedPosts = this.guardPosts.filter(post => !isFortified(post));
-		const openPosts = unfortifiedPosts;
+		const openPosts = unfortifiedPosts.slice(0, Math.max(0, guards.length - parameters.BASE_GUARDS_KEPT));
 		this.guardAirSupportRequests = [];
 
 		const pairs = [];
