@@ -50,7 +50,7 @@ class armyEngineering {
 	}
 
 	/**
-	 * The remote construction threat test, shared by planning and the abort check: an enemy armed land unit or built ground defence within `radius` of (x, y).
+	 * The remote construction threat test, shared by planning, truck picking and the abort check: an enemy armed land unit or built ground defence within `radius` of (x, y).
 	 * @param {worldState} state
 	 * @param {number} x
 	 * @param {number} y
@@ -77,7 +77,7 @@ class armyEngineering {
 		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 			structureData: STRUCTURES["Oil Derrick"],
-			payload: {id: clusterID, derricks: capturableDerricks}
+			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
 		});
 
 		const options = [];
@@ -126,12 +126,12 @@ class armyEngineering {
 		const makePrimaryDefence = (derrickObj) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
 			structureData: STRUCTURES["Assault Gun Hardpoint"],
-			payload: derrickObj
+			payload: {id: derrickObj.id, x: derrickObj.x, y: derrickObj.y, radius: siteRadius}
 		});
 		const makeSecondaryDefence = (derrickObj) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
 			structureData: STRUCTURES["Assault Gun Hardpoint"],
-			payload: derrickObj
+			payload: {id: derrickObj.id, x: derrickObj.x, y: derrickObj.y, radius: siteRadius}
 		});
 
 		let highPrioOil = [], normalPrioOil = [];
@@ -675,16 +675,17 @@ class armyEngineering {
 
 	/**
 	 * Creates a task for one truck to build every open derrick in an oil cluster.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks}`, where:
-	 * 	- `id` is the cluster's id and 
-	 * 	- `derricks` are its derricks.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks, radius}`, where:
+	 * 	- `id` is the cluster's id,
+	 * 	- `derricks` are its derricks and
+	 * 	- `radius` is the danger radius a picked truck must be clear of.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildOilClusterTask({missionType, buildTask, tickUID}) {
 		const cluster = buildTask.payload;
 		const firstDerrick = cluster.derricks[0];
 
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isThreatenedWithin(state, truck.x, truck.y, cluster.radius));
 		if (engineeringReserve.length === 0) {
 			return undefined;
 		}
@@ -796,7 +797,7 @@ class armyEngineering {
 
 	/**
 	 * Creates a task to build one defensive structure near a specified location.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires the `.x` and `.y` properties.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, x, y, radius}`: the derrick to defend and the danger radius a picked truck must be clear of.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildNearbyDefenceTask({missionType, buildTask, tickUID}) {
@@ -809,7 +810,7 @@ class armyEngineering {
 
 		const MINIMUM_TRUCKS = 2;
 		
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !this.isThreatenedWithin(state, truck.x, truck.y, currDerrick.radius));
 		if (engineeringReserve.length < MINIMUM_TRUCKS) {
 			return undefined;
 		}
