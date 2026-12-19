@@ -60,6 +60,7 @@ class CommandCenter {
 		this.guardAirSupportRequests = [];			// CAS strikes called in by posted guards this tick
 		this.guardPosts = [];						// the top unprotected oil defence sites, refreshed once per intel update
 		this.guardPostsUpdatedAt = -1;
+		this.postedGuardIDs = new Map();			// post id -> the guard holding it, kept while both remain
 		this.guardAirSupportLogged = new Set();
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
@@ -1006,8 +1007,8 @@ class CommandCenter {
 	}
 
 	/**
-	 * Puts one base guard on each unfortified guard post, closest pairs first, so a guard keeps its post when another
-	 * one dies. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
+	 * Puts one base guard on each unfortified guard post. A guard keeps its post while both remain; new posts take the closest
+	 * free guard. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
 	 * Posts are the top unprotected oil defence sites we hold, then burning ones, threatened ones included, so a guard holds its post when the enemy turns up.
 	 * @param {worldState} state
 	 * @param {GroundForceParameters} parameters
@@ -1089,10 +1090,16 @@ class CommandCenter {
 		this.guardAirSupportRequests = [];
 
 		const pairs = [];
-		openPosts.forEach(post => guards.forEach(guard => {
-			pairs.push({'post': post, 'guard': guard, 'distSq': distSq(guard.x, post.x, guard.y, post.y)});
-		}));
+		openPosts.forEach(post => {
+			const keptGuard = guards.find(guard => guard.id === this.postedGuardIDs.get(post.id));
+			if (keptGuard !== undefined) {
+				pairs.push({'post': post, 'guard': keptGuard, 'distSq': -1});
+				return;
+			}
+			guards.forEach(guard => pairs.push({'post': post, 'guard': guard, 'distSq': distSq(guard.x, post.x, guard.y, post.y)}));
+		});
 		pairs.sort((a, b) => a.distSq - b.distSq);
+		this.postedGuardIDs = new Map();
 
 		const manned = new Set();
 		pairs.forEach(({post, guard}) => {
@@ -1100,6 +1107,7 @@ class CommandCenter {
 				return;
 			}
 			manned.add(post).add(guard);
+			this.postedGuardIDs.set(post.id, guard.id);
 			const target = findPostTarget(post);
 			guardLocation([guard], post.x, post.y, target, parameters.GUARD_POST_LEASH_RADIUS, parameters.GUARD_POST_IDLE_RADIUS);
 			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, target, `manned by guard ${guard.id}`);
