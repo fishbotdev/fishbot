@@ -351,6 +351,7 @@
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
  * @property {number} GUARD_POST_COUNT
+ * @property {number} BASE_GUARDS_KEPT
  * @property {number} GUARD_POST_RADIUS
  * @property {number} GUARD_POST_LEASH_RADIUS
  * @property {number} GUARD_POST_IDLE_RADIUS

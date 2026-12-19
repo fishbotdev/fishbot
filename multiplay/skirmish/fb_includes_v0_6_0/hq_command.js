@@ -56,7 +56,7 @@ class CommandCenter {
 
 		// Total ground force budget, counted in brigades' worth of units (BCT + reserve).
 		this.FORCE_BUDGET_BRIGADES = 2;
-		this.BASE_GUARD_SIZE = 2;					// units held at base, outside the force budget
+		this.BASE_GUARD_SIZE = 4;					// units held at base, outside the force budget
 		this.guardPosts = [];						// the top unprotected oil defence sites we hold, then burning ones, refreshed once per intel update
 		this.guardPostsUpdatedAt = -1;
 		this.postedGuardIDs = new Map();			// guard post -> the id of the guard holding it, kept while both remain
@@ -92,6 +92,7 @@ class CommandCenter {
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
 			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites we hold, then burning ones (least travel per oil first), each get one posted guard
+			BASE_GUARDS_KEPT: 1,					// guards never posted away from base; when short, the highest-priority posts are manned first
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
@@ -1041,8 +1042,8 @@ class CommandCenter {
 				.slice(0, parameters.GUARD_POST_COUNT);
 		}
 
-		const openPosts = this.guardPosts;
 		const guards = state.g.enumGroup(DIVISION.BASE_GUARD);
+		const openPosts = this.guardPosts.slice(0, Math.max(0, guards.length - parameters.BASE_GUARDS_KEPT));
 
 		const pairs = [];
 		openPosts.forEach(post => {
