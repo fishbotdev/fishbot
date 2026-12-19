@@ -57,6 +57,7 @@ class CommandCenter {
 		// Total ground force budget, counted in brigades' worth of units (BCT + reserve).
 		this.FORCE_BUDGET_BRIGADES = 2;
 		this.BASE_GUARD_SIZE = 2;					// units held at base, outside the force budget
+		this.postedGuardIDs = new Map();			// guard post -> the id of the guard holding it, kept while both remain
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
 			'MAX_HEAVY_CAVALRY': 6,
@@ -998,8 +999,8 @@ class CommandCenter {
 	}
 
 	/**
-	 * Puts one base guard on each unfortified guard post, closest pairs first, so a guard keeps its post when another
-	 * one dies. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
+	 * Puts one base guard on each unfortified guard post. A guard keeps its post while both remain; other posts take the closest
+	 * free guard. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
 	 * @param {worldState} state
 	 * @param {GroundForceParameters} parameters
 	 */
@@ -1031,10 +1032,16 @@ class CommandCenter {
 		const guards = state.g.enumGroup(DIVISION.BASE_GUARD);
 
 		const pairs = [];
-		openPosts.forEach(post => guards.forEach(guard => {
-			pairs.push({'post': post, 'guard': guard, 'distSq': distSq(guard.x, post.x, guard.y, post.y)});
-		}));
+		openPosts.forEach(post => {
+			const keptGuard = guards.find(guard => guard.id === this.postedGuardIDs.get(post));
+			if (keptGuard !== undefined) {
+				pairs.push({'post': post, 'guard': keptGuard, 'distSq': -1});
+				return;
+			}
+			guards.forEach(guard => pairs.push({'post': post, 'guard': guard, 'distSq': distSq(guard.x, post.x, guard.y, post.y)}));
+		});
 		pairs.sort((a, b) => a.distSq - b.distSq);
+		this.postedGuardIDs = new Map();
 
 		const manned = new Set();
 		pairs.forEach(({post, guard}) => {
@@ -1042,6 +1049,7 @@ class CommandCenter {
 				return;
 			}
 			manned.add(post).add(guard);
+			this.postedGuardIDs.set(post, guard.id);
 			const target = findTarget(post.x, post.y, parameters.GUARD_POST_RADIUS);
 			guardLocation([guard], post.x, post.y, target, parameters.GUARD_POST_LEASH_RADIUS, parameters.GUARD_POST_IDLE_RADIUS);
 		});
