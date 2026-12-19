@@ -103,15 +103,14 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates options for building a hardpoint at each oil sector's defence sites: contested sites on our side of the map, then contested ones on the enemy's side
-	 * (both nearest the boundary first), then uncontested ones on our side (nearest base first). Within each, sites covering more derricks go first.
+	 * Ranks the oil defence sites without a friendly defence: held sites, then contested ones (both furthest from the enemy base first), then uncontested ones
+	 * on our side (nearest base first). Within each, sites covering more derricks go first. Shared by hardpoint planning and guard posts.
 	 * @param {worldState} state
-	 * @param {(number | string)[]} excludedSiteIDs defence sites with an active defence-build task, or cooling down after one was called off as dangerous
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: enemy units, defences and derricks within this many tiles count
-	 * @returns {Array}
+	 * @returns {{site: DefenceSiteObject, isThreatened: boolean, priority: string}[]}
 	 */
-	generateOilDefenceConstructionOptions(state, excludedSiteIDs, baseGuardRadius, siteRadius) {
+	rankOilDefenceSites(state, baseGuardRadius, siteRadius) {
 		const controlStability = state.fields.controlStability;
 
 		const MAX_CONTROL = 5;
@@ -139,7 +138,7 @@ class armyEngineering {
 			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
 			const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence);
 			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
-			if (this.isThreatenedWithin(state, site.x, site.y, siteRadius) || HAS_FRIENDLY_DEFENCE_NEARBY) return undefined;
+			if (HAS_FRIENDLY_DEFENCE_NEARBY) return undefined;
 
 			const IS_CONTESTED = site.derricks.some(member => tileIsBurning(member.x, member.y)) || HAS_ENEMY_DERRICK_NEARBY;
 			const myPath = site.centre.pathStepsFromBase;
@@ -149,25 +148,40 @@ class armyEngineering {
 			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
 			if (!IS_HELD && !IS_CONTESTED && !IS_OUR_SIDE) return undefined;
 
+			const tier = IS_HELD ? 0 : IS_CONTESTED ? 1 : 2;
+			const distance = IS_HELD || IS_CONTESTED ? enemyPath : myPath;
 			return {
 				'site': site,
-				'tier': IS_HELD ? 0 : IS_CONTESTED ? 1 : 2,
+				'tier': tier,
 				'coverage': Number(site.derricks.length >= 2) + Number(site.derricks.length >= 4),
-				'distance': IS_HELD || IS_CONTESTED ? enemyPath : myPath,
+				'distance': distance,
+				'isThreatened': this.isThreatenedWithin(state, site.x, site.y, siteRadius),
+				'priority': `${TIER_NAMES[tier]}, covers ${site.derricks.length}, ${distance} tiles from ${tier === 2 ? 'base' : 'the enemy base'}`,
 			};
 		};
 
 		return state.poi.oilSectors
 			.flatMap(sector => sector.defenceSites)
-			.filter(site => !excludedSiteIDs.includes(site.id))
 			.map(rankSite)
 			.filter(option => option !== undefined)
-			.sort((p, q) => p.tier - q.tier || q.coverage - p.coverage || (p.tier === 2 ? p.distance - q.distance : q.distance - p.distance))
-			.map(({site, tier, distance}) => this.translateIntoBuildRequest({
+			.sort((p, q) => p.tier - q.tier || q.coverage - p.coverage || (p.tier === 2 ? p.distance - q.distance : q.distance - p.distance));
+	}
+
+	/**
+	 * Generates options for building a hardpoint at the ranked oil defence sites that are not threatened.
+	 * @param {worldState} state
+	 * @param {(number | string)[]} excludedSiteIDs defence sites with an active defence-build task, or cooling down after one was called off as dangerous
+	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
+	 * @param {number} siteRadius a site's surroundings: enemy units, defences and derricks within this many tiles count
+	 * @returns {Array}
+	 */
+	generateOilDefenceConstructionOptions(state, excludedSiteIDs, baseGuardRadius, siteRadius) {
+		return this.rankOilDefenceSites(state, baseGuardRadius, siteRadius)
+			.filter(({site, isThreatened}) => !isThreatened && !excludedSiteIDs.includes(site.id))
+			.map(({site, priority}) => this.translateIntoBuildRequest({
 				missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
 				structureData: STRUCTURES["Assault Gun Hardpoint"],
-				payload: {id: site.id, x: site.x, y: site.y, fallback: {x: site.centre.x, y: site.centre.y}, radius: siteRadius,
-					priority: `${TIER_NAMES[tier]}, covers ${site.derricks.length}, ${distance} tiles from ${tier === 2 ? 'base' : 'the enemy base'}`}
+				payload: {id: site.id, x: site.x, y: site.y, fallback: {x: site.centre.x, y: site.centre.y}, radius: siteRadius, priority: priority}
 			}));
 	}
 

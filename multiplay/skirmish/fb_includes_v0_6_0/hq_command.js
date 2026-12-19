@@ -58,6 +58,8 @@ class CommandCenter {
 		this.FORCE_BUDGET_BRIGADES = 2;
 		this.BASE_GUARD_SIZE = 4;					// units held at base, outside the force budget
 		this.guardAirSupportRequests = [];			// CAS strikes called in by posted guards this tick
+		this.guardPosts = [];						// the top unprotected oil defence sites, refreshed once per intel update
+		this.guardPostsUpdatedAt = -1;
 		this.guardAirSupportLogged = new Set();
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
@@ -90,11 +92,7 @@ class CommandCenter {
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
-			// temporary: 3c-Vision derricks hard to reach from each base (top-left: player 2, bottom-right: player 1);
-			// 5c-urbanduel player 2's northern oilfield, at its nearest and farthest oil. One guard each. No posts on other maps.
-			GUARD_POSTS: /vision/i.test(mapName) ? ((me === 2) ? [{x: 53, y: 9}, {x: 10, y: 56}] : [{x: 85, y: 37}, {x: 40, y: 85}])
-				: (/5c-urbanduel/i.test(mapName) && me === 2) ? [{x: 46, y: 24}, {x: 56, y: 7}]
-				: [],
+			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites (by hardpoint priority) each get one posted guard
 			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
 			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
 			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
@@ -1007,6 +1005,7 @@ class CommandCenter {
 	/**
 	 * Puts one base guard on each unfortified guard post, closest pairs first, so a guard keeps its post when another
 	 * one dies. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
+	 * Posts are the top unprotected oil defence sites, threatened ones included, so a guard holds its post when the enemy turns up.
 	 * @param {worldState} state
 	 * @param {GroundForceParameters} parameters
 	 */
@@ -1050,9 +1049,21 @@ class CommandCenter {
 			});
 		};
 
+		if (state.grid.lastUpdatedAt !== this.guardPostsUpdatedAt) {
+			this.guardPostsUpdatedAt = state.grid.lastUpdatedAt;
+			const previousPostIDs = this.guardPosts.map(post => post.id).join();
+			this.guardPosts = engineering.rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.REMOTE_SITE_RADIUS)
+				.slice(0, parameters.GUARD_POST_COUNT)
+				.map(({site, priority}) => ({'id': site.id, 'x': site.x, 'y': site.y, 'priority': priority}));
+			if (this.guardPosts.map(post => post.id).join() !== previousPostIDs) {
+				deb(`GUARDTEL posts: ${this.guardPosts.map(post => `${post.id} (${post.x}, ${post.y}) ${post.priority}`).join('; ') || 'none'}`);
+			}
+		}
+
 		const isFortified = (post) => state.grid.enumRangeLazy(post.x, post.y, parameters.GUARD_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
-		const openPosts = parameters.GUARD_POSTS.filter(post => !isFortified(post));
 		const guards = state.g.enumGroup(DIVISION.BASE_GUARD);
+		const unfortifiedPosts = this.guardPosts.filter(post => !isFortified(post));
+		const openPosts = unfortifiedPosts;
 		this.guardAirSupportRequests = [];
 
 		const pairs = [];
@@ -1072,8 +1083,8 @@ class CommandCenter {
 			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, target, `manned by guard ${guard.id}`);
 			callAirSupport(post);
 		});
-		parameters.GUARD_POSTS.filter(post => !manned.has(post)).forEach(post => {
-			const status = openPosts.includes(post) ? 'unmanned' : `closed: a finished enemy defence is within ${parameters.GUARD_POST_FORTIFIED_RADIUS} tiles`;
+		this.guardPosts.filter(post => !manned.has(post)).forEach(post => {
+			const status = unfortifiedPosts.includes(post) ? 'unmanned' : `closed: a finished enemy defence is within ${parameters.GUARD_POST_FORTIFIED_RADIUS} tiles`;
 			this.#logGuardTelemetry(`post (${post.x}, ${post.y})`, post, parameters.GUARD_POST_RADIUS, null, status);
 		});
 
