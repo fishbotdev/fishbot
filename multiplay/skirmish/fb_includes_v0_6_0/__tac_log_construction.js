@@ -142,7 +142,8 @@ function pickBaseStructLocation(structureID) {
 }
 
 /**
- * True if an enemy droid stands in the 3x3 box centred on (x, y). Tile picking and building share it, so a picked tile is never rejected by the build.
+ * True if an enemy droid stands in the 3x3 box centred on (x, y). 
+ * Tile picking and building share it so the picked tile will also be valid for the build.
  * @param {number} x
  * @param {number} y
  * @param {Object[]} nearbyObjects anything within 3 tiles of (x, y), which covers the whole box
@@ -485,7 +486,7 @@ function buildSingleStructure(taskForceID, structureID, x, y) {
 
 	const trucks = state.g.enumGroup(taskForceID);
 	if (trucks.length === 0) {
-		// debug(`buildNearbyDefences(): failed, no trucks`);
+		// debug(`buildSingleStructure(): failed, no trucks`);
 		return {status: MISSION_STATUS.FAILED};
 	}
 
@@ -513,16 +514,16 @@ function buildSingleStructure(taskForceID, structureID, x, y) {
 	if (struct.length === 0) {
 		// If the structure cannot be built at x,y anymore, cancel it.
 		if (otherStructureOnTile) {		// Note: `!structureCanFit(structureID, x, y)` occasionally conflicts with enumRange so it has been removed.
-			// debug(`buildNearbyDefences(): failed, something on ${x}, ${y} already`);
+			// debug(`buildSingleStructure(): failed, something on ${x}, ${y} already`);
 			return {status: MISSION_STATUS.FAILED};		
 		}
 
 		if (hasEnemyDroidAround(x, y, enumRange(x, y, 3, ENEMIES, false))) {
-			// debug(`buildNearbyDefences(): failed, enemy unit on construction point ${x} ${y}`);
+			// debug(`buildSingleStructure(): failed, enemy unit on construction point ${x} ${y}`);
 			return {status: MISSION_STATUS.FAILED};		
 		}
 
-		// debug(`buildBaseStructure(): Nothing exists at ${x}, ${y} yet; building...`);
+		// debug(`buildSingleStructure(): Nothing exists at ${x}, ${y} yet; building...`);
 		trucks.forEach(truck => orderDroidBuild(truck, DORDER_BUILD, structureID, x, y));
 		return {status: MISSION_STATUS.IN_PROGRESS};
 	}
@@ -530,10 +531,10 @@ function buildSingleStructure(taskForceID, structureID, x, y) {
 	// Case 2a & 2b: Something exists, check if it's under construction. If under construction, help build. Else, report finished.
 	if (struct.length >= 1) {
 		if (struct[0].status === BUILT) {
-			// debug(`buildNearbyDefences(): success, ${structureID} is finished`);
+			// debug(`buildSingleStructure(): success, ${structureID} is finished`);
 			return {status: MISSION_STATUS.SUCCEEDED};
 		} else {
-			// debug(`buildBaseStructure(): Continuing to build the structure at ${struct[0].x}, ${struct[0].y}...`);
+			// debug(`buildSingleStructure(): Continuing to build the structure at ${struct[0].x}, ${struct[0].y}...`);
 			trucks.forEach((truck) => orderDroidObj(truck, DORDER_HELPBUILD, struct[0]));
 		}
 	}
@@ -541,7 +542,7 @@ function buildSingleStructure(taskForceID, structureID, x, y) {
 }
 
 /*
-	TAC SOP: BUILD REPAIR CENTRE (the engine refuses one with any structure in the 8 tiles around it)
+	TAC SOP: BUILD REPAIR CENTRE
 */
 function buildRepairCentre(taskForceID, structureID, x, y) {
 	const nearbyObjects = enumRange(x, y, 3, ALL_PLAYERS, false);
