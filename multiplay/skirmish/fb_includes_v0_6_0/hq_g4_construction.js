@@ -108,7 +108,7 @@ class armyEngineering {
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: enemy units, defences and derricks within this many tiles count
-	 * @returns {{site: DefenceSiteObject, isThreatened: boolean, priority: string}[]}
+	 * @returns {{site: DefenceSiteObject, isHeld: boolean, isThreatened: boolean, priority: string}[]}
 	 */
 	rankOilDefenceSites(state, baseGuardRadius, siteRadius) {
 		const controlStability = state.fields.controlStability;
@@ -155,6 +155,7 @@ class armyEngineering {
 				'tier': tier,
 				'coverage': Number(site.derricks.length >= 2) + Number(site.derricks.length >= 4),
 				'distance': distance,
+				'isHeld': IS_HELD,
 				'isThreatened': this.isThreatenedWithin(state, site.x, site.y, siteRadius),
 				'priority': `${TIER_NAMES[tier]}, covers ${site.derricks.length}, ${distance} tiles from ${tier === 2 ? 'base' : 'the enemy base'}`,
 			};
