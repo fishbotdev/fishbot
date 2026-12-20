@@ -1106,7 +1106,7 @@ class CommandCenter {
 			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
 			if (!IS_HELD && !IS_CONTESTED && !this.oilSitesOnOurSide.has(site.id)) return undefined;
 
-			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
+			const kind = IS_HELD ? OIL_SITE_KIND.HELD : IS_BURNING ? OIL_SITE_KIND.BURNING : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : OIL_SITE_KIND.UNCONTESTED;
 			return {'site': site, 'travelPerOil': site.centre.pathStepsFromBase / site.derricks.length, 'kind': kind};
 		};
 
