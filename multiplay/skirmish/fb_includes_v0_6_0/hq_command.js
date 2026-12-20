@@ -1431,7 +1431,6 @@ class CommandCenter {
 				// debug(`aborted (${md.id}) @ (${md.x}, ${md.y}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
-				// Todo: unify the oil and defence records into one 'denied region' record (regionID resolves to an oil cluster / defence site ID)
 				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_CLUSTER) {
 					abortedOilRegionIDs.push(md.regionID);
 				} else if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
@@ -1527,10 +1526,13 @@ class CommandCenter {
 			// The record was pruned above, so everything left in it is still cooling down.
 			const excludedSiteIDs = [];
 			excludedSiteIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
-			const siteRadius = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
-			const isOpen = site => !excludedSiteIDs.includes(site.id) && !isThreatenedWithin(state, site.x, site.y, siteRadius);
-			const openSites = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, siteRadius).map(option => option.site).filter(isOpen);
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openSites, siteRadius);
+			
+			const DANGER_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
+			const isOpen = (site) => !excludedSiteIDs.includes(site.id) && !isThreatenedWithin(state, site.x, site.y, DANGER_RADIUS);
+
+			const openSites = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, DANGER_RADIUS).map(option => option.site).filter(isOpen);
+			
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openSites, DANGER_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 
