@@ -1070,7 +1070,7 @@ class CommandCenter {
 
 	/**
 	 * Ranks the oil defence sites without a friendly defence (held, contested, or uncontested on our side), least travel per oil first: ground path
-	 * from base divided by the derricks the site covers.
+	 * from base divided by the derricks the site covers. Shared by MP posts and hardpoints.
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: friendly defences and enemy derricks within this many tiles count
@@ -1431,7 +1431,7 @@ class CommandCenter {
 				// debug(`aborted (${md.id}) @ (${md.x}, ${md.y}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
-				// Todo: unify the oil and defence records into one 'denied region' record (regionID resolves to an oil cluster / derrick ID)
+				// Todo: unify the oil and defence records into one 'denied region' record (regionID resolves to an oil cluster / defence site ID)
 				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_CLUSTER) {
 					abortedOilRegionIDs.push(md.regionID);
 				} else if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
@@ -1525,9 +1525,12 @@ class CommandCenter {
 			// As with oil capture: a site called off as too dangerous stays off the option list until its
 			// cooldown expires, so the trucks are not sent straight back into the threat which turned them away.
 			// The record was pruned above, so everything left in it is still cooling down.
-			const excludedDerrickIDs = [];
-			excludedDerrickIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
+			const excludedSiteIDs = [];
+			excludedSiteIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
+			const siteRadius = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
+			const isOpen = site => !excludedSiteIDs.includes(site.id) && !isThreatenedWithin(state, site.x, site.y, siteRadius);
+			const openSites = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, siteRadius).map(option => option.site).filter(isOpen);
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openSites, siteRadius);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 
