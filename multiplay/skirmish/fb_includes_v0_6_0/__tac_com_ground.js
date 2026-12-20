@@ -27,7 +27,7 @@ function returnForRepair(taskForceID) {
 
 	// WZ pathfinding makes units meeting head-on orbit each other instead of passing; a random 1-tile nudge now and then breaks the tie
 	const NUDGE_CHANCE = 1 / 8;
-	const NUDGE_OFFSETS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+	const NUDGE_OFFSETS = [[-2, -2], [0, -2], [2, -2], [-2, 0], [2, 0], [-2, 2], [0, 2], [2, 2]];
 
 	unitsToRepair.forEach(droid => {
 		if (Math.random() < NUDGE_CHANCE) {
