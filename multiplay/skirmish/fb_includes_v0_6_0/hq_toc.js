@@ -314,7 +314,7 @@ class TacticalOperationsCenter {
 				GROUND MISSIONS
 			*/
 			case MISSION_TYPE.RETURN_FOR_REPAIR:
-				md = groundForces.createReturnForRepairMission({missionType: missionType});
+				md = groundForces.createReturnForRepairMission({missionType: missionType, groupID: args[0]});
 				break;
 
 			/*
@@ -368,9 +368,11 @@ class TacticalOperationsCenter {
 
 		const md2 = this.createNewMission({missionType: MISSION_TYPE.HELP_CONSTRUCT, priority: MISSION_PRIORITY.LOW});
 		
-		const md3 = this.createNewMission({missionType: MISSION_TYPE.RETURN_FOR_REPAIR, priority: MISSION_PRIORITY.LOW});		
+		const md3 = this.createNewMission({missionType: MISSION_TYPE.RETURN_FOR_REPAIR, priority: MISSION_PRIORITY.LOW}, DIVISION.RETURNING_FOR_REPAIR);
 
-		state.activeMissions.push(md1, md2, md3);
+		const md4 = this.createNewMission({missionType: MISSION_TYPE.RETURN_FOR_REPAIR, priority: MISSION_PRIORITY.LOW}, DIVISION.MP_RETURNING_FOR_REPAIR);
+
+		state.activeMissions.push(md1, md2, md3, md4);
 	}
 
 	#debugPrintSpatialField(heatmap, name) {
@@ -928,6 +930,57 @@ class TacticalOperationsCenter {
 	}
 
 	/**
+	 * Gives an MP platoon a guard post, moving its location onto the post, or takes the post away with `null`.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {DefenceSiteObject | null} post
+	 * @returns {void}
+	 */
+	setMPPlatoonPost(state, platoonID, post) {
+		const platoon = state.mpPlatoons[platoonID];
+		platoon['post'] = post;
+		if (post !== null) {
+			platoon['location'] = {'x': post.x, 'y': post.y, 'z': MapTiles[post.y][post.x].height};
+		}
+	}
+
+	/**
+	 * This function writes `location` to `state.mpPlatoons[id].location`.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {PositionInfo} platoonLocation
+	 * @returns {void}
+	 */
+	setMPPlatoonLocation(state, platoonID, platoonLocation) {
+		state.mpPlatoons[platoonID]['location'] = platoonLocation;
+	}
+
+	/**
+	 * This function overwrites `state.mpPlatoons[id].casStrikeRequests` with new CAS strike requests.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {AirStrikeMissionRequest[]} newCasRequests
+	 */
+	setMPPlatoonCASStrikeRequests(state, platoonID, newCasRequests) {
+		state.mpPlatoons[platoonID]['casStrikeRequests'] = newCasRequests;
+	}
+
+	/**
+	 * Updates `mpPlatoon.nearbyTargets`.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {NearbyTargets} newNearbyTargets
+	 * @returns {void}
+	 */
+	addMPPlatoonTargets(state, platoonID, newNearbyTargets) {
+		const currPlatoonTargets = state.mpPlatoons[platoonID]['nearbyTargets'];
+
+		for (const [targetType, metadata] of Object.entries(newNearbyTargets)) {
+			currPlatoonTargets[targetType] = metadata;
+		}
+	}
+
+	/**
 	 * Returns the units belonging to a brigade.
 	 *
 	 * The reserve is the exception: it owns no group of its own, so its units are gathered from the category
@@ -1074,7 +1127,7 @@ class TacticalOperationsCenter {
      * @returns {number} new groupID
      */
     setNewDroidGroup(state, droid, factory = null) {
-		const SPECIAL_JOB_TYPES = [DIVISION.BASE_GUARD, ENGINEERING.BASE_BUILDER];
+		const SPECIAL_JOB_TYPES = [DIVISION.MP_RESERVE, ENGINEERING.BASE_BUILDER];
 		const hasDesignatedJob = job => factory != null && job.factory.id === factory.id && SPECIAL_JOB_TYPES.includes(job.type);
 		const DESIGNATED_JOB = state.activeProductionJobs.find(hasDesignatedJob);
 

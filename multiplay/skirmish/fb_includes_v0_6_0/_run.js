@@ -69,6 +69,8 @@ function scheduleCoreFunctions() {
 	if (state.WORKER_IDS['combat_runC2'][currWorkerID] !== -1) {
 		const combat_runC2 = () => hq.runCombatOperations(state);
 		fprof(combat_runC2);
+		const combat_runMP = () => hq.runMPOperations(state);
+		fprof(combat_runMP);
 		const combat_runAviation = () => hq.runAviationOperations(state);
 		fprof(combat_runAviation);
 	}
