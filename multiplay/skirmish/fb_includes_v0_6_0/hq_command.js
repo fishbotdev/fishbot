@@ -54,13 +54,13 @@ class CommandCenter {
 		// Ground targeting
 		this.BRIGADE_DESIGNATIONS = [DIVISION.FIRST_BCT];	// the BCTs in the field
 
-		// Total ground force budget, counted in brigades' worth of units (BCT + reserve).
+		// Total ground force budget, counted in brigades' worth of units (BCTs + reserve).
 		this.FORCE_BUDGET_BRIGADES = 2;
-		this.BASE_GUARD_SIZE = 4;					// units held at base, outside the force budget
-		this.guardAirSupportRequests = [];			// CAS strikes called in by posted guards this tick
-		this.guardPosts = [];						// the top unprotected oil defence sites we hold, then burning ones, refreshed once per intel update
+		this.BASE_GUARD_SIZE = 4;					
+		this.guardPosts = [];						
+		this.postedGuardIDs = new Map();			// sticky (avoids unnecessary reassignment)
+		this.guardAirSupportRequests = [];			
 		this.guardPostsUpdatedAt = -1;
-		this.postedGuardIDs = new Map();			// guard post -> the id of the guard holding it, kept while both remain
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
 			'MAX_HEAVY_CAVALRY': 6,
@@ -92,18 +92,21 @@ class CommandCenter {
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
-			GUARD_POST_COUNT: 3,					// the top unprotected oil defence sites we hold, then burning ones (least travel per oil first), each get one posted guard
-			REMOTE_GUARD_SECTORS: 3,				// the oil-richest of this many furthest oil sectors on our side gets the first guard post, held or not
-			BASE_GUARDS_KEPT: 1,					// guards never posted away from base; when short, the highest-priority posts are manned first
-			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
-			GUARD_POST_PRIORITY_RADIUS: 8,			// a posted guard attacks the closest ground unit, then structure (e.g. a bunker going up), this near its post before anything else
-			GUARD_POST_LEASH_RADIUS: 14,			// a posted guard beyond this is recalled, whatever it is doing
-			GUARD_POST_IDLE_RADIUS: 3,				// how far an idle posted guard may sit from its post
-			GUARD_POST_FORTIFIED_RADIUS: 6,			// a finished enemy defence this close to an oil site rules it out as a post
-			GUARD_AIR_SUPPORT_AIRCRAFT: 2,			// VTOLs a posted guard calls in on each armed enemy near its post; trucks are only chased off
-			BASE_GUARD_RADIUS: 30,					// a guard without a post attacks enemies within this many tiles of the base
+
+			GUARD_POST_COUNT: 3,					
+			REMOTE_GUARD_SECTORS: 3,				// high priority guard sectors
+			
+			BASE_GUARDS_KEPT: 1,					
+			BASE_GUARD_RADIUS: 30,					
 			BASE_GUARD_LEASH_RADIUS: 35,			// a base guard beyond this is recalled, whatever it is doing
 			BASE_GUARD_IDLE_RADIUS: 4,				// how far an idle base guard may sit from the base repair facility
+			
+			GUARD_POST_RADIUS: 12,					// a posted guard attacks enemies within this many tiles of its post
+			GUARD_POST_PRIORITY_RADIUS: 8,			// anything within this radius of the guard location gets prioritised
+			GUARD_POST_LEASH_RADIUS: 14,			
+			GUARD_POST_IDLE_RADIUS: 3,				
+			GUARD_POST_FORTIFIED_RADIUS: 6,			// closes a guard post or releases a guard from a guard post
+			GUARD_AIR_SUPPORT_AIRCRAFT: 2,			// number of vtols per strike used for guarding support
 		};
 
 		// Aviation parameters
