@@ -55,7 +55,7 @@ class CommandCenter {
 
 		// Ground targeting
 		this.BRIGADE_DESIGNATIONS = [DIVISION.FIRST_BCT];	// the BCTs in the field
-		this.MP_PLATOON_DESIGNATIONS = [DIVISION.MP_FIRST_PLATOON, DIVISION.MP_SECOND_PLATOON, DIVISION.MP_THIRD_PLATOON];	// one guard post each
+		this.MP_PLATOON_DESIGNATIONS = [DIVISION.MP_FIRST_PLATOON, DIVISION.MP_SECOND_PLATOON, DIVISION.MP_THIRD_PLATOON, DIVISION.MP_FOURTH_PLATOON, DIVISION.MP_FIFTH_PLATOON];	// one guard post each
 
 		// Total ground force budget, counted in brigades' worth of units (BCTs + reserve).
 		this.FORCE_BUDGET_BRIGADES = 2;
@@ -98,7 +98,7 @@ class CommandCenter {
 		// Military police parameters
 		/** @type {MPParameters} */
 		this.MP_PARAMETERS = {
-			MP_RESERVE_SIZE: 4,
+			MP_RESERVE_SIZE: 6,
 			MIN_MP_RESERVE: 1,						// platoons only take MPs beyond this many from the reserve, so the base keeps a guard
 			REMOTE_POST_SECTORS: 3,					// high priority guard sectors
 
@@ -1093,8 +1093,9 @@ class CommandCenter {
 			const gx = Math.floor(site.x / state.grid.cellSize);
 			const gy = Math.floor(site.y / state.grid.cellSize);
 			const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= baseGuardRadius ** 2;
-			const IS_HELD_BY_ENEMY = controlStability[gx][gy] <= -MAX_CONTROL;
-			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return undefined;
+			const IS_ENEMY_TERRITORY = controlStability[gx][gy] <= -MAX_CONTROL;
+			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
+			if (IS_GUARDED_BY_BASE_GUARDS || (IS_ENEMY_TERRITORY && !IS_HELD)) return undefined;
 
 			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
 			const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence);
@@ -1103,7 +1104,6 @@ class CommandCenter {
 
 			const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
 			const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
-			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
 			if (!IS_HELD && !IS_CONTESTED && !this.oilSitesOnOurSide.has(site.id)) return undefined;
 
 			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
@@ -1141,7 +1141,7 @@ class CommandCenter {
 
 	/**
 	 * Returns the guard posts in priority order, one per MP platoon: the remote post, then the unprotected oil defence sites we hold,
-	 * then burning ones, leaving out any the enemy has fortified.
+	 * then burning ones, then free oil on our side, leaving out any the enemy has fortified.
 	 * @param {worldState} state
 	 * @param {MPParameters} parameters
 	 * @returns {DefenceSiteObject[]}
@@ -1153,12 +1153,12 @@ class CommandCenter {
 		const isFinishedDefence = (t) => (t.flags & FINISHED_DEFENCE) === FINISHED_DEFENCE;
 		const isFortified = (site) => state.grid.enumRangeLazy(site.x, site.y, parameters.MP_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
 
-		// Guards expect little combat: oil we hold comes first, then burning oil; enemy derricks are left for raiders
+		// Guards expect little combat: oil we hold comes first, then burning oil, then free oil on our side; enemy derricks are left for raiders
 		const ranking = this.#rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
 		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
 		const remoteSite = this.#pickRemoteGuardSite(state, parameters.BASE_GUARD_RADIUS, parameters.REMOTE_POST_SECTORS);
 		const remotePost = ranking.filter(({site}) => site === remoteSite).map(({site}) => site);
-		const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
+		const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING, OIL_SITE_KIND.UNCONTESTED]
 			.flatMap(postKind => ranking.filter(({kind, site}) => kind === postKind && site !== remoteSite))
 			.map(({site}) => site);
 		return [...remotePost, ...oilPosts]
