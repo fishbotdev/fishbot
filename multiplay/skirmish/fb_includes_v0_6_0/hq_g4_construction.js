@@ -50,7 +50,7 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates one capture option per oil cluster with open derricks, nearest cluster (by ground path from base) first.
+	 * Generates one capture option per oil cluster with open derricks, least travel per oil first: ground path from base divided by the oils in its sector.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
 	 * @param {number} siteRadius
@@ -63,148 +63,38 @@ class armyEngineering {
 			structureData: STRUCTURES["Oil Derrick"],
 			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
 		});
+		const sectorOilsOf = new Map(state.poi.oilSectors.flatMap(sector => {
+			const oils = sector.clusters.reduce((count, cluster) => count + cluster.derricks.length, 0);
+			return sector.clusters.map(cluster => [cluster.id, oils]);
+		}));
 
-		const options = [];
+		const openClusters = [];
 		state.poi.oilClusters.forEach(cluster => {
 			if (excludedClusterIDs.includes(cluster.id)) return;
 
 			const capturableDerricks = cluster.derricks.filter(isCapturable);
 			if (capturableDerricks.length > 0) {
-				options.push(createOilClusterCaptureRequest(cluster.id, capturableDerricks));
+				const travelPerOil = cluster.derricks[0].pathStepsFromBase / sectorOilsOf.get(cluster.id);
+				openClusters.push({'id': cluster.id, 'derricks': capturableDerricks, 'travelPerOil': travelPerOil});
 			}
 		});
+		openClusters.sort((p, q) => p.travelPerOil - q.travelPerOil);
 
-		return options;
+		return openClusters.map(cluster => createOilClusterCaptureRequest(cluster.id, cluster.derricks));
 	}
 
 	/**
-	 * Generates options for constructing defenses near oil derricks.
-	 * @param {worldState} state
-	 * @param {(number | string)[]} excludedDerrickIDs derricks already covered by an active defence-build task, or cooling down after one was called off as dangerous
-	 * @param {number} siteRadius
+	 * Generates a hardpoint build option for each defence site, in the order given.
+	 * @param {DefenceSiteObject[]} sites
+	 * @param {number} siteRadius the danger test's radius
 	 * @returns {Array}
 	 */
-	generateOilDefenceConstructionOptions(state, excludedDerrickIDs, siteRadius) {
-		/*
-		Algorithm:
-		- Seed the derrick grouping with the excluded derricks, so an excluded derrick denies its whole cluster
-		- For each derrick in `state.poi.derricks`
-			. If grid cell previously processed (or excluded), continue
-			. Check static defence threat grid (continue if high threat), check unit defence threat grid (after five mins)
-			. Check grid ref for friendly defences in cell (continue if done)
-			. Check grid ref for other derricks in cell ( -- influences how many defences)
-			. Check owner ( -- influences offensive vs friendly oil; if other types of defences are needed) or if tileIsBurning 
-			. Build one defence per undefended location also 
-			. Handle special case of clustered derricks with unreachable enemy derricks (build hardpoint)
-		*/
-		const grid = state.grid.grid;
-		const derricks = state.poi.derricks;
-		const controlStability = state.fields.controlStability;
-
-		// Note: tiles with Oil Resources are treated as non-walkable, so we use the 'isReachable' lookup table instead.
-		const isReachable = state.mapData.isReachable;		
-
-		const MAX_CONTROL = 5;
-		const PROXIMITY_RADIUS = 9;
-
-		const makePrimaryDefence = (derrickObj) => this.translateIntoBuildRequest({
-			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
+	generateOilDefenceConstructionOptions(sites, siteRadius) {
+		return sites.map(site => this.translateIntoBuildRequest({
+			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
 			structureData: STRUCTURES["Assault Gun Hardpoint"],
-			payload: {id: derrickObj.id, x: derrickObj.x, y: derrickObj.y, radius: siteRadius}
-		});
-		const makeSecondaryDefence = (derrickObj) => this.translateIntoBuildRequest({
-			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
-			structureData: STRUCTURES["Assault Gun Hardpoint"],
-			payload: {id: derrickObj.id, x: derrickObj.x, y: derrickObj.y, radius: siteRadius}
-		});
-
-		let highPrioOil = [], normalPrioOil = [];
-
-		// An excluded derrick denies its whole cluster, not just its own tile: seeding the proximity grouping
-		// below with them means a site we were driven off does not simply reappear at the derrick next door.
-		let seenDerricks = derricks.filter(d => excludedDerrickIDs.includes(d.id));
-
-		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
-
-		for (let i=0; i<derricks.length; i++) {
-			const d = derricks[i];
-
-			if (!isReachable[d.x][d.y]) {		
-				continue;
-			}
-
-			// the following replicates the old 'sector' system grouping of derricks
-			let previouslySeen = false;
-			for (let j=seenDerricks.length-1; j>=0; j--) {
-				if (distSq(seenDerricks[j].x, d.x, seenDerricks[j].y, d.y) < PROXIMITY_RADIUS ** 2) {
-					previouslySeen = true;
-					break;
-				}
-			}
-			if (previouslySeen) {
-				// debug(`skipped ${d.id}: already seen, or excluded (active mission / cooling down)`);
-				continue;
-			}
-
-			seenDerricks.push(d);
-
-			if (isThreatenedWithin(state, d.x, d.y, siteRadius)) {
-				// debug(`skipped ${d.id}: enemy armed units or defences nearby`);
-				continue;
-			}
-
-			if (controlStability[d.gx][d.gy] <= -1 * MAX_CONTROL) {		// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
-				// debug(`skipped ${d.id}: (${d.gx}, ${d.gy}); control too large (${controlStability[d.gx][d.gy]})`);
-				continue;
-			}
-
-			// Intent: enumRange is used as this offers better granularity compared to directly accessing the grid
-			const nearby = state.grid.enumRangeLazy(d.x, d.y, PROXIMITY_RADIUS, true, true);
-			
-			let friendlyDefencesNearby = 0;
-			nearby['friendlyStructures'].forEach(obj => {
-				const flags = obj.flags;
-
-				if ((flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(flags & OBJ_FLAGS.ADA)) {
-					friendlyDefencesNearby++;
-				}
-			});
-
-			const enemyDerricksNearby = nearby['targetStructures'].filter(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR).length;
-
-			if (controlStability[d.gx][d.gy] >= 5 && enemyDerricksNearby === 0) {		// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
-				// debug(`skipped ${d.id}: (${d.gx}, ${d.gy}); control too large (${controlStability[d.gx][d.gy]})`);
-				continue;
-			}
-
-			const isHighPriority = grid[d.gx][d.gy].derricks.length >= 4;
-			if (isHighPriority) {
-				// Has a special case of defences === 1 -> can build secondary defence
-				if (friendlyDefencesNearby === 0) {
-					highPrioOil.push(makePrimaryDefence(d));			
-				} else if (friendlyDefencesNearby === 1) {
-					const specialContestedDerrick = (enemyDerricksNearby > 0 && friendlyDefencesNearby === 1);
-					if (specialContestedDerrick) {
-						normalPrioOil.push(makeSecondaryDefence(d));
-					}
-				}
-				continue;
-			}
-
-			if (friendlyDefencesNearby > 0) {
-				// debug(`skipped ${d.id}: friendlyDefencesNearby`);
-				continue;
-			}
-			
-			const regularContestedDerrick = tileIsBurning(d.x, d.y) || (enemyDerricksNearby > 0 && friendlyDefencesNearby === 0);		
-			if (regularContestedDerrick) {
-				highPrioOil.push(makePrimaryDefence(d));
-			} else {
-				normalPrioOil.push(makePrimaryDefence(d));
-			}
-		}
-
-		return [...highPrioOil, ...normalPrioOil];
+			payload: {id: site.id, x: site.x, y: site.y, fallback: {x: site.centre.x, y: site.centre.y}, radius: siteRadius}
+		}));
 	}
 
 	/**
@@ -781,20 +671,20 @@ class armyEngineering {
 
 	/**
 	 * Creates a task to build one defensive structure near a specified location.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, x, y, radius}`: the derrick to defend and the danger radius a picked truck must be clear of.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, x, y, fallback, radius}`: the defence site, where to build, the site's
+	 * centre derrick (tried if nothing can be built near `x`, `y`), and the danger radius a picked truck must be clear of.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildNearbyDefenceTask({missionType, buildTask, tickUID}) {
 		const cellSize = state.grid.cellSize;
 
-		const currDerrick = buildTask.payload;
-		const derrickID = currDerrick.id;
-		const x = currDerrick.x;
-		const y = currDerrick.y;
+		const site = buildTask.payload;
+		const x = site.x;
+		const y = site.y;
 
 		const MINIMUM_TRUCKS = 2;
 		
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !isThreatenedWithin(state, truck.x, truck.y, currDerrick.radius));
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !isThreatenedWithin(state, truck.x, truck.y, site.radius));
 		if (engineeringReserve.length < MINIMUM_TRUCKS) {
 			return undefined;
 		}
@@ -810,13 +700,16 @@ class armyEngineering {
 
 		let preferredLoc = pickStructLocation3(buildTask.structureID, x, y);
 		if (preferredLoc === undefined) {
+			preferredLoc = pickStructLocation3(buildTask.structureID, site.fallback.x, site.fallback.y);
+		}
+		if (preferredLoc === undefined) {
 			warn(`createBuildNearbyDefenceTask / pickStructLocation3(): could not find a valid location near (${x}, ${y}).`);
 			return undefined;
 		}
 
 		// Create mission details
 		const id = gameTime + "_CONSTRUCT_NEARBY_DEFENCE_" + tickUID;
-		const regionID = derrickID;			
+		const regionID = site.id;
 		const gx = Math.floor(preferredLoc.x / cellSize);
 		const gy = Math.floor(preferredLoc.y / cellSize);
 		

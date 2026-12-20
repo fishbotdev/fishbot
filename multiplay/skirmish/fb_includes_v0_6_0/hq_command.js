@@ -305,10 +305,12 @@ class CommandCenter {
 			CONSTRUCTION PARAMETERS
 		*/
 
+		const INITIAL_TRUCK_RUSH_PERIOD = gameTime < 90000;
+
 		// Concurrency
 		const MAX_PARALLEL_BASE_BUILD_TASKS = 1;
 		const MAX_PARALLEL_OIL_CAP_TASKS = 4;
-		const MAX_PARALLEL_DEFENCE_BUILD_TASKS = (gameTime < 180000) ? 1 : 2;		// hack; tuned for Gamma
+		const MAX_PARALLEL_DEFENCE_BUILD_TASKS = INITIAL_TRUCK_RUSH_PERIOD ? 1 : 2;		
 		const MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS = 1;
 
 		this.CONSTRUCTION_PARAMETERS.MAX_PARALLEL_BASE_BUILD_TASKS = MAX_PARALLEL_BASE_BUILD_TASKS;
@@ -401,8 +403,6 @@ class CommandCenter {
 		const ARMY_CAN_SPARE_TRUCK = SUFFICIENT_LAND_VEHICLES;
 		const TRUCK_DEFICIT = TRUCK_SOFT_LIMIT - MY_TRUCK_COUNT;
 		const MAX_TRUCKS_THIS_TICK = this.hasReachedTruckCapOnce ? 1 : TRUCK_DEFICIT;
-
-		const INITIAL_TRUCK_RUSH_PERIOD = gameTime < 90000;
 
 		const SHOULD_PRODUCE_TRUCK_VEHICLES = !HIT_TRUCK_LIMIT && (ARMY_CAN_SPARE_TRUCK || INITIAL_TRUCK_RUSH_PERIOD);
 		const SHOULD_PRODUCE_TRUCK_CYBORGS = !HIT_TRUCK_LIMIT && CYBORG_CONSTRUCTOR_AVAILABLE && !INITIAL_TRUCK_RUSH_PERIOD && (!ARMY_CAN_SPARE_TRUCK);
@@ -1070,7 +1070,7 @@ class CommandCenter {
 
 	/**
 	 * Ranks the oil defence sites without a friendly defence (held, contested, or uncontested on our side), least travel per oil first: ground path
-	 * from base divided by the derricks the site covers.
+	 * from base divided by the derricks the site covers. Shared by MP posts (units) and hardpoints (structures).
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: friendly defences and enemy derricks within this many tiles count
@@ -1431,7 +1431,6 @@ class CommandCenter {
 				// debug(`aborted (${md.id}) @ (${md.x}, ${md.y}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
-				// Todo: unify the oil and defence records into one 'denied region' record (regionID resolves to an oil cluster / derrick ID)
 				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_CLUSTER) {
 					abortedOilRegionIDs.push(md.regionID);
 				} else if (md.missionType === MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE) {
@@ -1525,9 +1524,15 @@ class CommandCenter {
 			// As with oil capture: a site called off as too dangerous stays off the option list until its
 			// cooldown expires, so the trucks are not sent straight back into the threat which turned them away.
 			// The record was pruned above, so everything left in it is still cooling down.
-			const excludedDerrickIDs = [];
-			excludedDerrickIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(state, excludedDerrickIDs, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
+			const excludedSiteIDs = [];
+			excludedSiteIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
+			
+			const DANGER_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
+			const isOpen = (site) => !excludedSiteIDs.includes(site.id) && !isThreatenedWithin(state, site.x, site.y, DANGER_RADIUS);
+
+			const openSites = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, DANGER_RADIUS).map(option => option.site).filter(isOpen);
+			
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openSites, DANGER_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 
