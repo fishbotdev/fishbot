@@ -1093,8 +1093,9 @@ class CommandCenter {
 			const gx = Math.floor(site.x / state.grid.cellSize);
 			const gy = Math.floor(site.y / state.grid.cellSize);
 			const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= baseGuardRadius ** 2;
-			const IS_HELD_BY_ENEMY = controlStability[gx][gy] <= -MAX_CONTROL;
-			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return undefined;
+			const IS_ENEMY_TERRITORY = controlStability[gx][gy] <= -MAX_CONTROL;
+			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
+			if (IS_GUARDED_BY_BASE_GUARDS || (IS_ENEMY_TERRITORY && !IS_HELD)) return undefined;
 
 			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
 			const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence);
@@ -1103,7 +1104,6 @@ class CommandCenter {
 
 			const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
 			const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
-			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
 			if (!IS_HELD && !IS_CONTESTED && !this.oilSitesOnOurSide.has(site.id)) return undefined;
 
 			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
