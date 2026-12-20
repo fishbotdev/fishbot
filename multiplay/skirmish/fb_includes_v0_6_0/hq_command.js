@@ -1366,7 +1366,6 @@ class CommandCenter {
 			return;
 		}
 
-		clearAllTileHighlights();
 		this.BRIGADE_DESIGNATIONS.forEach(brigadeID => {
 
 			const brigadeLocation = state.brigades[brigadeID]['location'];
@@ -1918,6 +1917,7 @@ class CommandCenter {
 	 * @param {worldState} state 
 	 */
 	runMissionManager(state) {
+		clearAllTileHighlights();
 		this.toc.manageMissions(state);
 	}
 }
