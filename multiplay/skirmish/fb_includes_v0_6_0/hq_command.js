@@ -59,10 +59,10 @@ class CommandCenter {
 
 		// Total ground force budget, counted in brigades' worth of units (BCTs + reserve).
 		this.FORCE_BUDGET_BRIGADES = 2;
-		this.guardPosts = [];						
-		this.postedGuardIDs = new Map();			// sticky (avoids unnecessary reassignment)
+		/** @type {DefenceSiteObject[]} */
+		this.mpPosts = [];							// the guard posts in priority order, one per MP platoon
+		this.mpPostsUpdatedAt = -1;
 		this.guardAirSupportRequests = [];			
-		this.guardPostsUpdatedAt = -1;
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
 			'MAX_HEAVY_CAVALRY': 6,
@@ -521,6 +521,21 @@ class CommandCenter {
 
 					const nearbyTargets = intelligence.getTargetClassesInRadius(state, brigadeLocation, this.TARGET_SEARCH_RADIUS);
 					this.toc.addBrigadeTargets(state, brigadeID, nearbyTargets);
+				});
+
+				// Update location(s) & target(s) of the military police
+				[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
+					const IS_MP_RESERVE = platoonID === DIVISION.MP_RESERVE;
+					if (IS_MP_RESERVE) {
+						this.toc.setMPPlatoonLocation(state, platoonID, this.#findBaseGuardAnchor(state));
+					}
+					const platoon = state.mpPlatoons[platoonID];
+					const HAS_NOTHING_TO_GUARD = !IS_MP_RESERVE && platoon.post === null;
+					if (HAS_NOTHING_TO_GUARD) {
+						return;
+					}
+					const nearbyTargets = intelligence.getTargetClassesInRadius(state, platoon.location, this.#getMPRanges(platoonID, this.MP_PARAMETERS).targetRadius);
+					this.toc.addMPPlatoonTargets(state, platoonID, nearbyTargets);
 				});
 				break;
 
@@ -1120,16 +1135,135 @@ class CommandCenter {
 	}
 
 	/**
-	 * Puts one guard on each unfortified guard post. Remaining guards sit at the base. 
+	 * Returns the guard posts in priority order, one per MP platoon: the remote post, then the unprotected oil defence sites we hold,
+	 * then burning ones, leaving out any the enemy has fortified.
 	 * @param {worldState} state
 	 * @param {MPParameters} parameters
+	 * @returns {DefenceSiteObject[]}
 	 */
-	#manGuardPosts(state, parameters) {
-		const isReachable = state.mapData.isReachable;
+	#chooseMPPosts(state, parameters) {
 		const FINISHED_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 
 		/** @param {FbObject} t */
 		const isFinishedDefence = (t) => (t.flags & FINISHED_DEFENCE) === FINISHED_DEFENCE;
+		const isFortified = (site) => state.grid.enumRangeLazy(site.x, site.y, parameters.MP_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
+
+		// Guards expect little combat: oil we hold comes first, then burning oil; enemy derricks are left for raiders
+		const ranking = this.#rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
+		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
+		const remoteSite = this.#pickRemoteGuardSite(state, parameters.BASE_GUARD_RADIUS, parameters.REMOTE_POST_SECTORS);
+		const remotePost = ranking.filter(({site}) => site === remoteSite).map(({site}) => site);
+		const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
+			.flatMap(postKind => ranking.filter(({kind, site}) => kind === postKind && site !== remoteSite))
+			.map(({site}) => site);
+		return [...remotePost, ...oilPosts]
+			.filter(site => !isFortified(site))
+			.slice(0, this.MP_PLATOON_DESIGNATIONS.length);
+	}
+
+	/**
+	 * A platoon keeps its post while the post is still listed. A dropped post sends the platoon's MPs back to the reserve, and new posts go to the lowest-numbered free platoons.
+	 * @param {worldState} state
+	 * @param {DefenceSiteObject[]} posts
+	 */
+	#assignMPPosts(state, posts) {
+		const keptPosts = [];
+		const freePlatoonIDs = [];
+		this.MP_PLATOON_DESIGNATIONS.forEach(platoonID => {
+			const post = state.mpPlatoons[platoonID].post;
+			const KEEPS_ITS_POST = post !== null && posts.includes(post);
+			if (KEEPS_ITS_POST) {
+				keptPosts.push(post);
+				return;
+			}
+			this.toc.assignUnitsToBrigade(state, state.g.enumGroup(platoonID), platoonID, DIVISION.MP_RESERVE);
+			this.toc.setMPPlatoonPost(state, platoonID, null);
+			freePlatoonIDs.push(platoonID);
+		});
+
+		posts.filter(post => !keptPosts.includes(post)).forEach((post, i) => this.toc.setMPPlatoonPost(state, freePlatoonIDs[i], post));
+	}
+
+	/**
+	 * Mans the top guard posts the MPs can hold while `MIN_MP_RESERVE` stay at base: each unmanned post takes the reserve MP closest to it.
+	 * A platoon whose post falls beyond what the MPs can hold sends its MPs back to the reserve.
+	 * @param {worldState} state
+	 * @param {MPParameters} parameters
+	 */
+	#resupplyMPPlatoons(state, parameters) {
+		const openPosts = this.mpPosts.slice(0, Math.max(0, this.#countMPs(state) - parameters.MIN_MP_RESERVE));
+		const postOf = (platoonID) => state.mpPlatoons[platoonID].post;
+
+		this.MP_PLATOON_DESIGNATIONS.filter(platoonID => postOf(platoonID) !== null && !openPosts.includes(postOf(platoonID))).forEach(platoonID => {
+			this.toc.assignUnitsToBrigade(state, state.g.enumGroup(platoonID), platoonID, DIVISION.MP_RESERVE);
+		});
+
+		const reserve = state.g.enumGroup(DIVISION.MP_RESERVE);
+		const unmannedPlatoonIDs = this.MP_PLATOON_DESIGNATIONS.filter(platoonID => openPosts.includes(postOf(platoonID)) && state.g.groupSize(platoonID) === 0);
+
+		const pairs = [];
+		unmannedPlatoonIDs.forEach(platoonID => {
+			const post = postOf(platoonID);
+			reserve.forEach(mp => pairs.push({'platoonID': platoonID, 'mp': mp, 'distSq': distSq(mp.x, post.x, mp.y, post.y)}));
+		});
+		pairs.sort((a, b) => a.distSq - b.distSq);
+
+		const assigned = new Set();
+		pairs.forEach(({platoonID, mp}) => {
+			if (assigned.has(platoonID) || assigned.has(mp)) {
+				return;
+			}
+			assigned.add(platoonID).add(mp);
+			this.toc.assignUnitsToBrigade(state, [mp], DIVISION.MP_RESERVE, platoonID);
+		});
+	}
+
+	/**
+	 * Returns the radii an MP platoon works within: a platoon holds its post closely, the MP reserve guards the whole base.
+	 * @param {number} platoonID
+	 * @param {MPParameters} parameters
+	 * @returns {{targetRadius: number, leashRadius: number, idleRadius: number}}
+	 */
+	#getMPRanges(platoonID, parameters) {
+		if (platoonID === DIVISION.MP_RESERVE) {
+			return {'targetRadius': parameters.BASE_GUARD_RADIUS, 'leashRadius': parameters.BASE_GUARD_LEASH_RADIUS, 'idleRadius': parameters.BASE_GUARD_IDLE_RADIUS};
+		}
+		return {'targetRadius': parameters.MP_POST_RADIUS, 'leashRadius': parameters.MP_POST_LEASH_RADIUS, 'idleRadius': parameters.MP_POST_IDLE_RADIUS};
+	}
+
+	/**
+	 * Returns where the MP reserve waits: the base repair facility if there is one, else the base.
+	 * @param {worldState} state
+	 * @returns {PositionInfo}
+	 */
+	#findBaseGuardAnchor(state) {
+		// Remote repair centres are never built within 14 tiles of base, so a facility this close is the base one.
+		const bx = baseLocation.x, by = baseLocation.y;
+		const baseRepairFacility = state.playerInfo[me]["repairFacilityFbObjects"].find(f => distSq(f.x, bx, f.y, by) <= 14 ** 2);
+		const anchor = baseRepairFacility ?? baseLocation;
+		return {'x': anchor.x, 'y': anchor.y, 'z': MapTiles[anchor.y][anchor.x].height};
+	}
+
+	/**
+	 * Returns an MP platoon's direct fire target: the closest ground unit within `MP_POST_PRIORITY_RADIUS` of its location, then the closest
+	 * structure that cannot hurt it there, then the same beyond, out to the platoon's target radius. Finished defences other than AA are left alone.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {MPParameters} parameters
+	 * @returns {{directFireTarget: DroidObject | StructureObject | null}}
+	 */
+	#prioritiseMPTargets(state, platoonID, parameters) {
+		const isReachable = state.mapData.isReachable;
+		const platoon = state.mpPlatoons[platoonID];
+		const location = platoon.location;
+		const ranges = this.#getMPRanges(platoonID, parameters);
+		const FINISHED_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+
+		/** @param {FbObject} t */
+		const isHarmlessToGuards = (t) => (t.flags & FINISHED_DEFENCE) !== FINISHED_DEFENCE || (t.flags & OBJ_FLAGS.ADA);
+		const distSqToLocation = (t) => distSq(t.x, location.x, t.y, location.y);
+		const isWithin = (radius) => (t) => distSqToLocation(t) <= radius ** 2;
+		const byDistance = (a, b) => distSqToLocation(a) - distSqToLocation(b);
 
 		/** @param {FbObject[]} candidates */
 		const findFirstReachable = (candidates) => {
@@ -1140,25 +1274,34 @@ class CommandCenter {
 			return null;
 		};
 
-		const findTarget = (x, y, radius) => {
-			const nearby = state.grid.enumRangeLazy(x, y, radius, true, false);
-			const groundUnits = nearby['targetUnits'].filter(t => !(t.flags & OBJ_FLAGS.AVIATION));
-			const softStructures = nearby['targetStructures'].filter(t => !isFinishedDefence(t));
-			return findFirstReachable(groundUnits) ?? findFirstReachable(softStructures);
-		};
+		const targets = Object.entries(platoon.nearbyTargets)
+			.filter(([targetClass]) => targetClass !== 'enemyAviation')
+			.flatMap(([, targetList]) => targetList)
+			.filter(isWithin(ranges.targetRadius));
+		const groundUnits = targets.filter(t => t.type === DROID).sort(byDistance);
+		const softStructures = targets.filter(t => t.type === STRUCTURE && isHarmlessToGuards(t)).sort(byDistance);
 
-		const findPostTarget = (post) => {
-			const nearby = state.grid.enumRangeLazy(post.x, post.y, parameters.MP_POST_RADIUS, true, false);
-			const distSqToPost = t => distSq(t.x, post.x, t.y, post.y);
-			const isWithin = radius => t => distSqToPost(t) <= radius ** 2;
-			const byDistance = (a, b) => distSqToPost(a) - distSqToPost(b);
-			const groundUnits = nearby['targetUnits'].filter(t => !(t.flags & OBJ_FLAGS.AVIATION)).sort(byDistance);
-			const softStructures = nearby['targetStructures'].filter(t => !isFinishedDefence(t)).sort(byDistance);
-			return findFirstReachable(groundUnits.filter(isWithin(parameters.MP_POST_PRIORITY_RADIUS)))
-				?? findFirstReachable(softStructures.filter(isWithin(parameters.MP_POST_PRIORITY_RADIUS)))
-				?? findFirstReachable(groundUnits)
-				?? findFirstReachable(softStructures);
-		};
+		const directFireTarget = findFirstReachable(groundUnits.filter(isWithin(parameters.MP_POST_PRIORITY_RADIUS)))
+			?? findFirstReachable(softStructures.filter(isWithin(parameters.MP_POST_PRIORITY_RADIUS)))
+			?? findFirstReachable(groundUnits)
+			?? findFirstReachable(softStructures);
+		return {'directFireTarget': directFireTarget};
+	}
+
+	/**
+	 * Directs the military police: assigns the guard posts to platoons, then has every manned platoon, and the MP reserve at the base,
+	 * attack its target or hold its ground.
+	 * @param {worldState} state
+	 */
+	runMPOperations(state) {
+		const parameters = this.MP_PARAMETERS;
+
+		const POSTS_ARE_STALE = state.grid.lastUpdatedAt !== this.mpPostsUpdatedAt;
+		if (POSTS_ARE_STALE) {
+			this.mpPostsUpdatedAt = state.grid.lastUpdatedAt;
+			this.mpPosts = this.#chooseMPPosts(state, parameters);
+			this.#assignMPPosts(state, this.mpPosts);
+		}
 
 		const ARMED_LAND_UNIT = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
 		/** @param {FbObject} t */
@@ -1172,62 +1315,21 @@ class CommandCenter {
 				this.guardAirSupportRequests.push(aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.MP_CAS_AIRCRAFT));
 			});
 		};
-
-		const isFortified = (site) => state.grid.enumRangeLazy(site.x, site.y, parameters.MP_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
-		if (state.grid.lastUpdatedAt !== this.guardPostsUpdatedAt) {
-			this.guardPostsUpdatedAt = state.grid.lastUpdatedAt;
-			// Guards expect little combat: oil we hold comes first, then burning oil; enemy derricks are left for raiders
-			const ranking = this.#rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
-			// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
-			const remoteSite = this.#pickRemoteGuardSite(state, parameters.BASE_GUARD_RADIUS, parameters.REMOTE_POST_SECTORS);
-			const remotePost = ranking.filter(({site}) => site === remoteSite).map(({site}) => site);
-			const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
-				.flatMap(postKind => ranking.filter(({kind, site}) => kind === postKind && site !== remoteSite))
-				.map(({site}) => site);
-			this.guardPosts = [...remotePost, ...oilPosts]
-				.filter(site => !isFortified(site))
-				.slice(0, this.MP_PLATOON_DESIGNATIONS.length);
-		}
-
-		const guards = state.g.enumGroup(DIVISION.MP_RESERVE);
-		const openPosts = this.guardPosts.slice(0, Math.max(0, guards.length - parameters.MIN_MP_RESERVE));
 		this.guardAirSupportRequests = [];
 
-		const pairs = [];
-		openPosts.forEach(post => {
-			const keptGuard = guards.find(guard => guard.id === this.postedGuardIDs.get(post));
-			if (keptGuard !== undefined) {
-				pairs.push({'post': post, 'guard': keptGuard, 'distSq': -1});
+		[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
+			const units = state.g.enumGroup(platoonID);
+			if (units.length === 0) {
 				return;
 			}
-			guards.forEach(guard => pairs.push({'post': post, 'guard': guard, 'distSq': distSq(guard.x, post.x, guard.y, post.y)}));
-		});
-		pairs.sort((a, b) => a.distSq - b.distSq);
-		this.postedGuardIDs = new Map();
-
-		const manned = new Set();
-		pairs.forEach(({post, guard}) => {
-			if (manned.has(post) || manned.has(guard)) {
-				return;
+			const platoon = state.mpPlatoons[platoonID];
+			const ranges = this.#getMPRanges(platoonID, parameters);
+			const groundTargets = this.#prioritiseMPTargets(state, platoonID, parameters);
+			guardLocation(units, platoon.location.x, platoon.location.y, groundTargets['directFireTarget'], ranges.leashRadius, ranges.idleRadius);
+			if (platoon.post !== null) {
+				callAirSupport(platoon.post);
 			}
-			manned.add(post).add(guard);
-			this.postedGuardIDs.set(post, guard.id);
-			const target = findPostTarget(post);
-			guardLocation([guard], post.x, post.y, target, parameters.MP_POST_LEASH_RADIUS, parameters.MP_POST_IDLE_RADIUS);
-			callAirSupport(post);
 		});
-
-		const unpostedGuards = guards.filter(guard => !manned.has(guard));
-		if (unpostedGuards.length === 0) {
-			return;
-		}
-
-		// Remote repair centres are never built within 14 tiles of base, so a facility this close is the base one.
-		const bx = baseLocation.x, by = baseLocation.y;
-		const baseRepairFacility = state.playerInfo[me]["repairFacilityFbObjects"].find(f => distSq(f.x, bx, f.y, by) <= 14 ** 2);
-		const anchor = baseRepairFacility ?? baseLocation;
-		const target = findTarget(bx, by, parameters.BASE_GUARD_RADIUS);
-		guardLocation(unpostedGuards, anchor.x, anchor.y, target, parameters.BASE_GUARD_LEASH_RADIUS, parameters.BASE_GUARD_IDLE_RADIUS);
 	}
 
 	/**
@@ -1235,8 +1337,6 @@ class CommandCenter {
 	 * @param {worldState} state 
 	 */
 	runCombatOperations(state) {
-
-		this.#manGuardPosts(state, this.MP_PARAMETERS);
 
 		const READY_TO_ATTACK = groundForces.isReadyToAttack(state);
 		if (!READY_TO_ATTACK) {
@@ -1536,6 +1636,8 @@ class CommandCenter {
 		[...this.BRIGADE_DESIGNATIONS, DIVISION.BCT_RESERVE].forEach(brigadeID => {
 			this.toc.updateBrigadeSupplyStatus(state, brigadeID, this.PRODUCTION_RESUPPLY_PARAMETERS);
 		});
+
+		this.#resupplyMPPlatoons(state, this.MP_PARAMETERS);
 	}
 
 	/**

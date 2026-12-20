@@ -928,6 +928,47 @@ class TacticalOperationsCenter {
 	}
 
 	/**
+	 * Gives an MP platoon a guard post, moving its location onto the post, or takes the post away with `null`.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {DefenceSiteObject | null} post
+	 * @returns {void}
+	 */
+	setMPPlatoonPost(state, platoonID, post) {
+		const platoon = state.mpPlatoons[platoonID];
+		platoon['post'] = post;
+		if (post !== null) {
+			platoon['location'] = {'x': post.x, 'y': post.y, 'z': MapTiles[post.y][post.x].height};
+		}
+	}
+
+	/**
+	 * This function writes `location` to `state.mpPlatoons[id].location`.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {PositionInfo} platoonLocation
+	 * @returns {void}
+	 */
+	setMPPlatoonLocation(state, platoonID, platoonLocation) {
+		state.mpPlatoons[platoonID]['location'] = platoonLocation;
+	}
+
+	/**
+	 * Updates `mpPlatoon.nearbyTargets`.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {NearbyTargets} newNearbyTargets
+	 * @returns {void}
+	 */
+	addMPPlatoonTargets(state, platoonID, newNearbyTargets) {
+		const currPlatoonTargets = state.mpPlatoons[platoonID]['nearbyTargets'];
+
+		for (const [targetType, metadata] of Object.entries(newNearbyTargets)) {
+			currPlatoonTargets[targetType] = metadata;
+		}
+	}
+
+	/**
 	 * Returns the units belonging to a brigade.
 	 *
 	 * The reserve is the exception: it owns no group of its own, so its units are gathered from the category
