@@ -469,10 +469,10 @@ function produceInfantry(factory) {
 }
 
 /**
- * Produces a base guard cyborg.
+ * Produces a military police cyborg.
  * @param {StructureObject} factory
  */
-function produceBaseGuard(factory) {
+function produceMP(factory) {
 
 	// Arrange in ascending order of technological sophistication
 	const baseGuardCyborgs = [

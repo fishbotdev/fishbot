@@ -1792,7 +1792,7 @@ class CommandCenter {
 			}
 
 			// Falls through to infantry if the guard unit cannot be built, so the guard never idles the factory.
-			if (SHOULD_PRODUCE_MP && mpsQueued < MP_UNIT_SOFT_LIMIT && produceBaseGuard(f)) {
+			if (SHOULD_PRODUCE_MP && mpsQueued < MP_UNIT_SOFT_LIMIT && produceMP(f)) {
 				if (DEBUG_PRODUCTION) deb(`produced MP`);
 				this.toc.addToActiveProductionJobs(state, {'factory': f, 'type': DIVISION.MP_RESERVE});
 				mpsQueued += 1;
