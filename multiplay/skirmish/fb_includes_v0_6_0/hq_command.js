@@ -98,7 +98,7 @@ class CommandCenter {
 		// Military police parameters
 		/** @type {MPParameters} */
 		this.MP_PARAMETERS = {
-			MP_RESERVE_SIZE: 8,
+			MP_RESERVE_SIZE: 6,
 			MIN_MP_RESERVE: 1,						// platoons only take MPs beyond this many from the reserve, so the base keeps a guard
 			REMOTE_POST_SECTORS: 3,					// high priority guard sectors
 
