@@ -20,3 +20,25 @@ After providing it example maps from the official WZ2100 GitHub, I was also impr
 During v0.5.3 development, I also asked Claude to implement some telemetry: the final goal being to Ralph-Wiggum-loop and autonomously implement behavioural improvements. Ultimately, I put this effort aside after realising that FishBot (as it stood in v0.5.3) did not have enough behaviour parameterised to allow for parameter (number) tuning, so Claude would have gone in circles changing the *code* instead, which almost certainly would have broken something fundamental (as well as being an inefficient use of tokens). In hindsight - if bot's performance could be tuned numerically, a standard PSO (or alternative) algorithm would have been more appropriate than AI, as PSO does not use tokens. From this failure, I learned that finding the correct metrics (those most strongly correlated with win rate) is another fundamental strategic gap to fill.
 
 I also tried using Claude to brainstorm / rapid-fire generate code to quickly test ideas. Still under evaluation, but I believe that a few of the big improvements in this version were discovered using this approach. I believe using the AI in this way allows faster traversal of the search space of possible solutions.
+
+## Fishbot v0.6.0 - Workflows
+This version of Fishbot involved the refinement of the base workflow:
+1. DFS to find what works; this involves this development cycle:
+
+    1. Hand analysis of strategic / functional deficiencies of the bot & prioritisation of what is important and what is not (PM-esque work) 
+    2. `mattpocock:grill-me` to flesh the ideas out & discover features which will address the open issues
+    3. AI-implemented feature with telemetry on an experimental branch
+    4. Hand-testing to identify edge-cases and deficiencies
+    5. Explaining behavioural deficiencies observed during hand-testing & feeding in multiple telemetry logs
+    6. Iterating with AI to find a workable solution to open issues.
+    7. When happy, large scale automated testing to identify weak maps & spawns. 
+    8. Repeat steps 1 to 7 until satisfied with user-facing functionality.
+
+2. Work with AI to back out and organise the commit history into unique changes e.g.
+    1. Bug fixes independently cherry-pickable onto main.
+    2. Prerequisite, standalone features
+    3. Any remaining features
+   
+    each of which generates a PR. 
+
+3. The PRs are then reviewed individually & squashed into a reordered linear history on top of `dev`.
