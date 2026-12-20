@@ -25,17 +25,17 @@ function returnForRepair(taskForceID) {
 	
 	const HAVE_REPAIR = state.playerInfo[me]["numRepairFacilities"] > 0;
 
-	// WZ pathfinding makes units meeting head-on orbit each other instead of passing; a random 2-tile nudge when another droid is close breaks the tie
-	const NEARBY_DROID_RADIUS = 2;
-	const NUDGE_CHANCE = 1 / 5;
-	const NUDGE_OFFSETS = [[-2, -2], [0, -2], [2, -2], [-2, 0], [2, 0], [-2, 2], [0, 2], [2, 2]];
+	// WZ pathfinding occasionally causes units to "shuffle" rather than passing; 
+	// a random nudge when another droid is close breaks the tie. 
+	// The random nudge also refreshes the pathfinding on the next RTR call.
+	const NUDGE_OFFSETS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+	const NUDGE_CHANCE = 1 / 6;
 
 	unitsToRepair.forEach(droid => {
-		const IS_NEXT_TO_ANOTHER_DROID = enumRange(droid.x, droid.y, NEARBY_DROID_RADIUS).some(obj => obj.type === DROID && obj.id !== droid.id);
+		const IS_NEXT_TO_ANOTHER_DROID = enumRange(droid.x, droid.y, 2).some(obj => obj.type === DROID && obj.id !== droid.id);
 		if (IS_NEXT_TO_ANOTHER_DROID && Math.random() < NUDGE_CHANCE) {
 			const [dx, dy] = NUDGE_OFFSETS[Math.floor(Math.random() * NUDGE_OFFSETS.length)];
 			orderDroidLoc(droid, DORDER_MOVE, clampValue(droid.x + dx, 0, mapWidth - 1), clampValue(droid.y + dy, 0, mapHeight - 1));
-			highlightTiles(droid.x - 1, droid.y - 1, droid.x + 2, droid.y + 2);
 		} else if (HAVE_REPAIR) {
 			orderDroid(droid, DORDER_RTR);
 		} else {
