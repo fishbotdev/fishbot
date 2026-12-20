@@ -1336,11 +1336,9 @@ class CommandCenter {
 
 		const POSTS_ARE_STALE = state.grid.lastUpdatedAt !== this.mpPostsUpdatedAt;
 		if (POSTS_ARE_STALE) {
-			const previousPosts = this.mpPosts;
 			this.mpPostsUpdatedAt = state.grid.lastUpdatedAt;
 			this.mpPosts = this.#chooseMPPosts(state, parameters);
 			this.#assignMPPosts(state, this.mpPosts);
-			this.#logMPPosts(state, previousPosts, parameters);
 		}
 
 		[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
@@ -1354,127 +1352,7 @@ class CommandCenter {
 			const mpTargets = this.#prioritiseMPTargets(state, platoonID, parameters);
 			this.toc.setMPPlatoonCASStrikeRequests(state, platoonID, mpTargets['casTargets']);
 			guardLocation(units, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, ranges.idleRadius);
-			this.#logMPPlatoon(state, platoonID, units, mpTargets, ranges, parameters);
 		});
-		this.#logMPSummary(state);
-	}
-
-	/**
-	 * Telemetry: the label a platoon's GUARDTEL lines carry, e.g. "P1 post (47, 14)" or "base".
-	 * @param {worldState} state
-	 * @param {number} platoonID
-	 * @returns {string}
-	 */
-	#mpLabel(state, platoonID) {
-		const post = state.mpPlatoons[platoonID].post;
-		return (platoonID === DIVISION.MP_RESERVE || post === null) ? 'base' : `P${platoonID % 10} post (${post.x}, ${post.y})`;
-	}
-
-	/**
-	 * Telemetry: logs the post list when it changes (with each site's derricks), and posts closed by a finished enemy defence.
-	 * @param {worldState} state
-	 * @param {DefenceSiteObject[]} previousPosts
-	 * @param {MPParameters} parameters
-	 */
-	#logMPPosts(state, previousPosts, parameters) {
-		const describePost = (post) => {
-			const platoonID = this.MP_PLATOON_DESIGNATIONS.find(id => state.mpPlatoons[id].post === post);
-			const derricks = post.derricks.map(d => `(${d.x}, ${d.y})`).join(' ');
-			return `P${platoonID % 10} ${post.id} at (${post.x}, ${post.y}), centre (${post.centre.x}, ${post.centre.y}), covers ${derricks}, ${post.centre.pathStepsFromBase} tiles from base`;
-		};
-		if (this.mpPosts.map(post => post.id).join() !== previousPosts.map(post => post.id).join()) {
-			deb(`GUARDTEL posts: ${this.mpPosts.map(describePost).join('; ') || 'none'}`);
-		}
-		const FINISHED_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
-		const isFortified = (post) => state.grid.enumRangeLazy(post.x, post.y, parameters.MP_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(t => (t.flags & FINISHED_DEFENCE) === FINISHED_DEFENCE);
-		previousPosts.filter(post => !this.mpPosts.includes(post) && isFortified(post)).forEach(post => {
-			deb(`GUARDTEL post (${post.x}, ${post.y}) closed: a finished enemy defence is within ${parameters.MP_POST_FORTIFIED_RADIUS} tiles`);
-		});
-	}
-
-	/**
-	 * Telemetry: logs a platoon's status changes, each enemy it engages and how that ended, and each new VTOL call.
-	 * @param {worldState} state
-	 * @param {number} platoonID
-	 * @param {DroidObject[]} units
-	 * @param {{directFireTarget: DroidObject | StructureObject | null, casTargets: AirStrikeMissionRequest[]}} mpTargets
-	 * @param {{targetRadius: number}} ranges
-	 * @param {MPParameters} parameters
-	 */
-	#logMPPlatoon(state, platoonID, units, mpTargets, ranges, parameters) {
-		const label = this.#mpLabel(state, platoonID);
-		const status = `${units.length} MPs (${units.map(u => u.id).join(', ')})`;
-		this.#logGuardTelemetry(label, state.mpPlatoons[platoonID].location, ranges.targetRadius, mpTargets['directFireTarget'], status);
-
-		if (this.guardAirSupportLogged === undefined) this.guardAirSupportLogged = new Set();
-		mpTargets['casTargets'].forEach(request => {
-			const obj = request.target;
-			if (this.guardAirSupportLogged.has(obj.id)) return;
-			this.guardAirSupportLogged.add(obj.id);
-			deb(`GUARDTEL ${label} calling ${parameters.MP_CAS_AIRCRAFT} VTOLs on ${obj.name} P${obj.player} at (${obj.x}, ${obj.y}), ${state.g.enumGroup(DIVISION.AIR_RESERVE).length} VTOLs in reserve`);
-		});
-	}
-
-	/**
-	 * Telemetry: logs each enemy a guard engages, whether it was destroyed or left the guarded area, and each change of status.
-	 * @param {string} label
-	 * @param {{x: number, y: number}} centre
-	 * @param {number} radius
-	 * @param {any} target
-	 * @param {string} status
-	 */
-	#logGuardTelemetry(label, centre, radius, target, status) {
-		if (this.guardTelemetry === undefined) {
-			this.guardTelemetry = new Map();
-		}
-		if (!this.guardTelemetry.has(label)) {
-			this.guardTelemetry.set(label, {'status': undefined, 'engaged': new Map()});
-		}
-		const tel = this.guardTelemetry.get(label);
-		const tilesAway = obj => Math.round(Math.sqrt(distSq(obj.x, centre.x, obj.y, centre.y)));
-
-		if (status !== tel.status) {
-			deb(`GUARDTEL ${label} ${status}`);
-			tel.status = status;
-		}
-		tel.engaged.forEach((t, id) => {
-			const obj = getObject(t.type, t.player, id);
-			// Targets are picked from the last intel update's positions, so a chased target can be past the radius and still targeted
-			if (obj != null && (id === target?.id || tilesAway(obj) <= radius)) return;
-			const outcome = (obj == null) ? 'destroyed' : `left, now ${tilesAway(obj)} tiles away`;
-			deb(`GUARDTEL ${label} ${t.name} P${t.player} ${outcome} after ${Math.round((gameTime - t.since) / 1000)} s`);
-			tel.engaged.delete(id);
-		});
-		if (target != null && !tel.engaged.has(target.id)) {
-			deb(`GUARDTEL ${label} engaging ${target.name} P${target.player} at (${target.x}, ${target.y}), ${tilesAway(target)} tiles away`);
-			tel.engaged.set(target.id, {'type': target.type, 'player': target.player, 'name': target.name, 'since': gameTime});
-		}
-	}
-
-	/**
-	 * Telemetry: every 30 s, where each MP is, how far it is from its post, and what it is doing.
-	 * @param {worldState} state
-	 */
-	#logMPSummary(state) {
-		if (this.mpSummaryDueAt === undefined) this.mpSummaryDueAt = 0;
-		if (gameTime < this.mpSummaryDueAt) return;
-		this.mpSummaryDueAt = gameTime + 30000;
-
-		const ORDER_NAMES = new Map([[DORDER_MOVE, 'MOVE'], [DORDER_ATTACK, 'ATTACK'], [DORDER_SCOUT, 'SCOUT'], [DORDER_RTB, 'RTB'], [DORDER_RTR, 'RTR'], [DORDER_HOLD, 'HOLD'], [DORDER_RECOVER, 'RECOVER']]);
-		const describeMP = (mp, location) => {
-			const tiles = Math.sqrt(distSq(mp.x, location.x, mp.y, location.y)).toFixed(1);
-			const target = (mp.order === DORDER_ATTACK && mp.target != null) ? ` ${mp.target.name} at (${mp.target.x}, ${mp.target.y})` : '';
-			return `MP ${mp.id} at (${mp.x}, ${mp.y}) ${tiles} tiles away, order ${ORDER_NAMES.get(mp.order) ?? mp.order}${target}, action ${mp.action}, health ${Math.round(mp.health)}%`;
-		};
-		const platoons = [...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].map(platoonID => {
-			const platoon = state.mpPlatoons[platoonID];
-			const units = state.g.enumGroup(platoonID);
-			if (platoonID !== DIVISION.MP_RESERVE && platoon.post === null) return null;
-			return `${this.#mpLabel(state, platoonID)}: ${units.map(mp => describeMP(mp, platoon.location)).join(', ') || 'no MPs'}`;
-		}).filter(text => text !== null);
-		const underRepair = state.g.enumGroup(DIVISION.MP_RETURNING_FOR_REPAIR).map(mp => `MP ${mp.id} at (${mp.x}, ${mp.y}) order ${ORDER_NAMES.get(mp.order) ?? mp.order}, health ${Math.round(mp.health)}%`);
-		platoons.push(`repair: ${underRepair.join(', ') || 'no MPs'}`);
-		deb(`GUARDTEL summary: ${platoons.join(' | ')}`);
 	}
 
 	/**
@@ -1551,7 +1429,6 @@ class CommandCenter {
 			if (ANY_TRUCK_CURRENTLY_IN_DANGER || NO_TRUCK_HAS_REACHED_SITE) {
 				// debug(`aborted (${md.id}) @ (${md.x}, ${md.y}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
-				md.abortReason = this.#describeAbort(md, assignedTrucks.find(isTruckInDanger));
 
 				if (md.missionType === MISSION_TYPE.CONSTRUCT_OIL_CLUSTER) {
 					abortedOilRegionIDs.push(md.regionID);
@@ -1562,70 +1439,6 @@ class CommandCenter {
 		});
 
 		return {abortedOilRegionIDs: abortedOilRegionIDs, abortedDefenceRegionIDs: abortedDefenceRegionIDs};
-	}
-
-	/**
-	 * Telemetry: why a construction mission was called off, with the threat values the decision used and the armed enemies there now.
-	 * @param {ConstructionMissionData} md
-	 * @param {DroidObject | undefined} dangerTruck the truck found in danger, if any
-	 * @returns {string}
-	 */
-	#describeAbort(md, dangerTruck) {
-		if (dangerTruck !== undefined) {
-			return `truck ${dangerTruck.id} at (${dangerTruck.x}, ${dangerTruck.y}) in danger: ${describeArmedEnemiesNear(dangerTruck.x, dangerTruck.y, 15)}`;
-		}
-		return `site threatened before a truck arrived: ${describeArmedEnemiesNear(md.x, md.y, 15)}`;
-	}
-
-	/**
-	 * Telemetry: logs every change of oil ownership once per intel update, and an oil capture summary every 30 s.
-	 * @param {worldState} state
-	 */
-	#logOilTelemetry(state) {
-		if (this.oilOwners === undefined) {
-			this.oilOwners = new Map();
-			this.oilTelemetryUpdatedAt = -1;
-			this.oilSummaryDueAt = 0;
-		}
-		const ownerOf = d => d.isClaimed ? (d.playerID === me ? 'mine' : `P${d.playerID}`) : 'free';
-
-		if (state.grid.lastUpdatedAt !== this.oilTelemetryUpdatedAt) {
-			this.oilTelemetryUpdatedAt = state.grid.lastUpdatedAt;
-			state.poi.derricks.forEach(d => {
-				const owner = ownerOf(d);
-				const previous = this.oilOwners.get(d.id);
-				if (previous !== undefined && previous !== owner) deb(`OILTEL oil (${d.x}, ${d.y}) ${previous} -> ${owner}`);
-				this.oilOwners.set(d.id, owner);
-			});
-		}
-
-		if (gameTime < this.oilSummaryDueAt) return;
-		this.oilSummaryDueAt = gameTime + 30000;
-
-		const oilCounts = new Map();
-		state.poi.derricks.forEach(d => oilCounts.set(ownerOf(d), (oilCounts.get(ownerOf(d)) || 0) + 1));
-		const burning = state.poi.derricks.filter(d => !d.isClaimed && tileIsBurning(d.x, d.y)).length;
-		const oilText = [...oilCounts].map(([owner, n]) => `${owner} ${n}`).join(', ');
-		const truckText = state.enumLivingPlayers().map(p => `${p === me ? 'mine' : `P${p}`} ${state.playerInfo[p].numTrucks}`).join(', ');
-
-		const missions = this.toc.getActiveConstructionMissions(state);
-		const missionsOf = type => missions.filter(md => md.missionType === type);
-		const trucksOn = type => missionsOf(type).reduce((n, md) => n + state.g.enumGroup(md.taskForceID).length, 0);
-		const oilMissionIDs = missionsOf(MISSION_TYPE.CONSTRUCT_OIL_CLUSTER).map(md => md.regionID);
-		const coolingDown = [...state.abortedOilRegions].map(([id, abortedAt]) => `${id} (${Math.round((abortedAt + this.CONSTRUCTION_PARAMETERS.ABORTED_REGION_COOLDOWN_MS - gameTime) / 1000)} s left)`);
-
-		const SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
-		const nextOptions = engineering.generateOilCaptureOptions(state, [...oilMissionIDs, ...state.abortedOilRegions.keys()], SITE_RADIUS)
-			.slice(0, 5)
-			.map(request => `${request.payload.id} (${request.payload.derricks.length} open, ${request.payload.derricks[0].pathStepsFromBase} tiles)`);
-
-		const blocked = state.poi.derricks
-			.filter(d => !d.isClaimed && isThreatenedWithin(state, d.x, d.y, SITE_RADIUS))
-			.map(d => `(${d.x}, ${d.y}) ${describeArmedEnemiesNear(d.x, d.y, SITE_RADIUS)}`);
-		const blockedText = blocked.length > 6 ? `${blocked.slice(0, 6).join('; ')} +${blocked.length - 6} more` : blocked.join('; ');
-
-		deb(`OILTEL summary: oil ${oilText} (${burning} free burning) | trucks ${truckText} | mine: oil reserve ${state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).length}, base builders ${state.g.enumGroup(ENGINEERING.BASE_BUILDER).length}, on oil ${trucksOn(MISSION_TYPE.CONSTRUCT_OIL_CLUSTER)}, on defence ${trucksOn(MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE)}`);
-		deb(`OILTEL summary: oil missions ${oilMissionIDs.join(', ') || 'none'} | cooling down ${coolingDown.join(', ') || 'none'} | next ${nextOptions.join(', ') || 'none'} | free oil blocked by threat ${blockedText || 'none'}`);
 	}
 
 	/**
@@ -1664,7 +1477,6 @@ class CommandCenter {
 		});
 		
 		const abortedRegions = this.#abortDangerousConstructionTasks(state, activeRemoteMissions);
-		this.#logOilTelemetry(state);
 
 		// Command then terminates, if there are no available trucks this tick (avoids expensive planning tasks)
 		const trucksUnavailable = (state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).length === 0) && 
@@ -1717,10 +1529,9 @@ class CommandCenter {
 			const DANGER_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
 			const isOpen = (site) => !excludedSiteIDs.includes(site.id) && !isThreatenedWithin(state, site.x, site.y, DANGER_RADIUS);
 
-			const openOptions = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, DANGER_RADIUS).filter(option => isOpen(option.site));
+			const openSites = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, DANGER_RADIUS).map(option => option.site).filter(isOpen);
 			
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openOptions.map(option => option.site), DANGER_RADIUS);
-			defenceTasks.forEach((task, k) => task.payload.priority = `${openOptions[k].kind}, covers ${openOptions[k].site.derricks.length}, ${Math.round(openOptions[k].travelPerOil)} tiles per oil`);
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openSites, DANGER_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 
@@ -1771,7 +1582,6 @@ class CommandCenter {
 		});
 
 		const repairedMPs = state.g.enumGroup(DIVISION.MP_RETURNING_FOR_REPAIR).filter(isRepaired);
-		if (repairedMPs.length > 0) deb(`GUARDTEL repaired, back to base: ${repairedMPs.map(mp => `MP ${mp.id} at (${mp.x}, ${mp.y})`).join(', ')}`);
 		this.toc.assignUnitsToBrigade(state, repairedMPs, DIVISION.MP_RETURNING_FOR_REPAIR, DIVISION.MP_RESERVE);
 	}
 
@@ -1784,7 +1594,6 @@ class CommandCenter {
 	#sendDamagedMPsForRepair(state, platoonThreshold, reserveThreshold) {
 		const sendForRepair = (groupID, threshold) => {
 			const damagedMPs = state.g.enumGroup(groupID).filter(mp => mp.health < threshold);
-			if (damagedMPs.length > 0) deb(`GUARDTEL ${this.#mpLabel(state, groupID)} sends for repair: ${damagedMPs.map(mp => `MP ${mp.id} at (${mp.x}, ${mp.y}) health ${Math.round(mp.health)}%`).join(', ')}`);
 			this.toc.assignUnitsToBrigade(state, damagedMPs, groupID, DIVISION.MP_RETURNING_FOR_REPAIR);
 		};
 		this.MP_PLATOON_DESIGNATIONS.forEach(platoonID => sendForRepair(platoonID, platoonThreshold));

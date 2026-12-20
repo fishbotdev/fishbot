@@ -590,7 +590,6 @@ class armyEngineering {
 		// A truck that finished its cluster stays there, unless `missionWasAbortedForDanger()` yields true at the point that `ceaseOrders()` is called.
 		const missionWasAbortedForDanger = () => md.missionStatus === MISSION_STATUS.ABORT;
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE, missionWasAbortedForDanger());
-		md.describeTarget = () => describeOilOwners(cluster.derricks);
 
 		return md;
 	}
@@ -723,7 +722,6 @@ class armyEngineering {
 		md.y = y;
 		md.orders = () => buildSingleStructure(md.taskForceID, buildTask.structureID, preferredLoc.x, preferredLoc.y);		
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
-		md.describeTarget = () => `hardpoint at (${preferredLoc.x}, ${preferredLoc.y}) for ${site.id} at (${x}, ${y}) (${site.priority})`;
 
 		return md;
 	}

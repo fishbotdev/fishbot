@@ -131,7 +131,6 @@ class TacticalOperationsCenter {
 				if (md.ceaseOrders != undefined) {
 					md.ceaseOrders();
 				}
-				this.#logOilMissionEnd(md, 'ABORTED', md.abortReason);
 				md.missionStatus = MISSION_STATUS.FAILED_ABORTED;
 				continue;
 			}
@@ -156,14 +155,12 @@ class TacticalOperationsCenter {
 							md.ceaseOrders();
 						}
 
-						this.#logOilMissionEnd(md, 'SUCCEEDED');
 						md.missionStatus = MISSION_STATUS.SUCCEEDED;
 						break;
 					case MISSION_STATUS.FAILED:
 						if (md.ceaseOrders != undefined) {
 							md.ceaseOrders();
 						}
-						this.#logOilMissionEnd(md, 'FAILED', retval.reason);
 						md.missionStatus = MISSION_STATUS.FAILED;
 						break;
 					case MISSION_STATUS.IN_PROGRESS:
@@ -242,18 +239,6 @@ class TacticalOperationsCenter {
 				// this.#printConstructionDebugOutput(task, missionData.id, [MISSION_TYPE.DEMOLISH_REPAIR_CENTER, MISSION_TYPE.CONSTRUCT_REPAIR_CENTER]);
 			} 
 		});
-	}
-
-	/**
-	 * Telemetry: logs how an oil capture or oil defence mission ended, and who holds its oil now.
-	 * @param {ConstructionMissionData} md
-	 * @param {string} outcome
-	 * @param {string} [reason]
-	 */
-	#logOilMissionEnd(md, outcome, reason) {
-		if (md.describeTarget === undefined) return;
-		const seconds = Math.round((gameTime - md.timeStarted) / 1000);
-		deb(`OILTEL end ${md.regionID} ${outcome} after ${seconds} s${reason ? ` (${reason})` : ''}: ${md.describeTarget()}`);
 	}
 
 	/**
@@ -369,10 +354,6 @@ class TacticalOperationsCenter {
 		md.missionStatus = MISSION_STATUS.NOT_STARTED;
 		md.priority = priority;	
 		md.timeStarted = gameTime;
-		if (md.describeTarget !== undefined) {
-			const trucks = state.g.enumGroup(md.taskForceID).map(truck => `${truck.id} at (${truck.x}, ${truck.y})`).join(', ');
-			deb(`OILTEL start ${md.regionID} with truck ${trucks}: ${md.describeTarget()}`);
-		}
 		return md;			
 	}
 
