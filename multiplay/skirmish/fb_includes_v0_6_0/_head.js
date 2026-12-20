@@ -377,6 +377,7 @@
  * @property {number} MP_POST_LEASH_RADIUS
  * @property {number} MP_POST_IDLE_RADIUS
  * @property {number} MP_POST_FORTIFIED_RADIUS
+ * @property {number} MP_CAS_RADIUS
  * @property {number} MP_CAS_AIRCRAFT
  */
 

@@ -36,7 +36,7 @@ class armyAviation {
 	 * @param {number} numAircraft
 	 * @returns {AirStrikeMissionRequest}
 	 */
-	translateIntoCASRequest(targetObject, priority, numAircraft = 1) {
+	translateIntoCASRequest(targetObject, priority, numAircraft) {
 		return this.#createAirStrikeRequest({
 			'missionType': MISSION_TYPE.CAS_STRIKE,
 			'target': targetObject,

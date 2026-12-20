@@ -954,6 +954,16 @@ class TacticalOperationsCenter {
 	}
 
 	/**
+	 * This function overwrites `state.mpPlatoons[id].casStrikeRequests` with new CAS strike requests.
+	 * @param {worldState} state
+	 * @param {number} platoonID
+	 * @param {AirStrikeMissionRequest[]} newCasRequests
+	 */
+	setMPPlatoonCASStrikeRequests(state, platoonID, newCasRequests) {
+		state.mpPlatoons[platoonID]['casStrikeRequests'] = newCasRequests;
+	}
+
+	/**
 	 * Updates `mpPlatoon.nearbyTargets`.
 	 * @param {worldState} state
 	 * @param {number} platoonID

@@ -62,7 +62,6 @@ class CommandCenter {
 		/** @type {DefenceSiteObject[]} */
 		this.mpPosts = [];							// the guard posts in priority order, one per MP platoon
 		this.mpPostsUpdatedAt = -1;
-		this.guardAirSupportRequests = [];			
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
 			'MAX_HEAVY_CAVALRY': 6,
@@ -112,6 +111,7 @@ class CommandCenter {
 			MP_POST_LEASH_RADIUS: 14,			
 			MP_POST_IDLE_RADIUS: 3,				
 			MP_POST_FORTIFIED_RADIUS: 6,			// closes a guard post or releases a guard from a guard post
+			MP_CAS_RADIUS: 18,						// a manned post calls VTOLs on enemy combat units and defences within this many tiles
 			MP_CAS_AIRCRAFT: 2,						// number of vtols per strike used for guarding support
 		};
 
@@ -534,7 +534,7 @@ class CommandCenter {
 					if (HAS_NOTHING_TO_GUARD) {
 						return;
 					}
-					const nearbyTargets = intelligence.getTargetClassesInRadius(state, platoon.location, this.#getMPRanges(platoonID, this.MP_PARAMETERS).targetRadius);
+					const nearbyTargets = intelligence.getTargetClassesInRadius(state, platoon.location, this.#getMPRanges(platoonID, this.MP_PARAMETERS).searchRadius);
 					this.toc.addMPPlatoonTargets(state, platoonID, nearbyTargets);
 				});
 				break;
@@ -839,9 +839,9 @@ class CommandCenter {
 				return;
 			}
 			if (isHealthy(c.targetObj)) {
-				brigadeTargets['casTargets'].unshift(aviation.translateIntoCASRequest(c.targetObj, MISSION_PRIORITY.VERY_HIGH));
+				brigadeTargets['casTargets'].unshift(aviation.translateIntoCASRequest(c.targetObj, MISSION_PRIORITY.VERY_HIGH, 1));
 			} else {
-				brigadeTargets['casTargets'].push(aviation.translateIntoCASRequest(c.targetObj, MISSION_PRIORITY.HIGH));
+				brigadeTargets['casTargets'].push(aviation.translateIntoCASRequest(c.targetObj, MISSION_PRIORITY.HIGH, 1));
 			}			
 		});
 
@@ -849,7 +849,7 @@ class CommandCenter {
 			if (outsideOfRadius(c.targetObj, this.AVIATION_PARAMETERS.CAS_SUPPORT_RADIUS)) {
 				return;
 			}
-			const missionRequest = aviation.translateIntoCASRequest(c.targetObj, MISSION_PRIORITY.URGENT); 
+			const missionRequest = aviation.translateIntoCASRequest(c.targetObj, MISSION_PRIORITY.URGENT, 1); 
 			brigadeTargets['casTargets'].unshift(missionRequest);
 		});
 
@@ -883,6 +883,12 @@ class CommandCenter {
 		this.BRIGADE_DESIGNATIONS.forEach(brigadeID => {
 			GROUP_POSITIONS.push(state.brigades[brigadeID].location);
 		})
+		this.MP_PLATOON_DESIGNATIONS.forEach(platoonID => {
+			const IS_MANNED_POST = state.mpPlatoons[platoonID].post !== null && state.g.groupSize(platoonID) > 0;
+			if (IS_MANNED_POST) {
+				GROUP_POSITIONS.push(state.mpPlatoons[platoonID].location);
+			}
+		});
 
 		const OFFENSIVE_MISSION_TYPES = [MISSION_TYPE.CAS_STRIKE, MISSION_TYPE.AIR_RAID, MISSION_TYPE.DAS_STRIKE];
 		const activeMissions = this.toc.getActiveAviationMissions(state).filter(m => OFFENSIVE_MISSION_TYPES.includes(m.missionType));
@@ -914,12 +920,7 @@ class CommandCenter {
 				return;
 			}
 
-			const IS_CALLED_IN_BY_GUARD = this.guardAirSupportRequests.some(r => r.target.id === currObj.id);
-			if (IS_CALLED_IN_BY_GUARD) {
-				return;
-			}
-
-			// Proximity check for brigade CAS
+			// Proximity check for CAS (brigades and manned MP posts)
 			const nearPosition = (gameObj, groupPos) => {return distSq(gameObj.x, groupPos.x, gameObj.y, groupPos.y) <= parameters.CAS_SUPPORT_RADIUS ** 2};
 			if (c.missionType === MISSION_TYPE.CAS_STRIKE) {
 				if (!GROUP_POSITIONS.some(p => nearPosition(currObj, p))) {
@@ -952,9 +953,12 @@ class CommandCenter {
 		const cellSize = state.grid.cellSize;
 
 		/** @type {AirStrikeMissionRequest[]} */
-		const casTargets = [...this.guardAirSupportRequests];
+		const casTargets = [];
 		this.BRIGADE_DESIGNATIONS.forEach(id => {
 			casTargets.push(...state.brigades[id]['casStrikeRequests']);
+		});
+		this.MP_PLATOON_DESIGNATIONS.forEach(id => {
+			casTargets.push(...state.mpPlatoons[id]['casStrikeRequests']);
 		});
 		casTargets.sort((a, b) => b.priority - a.priority);		// todo: prioritise based on brigade need (e.g. brigade weights); to be passed in 'parameters'
 		
@@ -1219,16 +1223,29 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns the radii an MP platoon works within: a platoon holds its post closely, the MP reserve guards the whole base.
+	 * Returns the radii an MP platoon works within: a platoon holds its post closely and calls VTOLs further out; the MP reserve guards the
+	 * whole base and leaves air cover to the VTOL staging mission.
 	 * @param {number} platoonID
 	 * @param {MPParameters} parameters
-	 * @returns {{targetRadius: number, leashRadius: number, idleRadius: number}}
+	 * @returns {{searchRadius: number, targetRadius: number, casRadius: number, leashRadius: number, idleRadius: number}}
 	 */
 	#getMPRanges(platoonID, parameters) {
 		if (platoonID === DIVISION.MP_RESERVE) {
-			return {'targetRadius': parameters.BASE_GUARD_RADIUS, 'leashRadius': parameters.BASE_GUARD_LEASH_RADIUS, 'idleRadius': parameters.BASE_GUARD_IDLE_RADIUS};
+			return {
+				'searchRadius': parameters.BASE_GUARD_RADIUS,
+				'targetRadius': parameters.BASE_GUARD_RADIUS,
+				'casRadius': 0,
+				'leashRadius': parameters.BASE_GUARD_LEASH_RADIUS,
+				'idleRadius': parameters.BASE_GUARD_IDLE_RADIUS,
+			};
 		}
-		return {'targetRadius': parameters.MP_POST_RADIUS, 'leashRadius': parameters.MP_POST_LEASH_RADIUS, 'idleRadius': parameters.MP_POST_IDLE_RADIUS};
+		return {
+			'searchRadius': Math.max(parameters.MP_POST_RADIUS, parameters.MP_CAS_RADIUS),
+			'targetRadius': parameters.MP_POST_RADIUS,
+			'casRadius': parameters.MP_CAS_RADIUS,
+			'leashRadius': parameters.MP_POST_LEASH_RADIUS,
+			'idleRadius': parameters.MP_POST_IDLE_RADIUS,
+		};
 	}
 
 	/**
@@ -1247,10 +1264,11 @@ class CommandCenter {
 	/**
 	 * Returns an MP platoon's direct fire target: the closest ground unit within `MP_POST_PRIORITY_RADIUS` of its location, then the closest
 	 * structure that cannot hurt it there, then the same beyond, out to the platoon's target radius. Finished defences other than AA are left alone.
+	 * Its CAS targets follow the same order: enemy combat units, then defences, within the platoon's CAS radius; AA is left to the guards.
 	 * @param {worldState} state
 	 * @param {number} platoonID
 	 * @param {MPParameters} parameters
-	 * @returns {{directFireTarget: DroidObject | StructureObject | null}}
+	 * @returns {{directFireTarget: DroidObject | StructureObject | null, casTargets: AirStrikeMissionRequest[]}}
 	 */
 	#prioritiseMPTargets(state, platoonID, parameters) {
 		const isReachable = state.mapData.isReachable;
@@ -1285,7 +1303,26 @@ class CommandCenter {
 			?? findFirstReachable(softStructures.filter(isWithin(parameters.MP_POST_PRIORITY_RADIUS)))
 			?? findFirstReachable(groundUnits)
 			?? findFirstReachable(softStructures);
-		return {'directFireTarget': directFireTarget};
+
+		const TARGETS = platoon.nearbyTargets;
+		const isNear = isWithin(parameters.MP_POST_PRIORITY_RADIUS);
+		const combatUnits = [...TARGETS['enemyArmor'], ...TARGETS['enemyInfantry'], ...TARGETS['enemyIndirectFire']]
+			.filter(t => t.type === DROID && isWithin(ranges.casRadius)(t)).sort(byDistance);
+		const combatStructures = [...TARGETS['enemyDefenses'], ...TARGETS['enemyIndirectFire']]
+			.filter(t => t.type === STRUCTURE && isWithin(ranges.casRadius)(t)).sort(byDistance);
+		const casCandidates = [
+			...combatUnits.filter(isNear), ...combatStructures.filter(isNear),
+			...combatUnits.filter(t => !isNear(t)), ...combatStructures.filter(t => !isNear(t)),
+		];
+		const casTargets = [];
+		casCandidates.forEach(t => {
+			const obj = getObject(t.type, t.player, t.id);
+			if (obj != null) {
+				casTargets.push(aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.MP_CAS_AIRCRAFT));
+			}
+		});
+
+		return {'directFireTarget': directFireTarget, 'casTargets': casTargets};
 	}
 
 	/**
@@ -1303,32 +1340,17 @@ class CommandCenter {
 			this.#assignMPPosts(state, this.mpPosts);
 		}
 
-		const ARMED_LAND_UNIT = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
-		/** @param {FbObject} t */
-		const isArmedLandUnit = (t) => (t.flags & ARMED_LAND_UNIT) && !(t.flags & OBJ_FLAGS.AVIATION);
-
-		const callAirSupport = (post) => {
-			const armedEnemies = state.grid.enumRangeLazy(post.x, post.y, parameters.MP_POST_RADIUS, true, false)['targetUnits'].filter(isArmedLandUnit);
-			armedEnemies.forEach(t => {
-				const obj = getObject(t.type, t.player, t.id);
-				if (obj == null) return;
-				this.guardAirSupportRequests.push(aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.MP_CAS_AIRCRAFT));
-			});
-		};
-		this.guardAirSupportRequests = [];
-
 		[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
 			const units = state.g.enumGroup(platoonID);
 			if (units.length === 0) {
+				this.toc.setMPPlatoonCASStrikeRequests(state, platoonID, []);
 				return;
 			}
 			const platoon = state.mpPlatoons[platoonID];
 			const ranges = this.#getMPRanges(platoonID, parameters);
-			const groundTargets = this.#prioritiseMPTargets(state, platoonID, parameters);
-			guardLocation(units, platoon.location.x, platoon.location.y, groundTargets['directFireTarget'], ranges.leashRadius, ranges.idleRadius);
-			if (platoon.post !== null) {
-				callAirSupport(platoon.post);
-			}
+			const mpTargets = this.#prioritiseMPTargets(state, platoonID, parameters);
+			this.toc.setMPPlatoonCASStrikeRequests(state, platoonID, mpTargets['casTargets']);
+			guardLocation(units, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, ranges.idleRadius);
 		});
 	}
 
