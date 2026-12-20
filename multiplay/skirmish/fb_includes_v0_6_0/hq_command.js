@@ -308,7 +308,7 @@ class CommandCenter {
 		// Concurrency
 		const MAX_PARALLEL_BASE_BUILD_TASKS = 1;
 		const MAX_PARALLEL_OIL_CAP_TASKS = 4;
-		const MAX_PARALLEL_DEFENCE_BUILD_TASKS = (gameTime < 180000) ? 1 : 2;		// hack; tuned for Gamma
+		const MAX_PARALLEL_DEFENCE_BUILD_TASKS = (gameTime < 90000) ? 1 : 2;		// a second hardpoint once the initial truck rush is over
 		const MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS = 1;
 
 		this.CONSTRUCTION_PARAMETERS.MAX_PARALLEL_BASE_BUILD_TASKS = MAX_PARALLEL_BASE_BUILD_TASKS;
