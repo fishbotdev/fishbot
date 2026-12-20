@@ -95,7 +95,7 @@ class CommandCenter {
 
 			GUARD_POST_COUNT: 3,					
 			REMOTE_GUARD_SECTORS: 3,				// high priority guard sectors
-			
+
 			BASE_GUARDS_KEPT: 1,					
 			BASE_GUARD_RADIUS: 30,					
 			BASE_GUARD_LEASH_RADIUS: 35,			// a base guard beyond this is recalled, whatever it is doing
@@ -886,11 +886,16 @@ class CommandCenter {
 				return;
 			}
 
-			const nearPosition = (gameObj, groupPos) => {return distSq(gameObj.x, groupPos.x, gameObj.y, groupPos.y) <= parameters.CAS_SUPPORT_RADIUS ** 2};
 			const IS_CALLED_IN_BY_GUARD = this.guardAirSupportRequests.some(r => r.target.id === currObj.id);
-			if (c.missionType === MISSION_TYPE.CAS_STRIKE && !IS_CALLED_IN_BY_GUARD) {
+			if (IS_CALLED_IN_BY_GUARD) {
+				return;
+			}
+
+			// Proximity check for brigade CAS
+			const nearPosition = (gameObj, groupPos) => {return distSq(gameObj.x, groupPos.x, gameObj.y, groupPos.y) <= parameters.CAS_SUPPORT_RADIUS ** 2};
+			if (c.missionType === MISSION_TYPE.CAS_STRIKE) {
 				if (!GROUP_POSITIONS.some(p => nearPosition(currObj, p))) {
-					// debug(`aborted CAS_STRIKE: ${c.target.name} @ ${gameTime}, too far away`);
+					// deb(`aborted CAS_STRIKE: ${c.target.name}, too far away`);
 					c.missionStatus = MISSION_STATUS.ABORT;					
 					return;
 				}
