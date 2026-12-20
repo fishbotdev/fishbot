@@ -33,6 +33,7 @@ function returnForRepair(taskForceID) {
 		if (Math.random() < NUDGE_CHANCE) {
 			const [dx, dy] = NUDGE_OFFSETS[Math.floor(Math.random() * NUDGE_OFFSETS.length)];
 			orderDroidLoc(droid, DORDER_MOVE, clampValue(droid.x + dx, 0, mapWidth - 1), clampValue(droid.y + dy, 0, mapHeight - 1));
+			highlightTiles(droid.x - 1, droid.y - 1, droid.x + 2, droid.y + 2);
 		} else if (HAVE_REPAIR) {
 			orderDroid(droid, DORDER_RTR);
 		} else {
