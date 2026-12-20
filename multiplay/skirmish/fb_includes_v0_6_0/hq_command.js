@@ -1141,7 +1141,7 @@ class CommandCenter {
 
 	/**
 	 * Returns the guard posts in priority order, one per MP platoon: the remote post, then the unprotected oil defence sites we hold,
-	 * then burning ones, leaving out any the enemy has fortified.
+	 * then burning ones, then free oil on our side, leaving out any the enemy has fortified.
 	 * @param {worldState} state
 	 * @param {MPParameters} parameters
 	 * @returns {DefenceSiteObject[]}
@@ -1153,12 +1153,12 @@ class CommandCenter {
 		const isFinishedDefence = (t) => (t.flags & FINISHED_DEFENCE) === FINISHED_DEFENCE;
 		const isFortified = (site) => state.grid.enumRangeLazy(site.x, site.y, parameters.MP_POST_FORTIFIED_RADIUS, true, false)['targetStructures'].some(isFinishedDefence);
 
-		// Guards expect little combat: oil we hold comes first, then burning oil; enemy derricks are left for raiders
+		// Guards expect little combat: oil we hold comes first, then burning oil, then free oil on our side; enemy derricks are left for raiders
 		const ranking = this.#rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
 		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
 		const remoteSite = this.#pickRemoteGuardSite(state, parameters.BASE_GUARD_RADIUS, parameters.REMOTE_POST_SECTORS);
 		const remotePost = ranking.filter(({site}) => site === remoteSite).map(({site}) => site);
-		const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
+		const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING, OIL_SITE_KIND.UNCONTESTED]
 			.flatMap(postKind => ranking.filter(({kind, site}) => kind === postKind && site !== remoteSite))
 			.map(({site}) => site);
 		return [...remotePost, ...oilPosts]
