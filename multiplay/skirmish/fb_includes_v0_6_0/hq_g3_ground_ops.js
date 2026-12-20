@@ -49,11 +49,12 @@ class armyGroundOperations {
 	 * Units are moved out of the 'repair' group by resupplyLogisitics. This will move the droid into its appropriate reserve group.
 	 * @param {Object} missionConfig
 	 * @param {number} missionConfig.missionType
+	 * @param {number} missionConfig.groupID the repair group whose units are sent for repair
 	 * @returns {CombatMissionData}
 	 */
-	createReturnForRepairMission({missionType}) {
+	createReturnForRepairMission({missionType, groupID}) {
 		const target = undefined;
-		const md =  this.#createMissionOrders(missionType, "RETURN_FOR_REPAIR", DIVISION.RETURNING_FOR_REPAIR, target);
+		const md =  this.#createMissionOrders(missionType, `RETURN_FOR_REPAIR_${groupID}`, groupID, target);
 
 		md.orders = () => returnForRepair(md.taskForceID);	
 		md.ceaseOrders = () => {};

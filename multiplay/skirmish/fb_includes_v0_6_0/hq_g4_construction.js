@@ -50,92 +50,49 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates options for oil capture.
-	 * @param {worldState} state 
-	 * @param {(number | string)[]} activeOilCapTaskIDs 
+	 * Generates one capture option per oil cluster with open derricks, nearest cluster (by ground path from base) first.
+	 * @param {worldState} state
+	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
+	 * @param {number} siteRadius
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(state, activeOilCapTaskIDs) {
-		/*
-		Algorithm:
-		Use the grid system to:
-		- Find cells with unclaimed derricks											-- uses state.fields.unclaimedDerricksInCell[gx][gy]
-		- Remove derricks which are already claimed										-- uses the DerrickObject's own `isClaimed`
-		- Remove cells with high threat from enemy struct concentrations 				-- uses state.grid.grid[gx][gy].targetStructures 
-		- Remove cells with defensive structures										-- uses state.fields.enemyStaticDefenceThreat
-		- Remove cells with enemy offensive units										-- uses state.fields.enemyUnitThreat
-		- Remove cells with all derricks already being claimed in active missions		-- uses this.toc.getActiveConstructionMissions()
-		
-		-> if all conditions satisfied, push derrick ID to be used to filter state.poi.derricks
-		*/
-		const grid = state.grid.grid;
-		const numXCells = state.grid.numXCells;
-		const numYCells = state.grid.numYCells;
+	generateOilCaptureOptions(state, excludedClusterIDs, siteRadius) {
+		const isCapturable = (d) => !d.isClaimed && !isThreatenedWithin(state, d.x, d.y, siteRadius);
+		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
+			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
+			structureData: STRUCTURES["Oil Derrick"],
+			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
+		});
 
-		const unclaimedDerricksInCell = state.fields.unclaimedDerricksInCell;
-		const enemyStaticDefenceThreat = state.fields.enemyStaticDefenceThreat;
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
-		const isReachable = state.mapData.isReachable;
+		const options = [];
+		state.poi.oilClusters.forEach(cluster => {
+			if (excludedClusterIDs.includes(cluster.id)) return;
 
-		const captureOptions = [];
-
-		// Iterate through the grid, find & remember valid cells
-		for (let gx=0; gx<numXCells; gx++) {
-			for (let gy=0; gy<numYCells; gy++) {
-
-				// Filter out invalid / bad entries
-				if (unclaimedDerricksInCell[gx][gy] === 0) continue;
-				if (enemyStaticDefenceThreat[gx][gy] > 0) continue;			
-				if (enemyUnitThreat[gx][gy] > 0) continue;
-
-				const derricksInCell = grid[gx][gy].derricks;
-				for (let i=0; i<derricksInCell.length; i++) {
-					const d = derricksInCell[i];
-
-					if (!isReachable[d.x][d.y]) continue;
-					if (d.isClaimed) continue;															// a derrick already stands here
-
-					// Check for existing missions
-					if (activeOilCapTaskIDs.indexOf(d.id) !== -1) continue; 									// found 'CONSTRUCT_OIL_DERRICK' task
-
-					const br = this.translateIntoBuildRequest({
-						missionType: MISSION_TYPE.CONSTRUCT_OIL_DERRICK, 
-						structureData: STRUCTURES["Oil Derrick"],
-						payload: d
-					});
-					captureOptions.push([d.id, br]);
-				}
-			}
-		}
-		
-		const result = [];
-		// Intent: Order the tasks in order of increasing distance from base (assumes state.poi.derricks is in order).
-		state.poi.derricks.forEach(d => {
-			for (let i=0; i<captureOptions.length; i++) {
-				if (d.id === captureOptions[i][0]) {
-					result.push(captureOptions[i][1]);
-					return;
-				}
+			const capturableDerricks = cluster.derricks.filter(isCapturable);
+			if (capturableDerricks.length > 0) {
+				options.push(createOilClusterCaptureRequest(cluster.id, capturableDerricks));
 			}
 		});
-		return result;
+
+		return options;
 	}
 
 	/**
 	 * Generates options for constructing defenses near oil derricks.
 	 * @param {worldState} state
 	 * @param {(number | string)[]} excludedDerrickIDs derricks already covered by an active defence-build task, or cooling down after one was called off as dangerous
+	 * @param {number} siteRadius
 	 * @returns {Array}
 	 */
-	generateOilDefenceConstructionOptions(state, excludedDerrickIDs) {
+	generateOilDefenceConstructionOptions(state, excludedDerrickIDs, siteRadius) {
 		/*
 		Algorithm:
 		- Seed the derrick grouping with the excluded derricks, so an excluded derrick denies its whole cluster
 		- For each derrick in `state.poi.derricks`
 			. If grid cell previously processed (or excluded), continue
 			. Check static defence threat grid (continue if high threat), check unit defence threat grid (after five mins)
-			. Check grid ref for friendly defences in sector (continue if done)
-			. Check grid ref for other derricks in sector ( -- influences how many defences)
+			. Check grid ref for friendly defences in cell (continue if done)
+			. Check grid ref for other derricks in cell ( -- influences how many defences)
 			. Check owner ( -- influences offensive vs friendly oil; if other types of defences are needed) or if tileIsBurning 
 			. Build one defence per undefended location also 
 			. Handle special case of clustered derricks with unreachable enemy derricks (build hardpoint)
@@ -143,7 +100,6 @@ class armyEngineering {
 		const grid = state.grid.grid;
 		const derricks = state.poi.derricks;
 		const controlStability = state.fields.controlStability;
-		const enemyUnitThreat = state.fields.enemyUnitThreat;
 
 		// Note: tiles with Oil Resources are treated as non-walkable, so we use the 'isReachable' lookup table instead.
 		const isReachable = state.mapData.isReachable;		
@@ -153,13 +109,13 @@ class armyEngineering {
 
 		const makePrimaryDefence = (derrickObj) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
-			structureData: STRUCTURES["Rotary MG Bunker"],
-			payload: derrickObj
+			structureData: STRUCTURES["Assault Gun Hardpoint"],
+			payload: {id: derrickObj.id, x: derrickObj.x, y: derrickObj.y, radius: siteRadius}
 		});
 		const makeSecondaryDefence = (derrickObj) => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE, 
 			structureData: STRUCTURES["Assault Gun Hardpoint"],
-			payload: derrickObj
+			payload: {id: derrickObj.id, x: derrickObj.x, y: derrickObj.y, radius: siteRadius}
 		});
 
 		let highPrioOil = [], normalPrioOil = [];
@@ -192,10 +148,10 @@ class armyEngineering {
 
 			seenDerricks.push(d);
 
-			if (enemyUnitThreat[d.gx][d.gy] > 0) {
-				// debug(`skipped ${d.id}: unit threat`);
-				continue
-			};			// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
+			if (isThreatenedWithin(state, d.x, d.y, siteRadius)) {
+				// debug(`skipped ${d.id}: enemy armed units or defences nearby`);
+				continue;
+			}
 
 			if (controlStability[d.gx][d.gy] <= -1 * MAX_CONTROL) {		// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
 				// debug(`skipped ${d.id}: (${d.gx}, ${d.gy}); control too large (${controlStability[d.gx][d.gy]})`);
@@ -214,23 +170,7 @@ class armyEngineering {
 				}
 			});
 
-			let enemyDefencesNearby = 0, enemyDerricksNearby = 0;
-			nearby['targetStructures'].forEach(obj => {
-				const flags = obj.flags;
-
-				if (flags & OBJ_FLAGS.RESOURCE_EXTRACTOR) {
-					enemyDerricksNearby++;
-				}
-
-				if ((flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(flags & OBJ_FLAGS.ADA)) {
-					enemyDefencesNearby++;
-				}
-			});
-
-			if (enemyDefencesNearby > 0) {
-				// debug(`skipped ${d.id}: friendlyDefencesNearby`);
-				continue;
-			}
+			const enemyDerricksNearby = nearby['targetStructures'].filter(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR).length;
 
 			if (controlStability[d.gx][d.gy] >= 5 && enemyDerricksNearby === 0) {		// TODO: move this prioritisation to hq_command (decisions on options should be made in command)
 				// debug(`skipped ${d.id}: (${d.gx}, ${d.gy}); control too large (${controlStability[d.gx][d.gy]})`);
@@ -241,7 +181,7 @@ class armyEngineering {
 			if (isHighPriority) {
 				// Has a special case of defences === 1 -> can build secondary defence
 				if (friendlyDefencesNearby === 0) {
-					highPrioOil.unshift(makePrimaryDefence(d));			// unshift -> reverses the order of `state.poi.derricks` which is ordered in ascending order from base
+					highPrioOil.push(makePrimaryDefence(d));			
 				} else if (friendlyDefencesNearby === 1) {
 					const specialContestedDerrick = (enemyDerricksNearby > 0 && friendlyDefencesNearby === 1);
 					if (specialContestedDerrick) {
@@ -405,101 +345,60 @@ class armyEngineering {
 	 */
 	requestBaseConstruction(state, parameters) {
 
-		const MODULES_PER_FACTORY = 2;
+		const MODULES_PER_FACTORY = 2;		
+		// Note: this function will automatically assign placements of the requested modules.
 				
 		const baseBuildOrder_T2NoBase = [
 			STRUCTURES["Factory"],
-			STRUCTURES["Cyborg Factory"],	
 			STRUCTURES["Command Center"],
+			STRUCTURES["Cyborg Factory"],	
 			STRUCTURES["Power Generator"],	
-			STRUCTURES["Power Generator"],	
-			STRUCTURES["Power Generator"],		
-			STRUCTURES["Power Module"],		// The script will automatically find a place to put this module.
-			STRUCTURES["Power Generator"],
-			STRUCTURES["Repair Facility"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
 			STRUCTURES["Power Module"],			
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-			STRUCTURES["VTOL Factory"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-
-			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],	
 			STRUCTURES["Power Module"],	
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["Cyborg Factory"],
-			
-			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
-			
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-
-			STRUCTURES["VTOL Rearming Pad"],
-
-			STRUCTURES["Power Generator"],		// inserting here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
-			STRUCTURES["Factory"],
 			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
-
-			STRUCTURES["Factory"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["Cyborg Factory"],
-			
-			STRUCTURES["Power Generator"],		// inserting these here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
+			STRUCTURES["Factory Module"],		
 			STRUCTURES["Power Generator"],		
-				STRUCTURES["Power Module"],
+			STRUCTURES["Power Module"],
+			STRUCTURES["Repair Facility"],
+			STRUCTURES["Research Facility"],
+			STRUCTURES["Research Module"],
 
+			STRUCTURES["VTOL Factory"],
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 
-			STRUCTURES["Factory"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-
-			STRUCTURES["Factory"],
-			STRUCTURES["Factory Module"],
-			STRUCTURES["Factory Module"],
-
-			STRUCTURES["Cyborg Factory"],
-
-			STRUCTURES["Power Generator"],		// inserting these here in the case that more power than expected is captured
-				STRUCTURES["Power Module"],
 			STRUCTURES["Power Generator"],		
-				STRUCTURES["Power Module"],
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+
+			STRUCTURES["Factory"],
+			STRUCTURES["Factory Module"],
+			STRUCTURES["Factory Module"],
 
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
-			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["Factory Module"],
+			
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
+			STRUCTURES["Power Generator"],		
+			STRUCTURES["Power Module"],
 
-			STRUCTURES["Cyborg Factory"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
+			STRUCTURES["VTOL Rearming Pad"],
 		];
 
 		// Put each task into an appropriate format for approval ("buildTask", which is internal to g4_construction)
@@ -538,16 +437,6 @@ class armyEngineering {
 					continue;
 				}	
 			}
-			if (["Factory", "Cyborg Factory", "VTOL Factory"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_FACTORY_CAP) {
-					continue;
-				}
-			}
-			if (["Research Facility", "Research Module"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_RESEARCH_LAB_CAP) {
-					continue;
-				}
-			}
 			// 2. Remove VTOLs if unused
 			if (["VTOL Factory", "VTOL Rearming Pad"].includes(STRUCTURE_NAME)) {
 				if (!parameters.SHOULD_BUILD_VTOLS) {	
@@ -556,8 +445,11 @@ class armyEngineering {
 			}
 			// 3.0 Remove extra factory modules 
 			if (["Factory Module"].includes(STRUCTURE_NAME)) {
-				const factoryCount = structureCounts.get(STRUCTURES["Factory"])['count'];
-				const vtolFactoryCount = structureCounts.get(STRUCTURES["VTOL Factory"])['count'];
+				const factoryPointer = structureCounts.get(STRUCTURES["Factory"]);
+				const factoryCount = factoryPointer != undefined ? factoryPointer['count'] : 0;
+				const vtolFactoryPointer = structureCounts.get(STRUCTURES["VTOL Factory"]);
+				const vtolFactoryCount = vtolFactoryPointer != undefined ? vtolFactoryPointer['count'] : 0;
+
 				const factoryModuleCount = structureCounts.get(STRUCTURES["Factory Module"])['count'];
 
 				const MAXIMUM_FACTORY_MODULES_REACHED = (factoryModuleCount >= (factoryCount + vtolFactoryCount) * MODULES_PER_FACTORY);
@@ -567,7 +459,9 @@ class armyEngineering {
 			}
 			// 3.1 Repeat for research modules
 			if (["Research Module"].includes(STRUCTURE_NAME)) {
-				const labCount = structureCounts.get(STRUCTURES["Research Facility"])['count'];
+				const labPointer = structureCounts.get(STRUCTURES["Research Facility"]);
+				const labCount = labPointer != undefined ? labPointer['count'] : 0;
+				
 				const researchModuleCount = structureCounts.get(STRUCTURES["Research Module"])['count'];
 
 				const MAXIMUM_RESEARCH_MODULES_REACHED = (researchModuleCount >= labCount);
@@ -632,8 +526,7 @@ class armyEngineering {
 				}
 				buildRequest = this.#createBuildRequest({missionType: mt, structureData: structureData, payload: payload});
 				break;
-			case MISSION_TYPE.CONSTRUCT_OIL_DERRICK:
-			case MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR:
+			case MISSION_TYPE.CONSTRUCT_OIL_CLUSTER:
 			case MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE:
 			case MISSION_TYPE.CONSTRUCT_REPAIR_CENTER:
 			case MISSION_TYPE.DEMOLISH_REPAIR_CENTER:
@@ -652,12 +545,12 @@ class armyEngineering {
 	 * @param {number} missionType
 	 * @param {number | string} id
 	 * @param {number | string} groupID
-	 * @param {string} sectorID
+	 * @param {string} regionID
 	 * @param {number} gx
 	 * @param {number} gy
 	 * @returns {ConstructionMissionData}
 	 */
-	#createMissionOrders(missionType, id, groupID, sectorID, gx, gy) {
+	#createMissionOrders(missionType, id, groupID, regionID, gx, gy) {
 		return {
 			'id': id, 
 			'missionType': missionType, 
@@ -668,7 +561,7 @@ class armyEngineering {
 			'ceaseOrders': () => {},
 			'timeStarted': -2,
 			'timeCompleted': -1,
-			'sectorID': sectorID,	// v0.3.0 sector system	
+			'regionID': regionID,
 			'gx': gx,				// v0.4.0 grid system
 			'gy': gy,				// v0.4.0 grid system
 		};
@@ -678,14 +571,15 @@ class armyEngineering {
 	 * Mission cleanup function (releases units back to the reserves).
 	 * @param {ConstructionMissionData} md 
 	 * @param {number | string} reserveID Construction uses both `BASE_BUILDER` and `ENGINEERING_RESERVE` as two separate reserves.
+	 * @param {boolean} returnToBase
 	 * @returns {void} Writes `timeCompleted` to missionData.
 	 */
-	#finaliseConstruction(md, reserveID) {
+	#finaliseConstruction(md, reserveID, returnToBase = true) {
 		const taskForceUnits = state.g.enumGroup(md.taskForceID);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: reserveID, droidID: droid.id});
-			orderDroidLoc(droid, DORDER_MOVE, baseLocation.x, baseLocation.y);
-		});	
+			if (returnToBase) orderDroidLoc(droid, DORDER_MOVE, baseLocation.x, baseLocation.y);
+		});
 		// if (taskForceUnits.length === 0)	debug(`Terminated mission: taskForceID ${md.taskForceID} are all dead.`);
 		
 		state.g.deleteGroup(md.taskForceID);
@@ -699,9 +593,9 @@ class armyEngineering {
 	 * @returns {ConstructionMissionData} Returns `missionData` which is used by the mission manager to continuously execute the default mission.
 	*/
 	createHelpConstructTask({missionType}) {
-		const sectorID = "THESE_THREE_PARAMETERS_ARE_UNUSED", gx = -1, gy = -1;
+		const regionID = "THESE_THREE_PARAMETERS_ARE_UNUSED", gx = -1, gy = -1;
 		
-		const md = this.#createMissionOrders(missionType, "HELP_CONSTRUCT", ENGINEERING.ENGINEERING_RESERVE, sectorID, gx, gy);
+		const md = this.#createMissionOrders(missionType, "HELP_CONSTRUCT", ENGINEERING.ENGINEERING_RESERVE, regionID, gx, gy);
 		md.orders = () => helpConstructAroundBase(md.taskForceID);		
 		md.ceaseOrders = () => {};	
 		
@@ -752,7 +646,7 @@ class armyEngineering {
 		const gx = Math.floor(loc.x / cellSize);
 		const gy = Math.floor(loc.y / cellSize);
 		
-		const md = this.#createMissionOrders(missionType, id, id, "SECTOR_ID_UNUSED", gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, "REGION_ID_UNUSED", gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: reserveID, droidID: droid.id});
@@ -764,85 +658,48 @@ class armyEngineering {
 	}
 
 	/**
-	 * Creates a task to build a single derrick.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires the `.x` and `.y` properties.
+	 * Creates a task for one truck to build every open derrick in an oil cluster.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, derricks, radius}`, where:
+	 * 	- `id` is the cluster's id,
+	 * 	- `derricks` are its derricks and
+	 * 	- `radius` is the danger radius a picked truck must be clear of.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
-	createBuildDerrickTask({missionType, buildTask, tickUID}) {		
-		const cellSize = state.grid.cellSize;
-		const derrick = buildTask.payload;
+	createBuildOilClusterTask({missionType, buildTask, tickUID}) {
+		const cluster = buildTask.payload;
+		const firstDerrick = cluster.derricks[0];
 
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !isThreatenedWithin(state, truck.x, truck.y, cluster.radius));
 		if (engineeringReserve.length === 0) {
 			return undefined;
 		}
-		
+
 		let MAX_TRUCKS = 1;
-		
-		// Select closest trucks to sector
-		engineeringReserve.sort((a,b) => distSq(a.x, buildTask.x, a.y, buildTask.y) - distSq(b.x, buildTask.x, b.y, buildTask.y));
+
+		engineeringReserve.sort((a,b) => distSq(a.x, firstDerrick.x, a.y, firstDerrick.y) - distSq(b.x, firstDerrick.x, b.y, firstDerrick.y));
 		const taskForceUnits = engineeringReserve.slice(0, MAX_TRUCKS);
 
 		if (!isStructureAvailable(buildTask.structureID, me)) {
-			warn(`createBuildDerrickTask(): Structure not available: "${buildTask.structureID}" - were oil derricks disabled?`);
+			warn(`createBuildOilClusterTask(): Structure not available: "${buildTask.structureID}" - were oil derricks disabled?`);
 			return undefined;
 		}
 
 		// Create mission details
-		const id = gameTime + "_CONSTRUCT_OIL_DERRICK_" + tickUID;
-		const sectorID = buildTask.payload.id;			// this is used for this function as it is used to avoid doubling up
-		const gx = Math.floor(derrick.x / cellSize);
-		const gy = Math.floor(derrick.y / cellSize);
+		const id = gameTime + "_CONSTRUCT_OIL_CLUSTER_" + tickUID;
+		const regionID = cluster.id;				
 
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
+		// shortcut: the danger check watches only the first derrick, switch to every derrick if far-apart pairs get aborted late
+		const md = this.#createMissionOrders(missionType, id, id, regionID, firstDerrick.gx, firstDerrick.gy);
+		md.x = firstDerrick.x;
+		md.y = firstDerrick.y;
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
-		});		
-		md.orders = () => buildOilDerrick(md.taskForceID, buildTask.structureID, derrick);		
-		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
-
-		return md;
-	}
-
-	/**
-	 * Creates a task to build all derricks in a grid cell.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires the `.derricks` property (e.g. `gridCell` contains `.derricks`).
-	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
-	 */
-	createBuildAllDerricksInSectorTask({missionType, buildTask, tickUID}) {				
-		const sector = buildTask.payload;
-		const sectorDerricks = buildTask.payload.derricks;
-
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
-		if (engineeringReserve.length === 0) {
-			return undefined;
-		}
-		
-		let MAX_TRUCKS = 1;
-		
-		// Select closest trucks to sector
-		engineeringReserve.sort((a,b) => distSq(a.x, buildTask.x, a.y, buildTask.y) - distSq(b.x, buildTask.x, b.y, buildTask.y));	
-		const taskForceUnits = engineeringReserve.slice(0, MAX_TRUCKS);
-
-		if (!isStructureAvailable(buildTask.structureID, me)) {
-			warn(`createBuildAllDerricksInSectorTask(): Structure not available: "${buildTask.structureID}" - were oil derricks disabled?`);
-			return undefined;
-		}
-
-		// Create mission details
-		const id = gameTime + "_CONSTRUCT_SECTOR_DERRICKS_" + tickUID;
-		const sectorID = sector.id;				// this is used for this function as it is used to avoid doubling up
-		const gx = sector.gx;
-		const gy = sector.gy;
-		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
-		taskForceUnits.forEach((droid) => {
-			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
-			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
-		});		
-		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, sectorDerricks);		
-		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
+		});
+		md.orders = () => buildMultipleOilDerricks(md.taskForceID, buildTask.structureID, cluster.derricks);
+		// A truck that finished its cluster stays there, unless `missionWasAbortedForDanger()` yields true at the point that `ceaseOrders()` is called.
+		const missionWasAbortedForDanger = () => md.missionStatus === MISSION_STATUS.ABORT;
+		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE, missionWasAbortedForDanger());
 
 		return md;
 	}
@@ -911,7 +768,7 @@ class armyEngineering {
 		const gx = Math.floor(x / cellSize);
 		const gy = Math.floor(y / cellSize);
 
-		const md = this.#createMissionOrders(missionType, id, id, "SECTOR_ID_UNUSED", gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, "REGION_ID_UNUSED", gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: reserveID, droidID: droid.id});
@@ -924,7 +781,7 @@ class armyEngineering {
 
 	/**
 	 * Creates a task to build one defensive structure near a specified location.
-	 * @param {MissionParams} params Build information. Note: `buildTask.payload` requires the `.x` and `.y` properties.
+	 * @param {MissionParams} params Build information. Note: `buildTask.payload` is `{id, x, y, radius}`: the derrick to defend and the danger radius a picked truck must be clear of.
 	 * @returns {ConstructionMissionData | undefined} Returns `missionData` if mission was successfully created (all conditions satisfied), else `undefined`.
 	 */
 	createBuildNearbyDefenceTask({missionType, buildTask, tickUID}) {
@@ -937,7 +794,7 @@ class armyEngineering {
 
 		const MINIMUM_TRUCKS = 2;
 		
-		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE);
+		let engineeringReserve = state.g.enumGroup(ENGINEERING.ENGINEERING_RESERVE).filter(truck => !isThreatenedWithin(state, truck.x, truck.y, currDerrick.radius));
 		if (engineeringReserve.length < MINIMUM_TRUCKS) {
 			return undefined;
 		}
@@ -959,15 +816,17 @@ class armyEngineering {
 
 		// Create mission details
 		const id = gameTime + "_CONSTRUCT_NEARBY_DEFENCE_" + tickUID;
-		const sectorID = derrickID;			
+		const regionID = derrickID;			
 		const gx = Math.floor(preferredLoc.x / cellSize);
 		const gy = Math.floor(preferredLoc.y / cellSize);
 		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, regionID, gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});		
+		md.x = x;
+		md.y = y;
 		md.orders = () => buildSingleStructure(md.taskForceID, buildTask.structureID, preferredLoc.x, preferredLoc.y);		
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
 
@@ -1002,16 +861,16 @@ class armyEngineering {
 
 		// Create mission details
 		const id = gameTime + "_CONSTRUCT_REPAIR_CENTER_" + tickUID;
-		const sectorID = loc.id;			
+		const regionID = loc.id;			
 		const gx = Math.floor(loc.x / cellSize);
 		const gy = Math.floor(loc.y / cellSize);
 		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, regionID, gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});
 		});		
-		md.orders = () => buildSingleStructure(md.taskForceID, buildTask.structureID, loc.x, loc.y);		
+		md.orders = () => buildRepairCentre(md.taskForceID, buildTask.structureID, loc.x, loc.y);
 		md.ceaseOrders = () => this.#finaliseConstruction(md, ENGINEERING.ENGINEERING_RESERVE);
 
 		return md;
@@ -1040,11 +899,11 @@ class armyEngineering {
 
 		// Create mission details
 		const id = gameTime + "_DEMOLISH_REPAIR_CENTER_" + tickUID;
-		const sectorID = loc.id;			
+		const regionID = loc.id;			
 		const gx = Math.floor(loc.x / cellSize);
 		const gy = Math.floor(loc.y / cellSize);
 		
-		const md = this.#createMissionOrders(missionType, id, id, sectorID, gx, gy);
+		const md = this.#createMissionOrders(missionType, id, id, regionID, gx, gy);
 		taskForceUnits.forEach((droid) => {
 			state.g.addDroidToGroup({groupID: md.taskForceID, droidID: droid.id});
 			state.g.removeDroidFromGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});

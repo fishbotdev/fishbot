@@ -175,7 +175,7 @@ function getOrdinal(n) {
  * This function implements a 2D-array.
  * 
  * This implementation is used to store the grid cells representation of the map because:
- *  - ease of use when searching nearby sectors (indices are already numeric)
+ *  - ease of use when searching in adjacent cells (indices are already numeric)
  *  - numeric indices are more efficient than constructing a string to index a grid entry
  * @param {number} numXCells
  * @param {number} numYCells
@@ -425,4 +425,40 @@ function getWalkableTiles(isBaseNonReachableTile) {
 	}
 
 	return visited;
+}
+
+/**
+ * BFS from specified (x, y) to every derrick position within `maxSteps`.
+ * @param {MapData} mapData
+ * @param {number} x
+ * @param {number} y
+ * @param {number} maxSteps
+ * @returns {Map<number, number>} derrick tile index (`y * mapWidth + x`) -> steps
+ */
+function getPathStepsToDerricks(mapData, x, y, maxSteps) {
+	const isWalkable = mapData.isWalkable;
+	const isDerrickPosition = mapData.isDerrickPosition;
+
+	const steps = new Map([[y * mapWidth + x, 0]]);
+	const derrickSteps = new Map();
+	const queue = [[x, y]];
+
+	for (let head = 0; head < queue.length; head++) {
+		const [cx, cy] = queue[head];
+		const s = steps.get(cy * mapWidth + cx);
+		if (s === maxSteps) continue;
+
+		for (const [nx, ny] of [[cx - 1, cy], [cx + 1, cy], [cx, cy - 1], [cx, cy + 1]]) {
+			const idx = ny * mapWidth + nx;
+			if (nx < 0 || ny < 0 || nx >= mapWidth || ny >= mapHeight || steps.has(idx)) continue;
+
+			// Despite being non-walkable, adjacent derricks should be counted.
+			if (!isWalkable[nx][ny] && !isDerrickPosition[nx][ny]) continue;
+
+			steps.set(idx, s + 1);
+			queue.push([nx, ny]);
+			if (isDerrickPosition[nx][ny]) derrickSteps.set(idx, s + 1);
+		}
+	}
+	return derrickSteps;
 }

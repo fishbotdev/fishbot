@@ -36,9 +36,11 @@
  * @property {Function} ceaseOrders		Mission cleanup callback
  * @property {number} timeStarted		= `gameTime` at mission start
  * @property {number} timeCompleted
- * @property {string} sectorID			Position parameter: (v0.3.0 sector system / object uid)
- * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 sector system)
- * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 sector system)
+ * @property {string} regionID			Position parameter: id of the oil cluster / derrick / location the mission targets
+ * @property {number} gx				Position parameter: grid x coordinate (v0.4.0 grid system)
+ * @property {number} gy				Position parameter: grid y coordinate (v0.4.0 grid system)
+ * @property {number} [x]				Position parameter: the site's x coordinate (for oil cluster sites: its first derrick; for oil defence sites: the defended derrick)
+ * @property {number} [y]				Position parameter: the site's y coordinate
  */
 
 /**
@@ -97,9 +99,6 @@
  * @property {number[][]} adaThreat
  * @property {number[][]} enemyStaticDefenceThreat
  * @property {number[][]} enemyUnitThreat
- * @property {number[][]} distanceFromMyBase
- * @property {number[][]} totalDerricksInCell
- * @property {number[][]} unclaimedDerricksInCell
  * @property {number[][]} controlStability
  */
 
@@ -113,6 +112,33 @@
  * @property {number} gy
  * @property {boolean} isClaimed
  * @property {number | undefined} playerID
+ * @property {number} pathStepsFromBase ground path steps from base; Infinity if unreachable
+ * @property {number[]} pathStepsFromStarts ground path steps from each start position, indexed by player ID; Infinity if unreachable
+ */
+
+/**
+ * Type definitions for `worldState.poi.oilClusters`. An 'oil cluster' is a group of 1-5 derricks intended to be captured by one truck.
+ * @typedef {Object} OilClusterObject
+ * @property {string} id
+ * @property {DerrickObject[]} derricks in build order (nearest to base first)
+ */
+
+/**
+ * Type definitions for a defence site: where one hardpoint covers the derricks within its reach.
+ * @typedef {Object} DefenceSiteObject
+ * @property {string} id
+ * @property {DerrickObject} centre the derrick the hardpoint is built next to
+ * @property {DerrickObject[]} derricks the derricks this site covers (its centre may already belong to an earlier site)
+ * @property {number} x build point: the middle of its derricks if they share a cluster, else the centre
+ * @property {number} y
+ */
+
+/**
+ * Type definitions for `worldState.poi.oilSectors`. An 'oil sector' is the smallest group of whole oil clusters and whole defence sites.
+ * @typedef {Object} OilSectorObject
+ * @property {string} id
+ * @property {OilClusterObject[]} clusters nearest to base first
+ * @property {DefenceSiteObject[]} defenceSites
  */
 
 /**
@@ -254,9 +280,7 @@
  * @typedef {Object} BrigadeMetadata
  * @property {number} id This is the brigade ID (duplicate of the key).
  * @property {PositionInfo} location  
- * @property {number} strength Smoothed count of direct-fire units in the brigade (mortars excluded).
  * @property {number} avgBodySize Average vehicle BODY_WEIGHT (excludes cyborgs). Affects formation keeping (bigger vehicles need more room to maneuver).
- * @property {number} directFireCount Raw count of direct-fire units this update. `strength - directFireCount` is what the brigade is down on its recent peak.
  * @property {NearbyTargets} nearbyTargets
  * @property {FbObject[]} currentDirectFireTargets Previous cycle's ranked target list. Only `[0]` is read today; the rest is stored to be stepped through later.
  * @property {AirStrikeMissionRequest[]} casStrikeRequests
@@ -264,6 +288,18 @@
  *  
  * @typedef {{ [brigadeID: number]: BrigadeMetadata }} BrigadeInfo
  *
+ */
+
+/**
+ * Type definitions for `worldState.mpPlatoons`.
+ * @typedef {Object} MPPlatoonMetadata
+ * @property {number} id This is the platoon ID (duplicate of the key).
+ * @property {DefenceSiteObject | null} post The guard post it holds; always null for the MP reserve, which guards the base.
+ * @property {PositionInfo} location The post, or the base anchor for the MP reserve.
+ * @property {NearbyTargets} nearbyTargets
+ * @property {AirStrikeMissionRequest[]} casStrikeRequests
+ *
+ * @typedef {{ [platoonID: number]: MPPlatoonMetadata }} MPPlatoonInfo
  */
 
 /**
@@ -309,6 +345,8 @@
  * @property {number} SATURATION_THREAT_THRESHOLD
  * @property {number} CAS_SUPPORT_RADIUS
  * @property {number} UNITS_FOR_ADA_STRIKE
+ * @property {number} BASE_DEFENCE_RADIUS
+ * @property {number} BASE_DEFENCE_LEASH_RADIUS
  */
 
 /**
@@ -320,17 +358,27 @@
  * @property {number} ADJACENCY_WEIGHT
  * @property {number} KNOCKOUT_WEIGHT
  * @property {number} LOW_HEALTH_THRESHOLD
+ * @property {number} THREAT_WEIGHT
  * @property {number} BLOCKED_APPROACH_WEIGHT
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
  */
 
 /**
- * @typedef {Object} ForceStructureParameters
- * @property {number} RELEASE_DWELL_TICKS
- * @property {number} MAX_THREAT_RATIO
- * @property {number} MAX_UNREPLACED_LOSSES
- * @property {number} releaseDwell
+ * @typedef {Object} MPParameters
+ * @property {number} MP_RESERVE_SIZE
+ * @property {number} MIN_MP_RESERVE
+ * @property {number} REMOTE_POST_SECTORS
+ * @property {number} BASE_GUARD_RADIUS
+ * @property {number} BASE_GUARD_LEASH_RADIUS
+ * @property {number} BASE_GUARD_IDLE_RADIUS
+ * @property {number} MP_POST_RADIUS
+ * @property {number} MP_POST_PRIORITY_RADIUS
+ * @property {number} MP_POST_LEASH_RADIUS
+ * @property {number} MP_POST_IDLE_RADIUS
+ * @property {number} MP_POST_FORTIFIED_RADIUS
+ * @property {number} MP_CAS_RADIUS
+ * @property {number} MP_CAS_AIRCRAFT
  */
 
 /**
@@ -339,11 +387,10 @@
  * @property {number} MAX_PARALLEL_OIL_CAP_TASKS
  * @property {number} MAX_PARALLEL_DEFENCE_BUILD_TASKS
  * @property {number} MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS
- * @property {number} ABORTED_SECTOR_COOLDOWN_MS
+ * @property {number} ABORTED_REGION_COOLDOWN_MS
+ * @property {number} BUILD_SITE_DANGER_RADIUS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
- * @property {number} DYNAMIC_FACTORY_CAP
- * @property {number} DYNAMIC_RESEARCH_LAB_CAP
  * @property {number} MAX_VTOL_REARMING_PADS 
  * @property {boolean} SHOULD_BUILD_VTOLS 
  */
@@ -366,7 +413,9 @@
  * @property {boolean} SHOULD_PRODUCE_TRUCK_VEHICLES
  * @property {number} MAX_TRUCKS_THIS_TICK
  * @property {boolean} SHOULD_PRODUCE_TRUCK_CYBORGS
- * @property {number} DYNAMIC_TRUCK_CAP	
+ * @property {number} DYNAMIC_TRUCK_CAP
+ * @property {boolean} SHOULD_PRODUCE_MP
+ * @property {number} MP_UNIT_SOFT_LIMIT
  * 
  * @property {Map<number, number>} BRIGADE_WEIGHTS
  * @property {Object} BRIGADE_COMPOSITION
@@ -379,7 +428,6 @@
  * 
  * @property {number} VEHICLE_REPAIR_THRESHOLD
  * @property {number} CYBORG_REPAIR_THRESHOLD
- * @property {number} STRENGTH_DECAY_RATE
  */
 
 /*
@@ -396,6 +444,15 @@ const MISSION_STATUS = {
 	FAILED_ABORTED: 6
 };
 Object.freeze(MISSION_STATUS);
+
+/** How an oil defence site stands: guards hold HELD then BURNING sites; ENEMY_DERRICK sites are for raiders. */
+const OIL_SITE_KIND = {
+	HELD: 'held',
+	BURNING: 'contested, burning',
+	ENEMY_DERRICK: 'contested, enemy derrick',
+	UNCONTESTED: 'uncontested, our side',
+};
+Object.freeze(OIL_SITE_KIND);
 
 
 const MISSION_PRIORITY = {
@@ -425,11 +482,10 @@ const MISSION_TYPE = {
 
 	// ARMY ENGINEERING
 	HELP_CONSTRUCT: 4000,
-	CONSTRUCT_OIL_DERRICK: 4001,
 	CONSTRUCT_BASE_STRUCTURE: 4002,
 	CONSTRUCT_SINGLE_MODULE: 4003,
 	CONSTRUCT_NEARBY_DEFENCE: 4004,
-	CONSTRUCT_ALL_DERRICKS_IN_SECTOR: 4005,
+	CONSTRUCT_OIL_CLUSTER: 4005,
 	CONSTRUCT_AUTO_DETECT_BY_STRUCTURE: 4006,
 	CONSTRUCT_REPAIR_CENTER: 4007,
 	DEMOLISH_REPAIR_CENTER: 4008,
@@ -438,11 +494,10 @@ const MISSION_TYPE = {
 const CONSTRUCTION_MISSION_TYPES = [
 	// For new missions; remember to change: `translateIntoBuildRequest()` in `hq_g4_construction.js`.
 	MISSION_TYPE.HELP_CONSTRUCT, 
-	MISSION_TYPE.CONSTRUCT_OIL_DERRICK,
 	MISSION_TYPE.CONSTRUCT_BASE_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_SINGLE_MODULE,
 	MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
-	MISSION_TYPE.CONSTRUCT_ALL_DERRICKS_IN_SECTOR,
+	MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 	MISSION_TYPE.CONSTRUCT_AUTO_DETECT_BY_STRUCTURE,
 	MISSION_TYPE.CONSTRUCT_REPAIR_CENTER,
 	MISSION_TYPE.DEMOLISH_REPAIR_CENTER
@@ -484,10 +539,19 @@ const DIVISION = {
 	BCT_RESERVE: 3016,
 
 	RETURNING_FOR_REPAIR: 4000,
+
+	MP_RESERVE: 6000,				// military police: guard the base until a platoon takes them on
+	MP_FIRST_PLATOON: 6001,			// each MP platoon holds one guard post
+	MP_SECOND_PLATOON: 6002,
+	MP_THIRD_PLATOON: 6003,
+	MP_FOURTH_PLATOON: 6004,
+	MP_FIFTH_PLATOON: 6005,
+	MP_RETURNING_FOR_REPAIR: 6006,	// damaged MPs return to MP_RESERVE once repaired, never to the army reserves
 };
 Object.freeze(DIVISION);
 
 const BRIGADE_IDS = [DIVISION.FIRST_BCT, DIVISION.SECOND_BCT, DIVISION.THIRD_BCT, DIVISION.FOURTH_BCT, DIVISION.FIFTH_BCT];
+const MP_PLATOON_IDS = [DIVISION.MP_FIRST_PLATOON, DIVISION.MP_SECOND_PLATOON, DIVISION.MP_THIRD_PLATOON, DIVISION.MP_FOURTH_PLATOON, DIVISION.MP_FIFTH_PLATOON];
 
 // The reserve force is not a group of its own: reserve units sit in these category groups (which is also where
 // newly manufactured units are placed) until resupply assigns them to a BCT.
