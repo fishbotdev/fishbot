@@ -108,7 +108,7 @@ class CommandCenter {
 			
 			MP_POST_RADIUS: 12,						// a posted guard attacks enemies within this many tiles of its post
 			MP_POST_PRIORITY_RADIUS: 8,				// anything within this radius of the guard location gets prioritised
-			MP_POST_LEASH_RADIUS: 14,			
+			MP_POST_LEASH_RADIUS: 18,			
 			MP_POST_IDLE_RADIUS: 3,				
 			MP_POST_FORTIFIED_RADIUS: 6,			// closes a guard post or releases a guard from a guard post
 			MP_CAS_RADIUS: 18,						// a manned post calls VTOLs on enemy combat units and defences within this many tiles
