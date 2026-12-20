@@ -260,17 +260,6 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-	 * Records the guard posts whose MPs were called off this tick, and forgets those whose cooldown has run out.
-	 * @param {worldState} state
-	 * @param {string[]} abortedPostIDs Posts called off this tick.
-	 * @param {number} cooldownMs How long an aborted post stays off the post list.
-	 * @returns {void}
-	 */
-	updateAbortedMPPostRecord(state, abortedPostIDs, cooldownMs) {
-		this.#updateAbortedRegionRecord(state.abortedMPPosts, abortedPostIDs, cooldownMs);
-	}
-
-	/**
 	 * Writes back what a construction tick learned about remote construction planning: the regions called off
 	 * as too dangerous (oil capture and derrick defences are recorded separately, as a defence mission reuses
 	 * the derrick's ID as its regionID), and whether a planning pass ran.

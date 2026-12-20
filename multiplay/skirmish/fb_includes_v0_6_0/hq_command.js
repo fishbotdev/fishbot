@@ -113,8 +113,6 @@ class CommandCenter {
 			MP_POST_FORTIFIED_RADIUS: 6,			// closes a guard post or releases a guard from a guard post
 			MP_CAS_RADIUS: 18,						// a manned post calls VTOLs on enemy combat units and defences within this many tiles
 			MP_CAS_AIRCRAFT: 2,						// number of vtols per strike used for guarding support
-			MP_TRANSIT_DANGER_RADIUS: 9,			// an MP outside its post's leash which meets an enemy combat unit within this many tiles is called off
-			MP_ABORTED_POST_COOLDOWN_MS: 30000,		// how long a post whose MPs were called off stays off the post list
 		};
 
 		// Aviation parameters
@@ -1142,7 +1140,7 @@ class CommandCenter {
 
 	/**
 	 * Returns the guard posts in priority order, one per MP platoon: the remote post, then the unprotected oil defence sites we hold,
-	 * then burning ones, leaving out any the enemy has fortified and any whose MPs were recently called off on the way.
+	 * then burning ones, leaving out any the enemy has fortified.
 	 * @param {worldState} state
 	 * @param {MPParameters} parameters
 	 * @returns {DefenceSiteObject[]}
@@ -1163,35 +1161,8 @@ class CommandCenter {
 			.flatMap(postKind => ranking.filter(({kind, site}) => kind === postKind && site !== remoteSite))
 			.map(({site}) => site);
 		return [...remotePost, ...oilPosts]
-			.filter(site => !isFortified(site) && !state.abortedMPPosts.has(site.id))
+			.filter(site => !isFortified(site))
 			.slice(0, this.MP_PLATOON_DESIGNATIONS.length);
-	}
-
-	/**
-	 * Returns the posts whose MPs met an enemy combat unit while still outside the post's leash, like a construction truck meeting danger
-	 * on the way to its site. At the post, MPs stand and fight.
-	 * @param {worldState} state
-	 * @param {MPParameters} parameters
-	 * @returns {string[]}
-	 */
-	#findEndangeredMPPosts(state, parameters) {
-		const ARMED_LAND_UNITS = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
-		/** @param {FbObject} t */
-		const isEnemyCombatUnit = (t) => (t.flags & ARMED_LAND_UNITS) && !(t.flags & OBJ_FLAGS.AVIATION);
-		const isInDanger = (mp) => state.grid.enumRangeLazy(mp.x, mp.y, parameters.MP_TRANSIT_DANGER_RADIUS, true, false)['targetUnits'].some(isEnemyCombatUnit);
-
-		const endangeredPostIDs = [];
-		this.MP_PLATOON_DESIGNATIONS.forEach(platoonID => {
-			const post = state.mpPlatoons[platoonID].post;
-			if (post === null) {
-				return;
-			}
-			const isInTransit = (mp) => distSq(mp.x, post.x, mp.y, post.y) > parameters.MP_POST_LEASH_RADIUS ** 2;
-			if (state.g.enumGroup(platoonID).some(mp => isInTransit(mp) && isInDanger(mp))) {
-				endangeredPostIDs.push(post.id);
-			}
-		});
-		return endangeredPostIDs;
 	}
 
 	/**
@@ -1355,18 +1326,14 @@ class CommandCenter {
 	}
 
 	/**
-	 * Directs the military police: calls off platoons that meet enemy combat units on the way to their posts, assigns the guard posts to
-	 * platoons, then has every manned platoon, and the MP reserve at the base, attack its target or hold its ground.
+	 * Directs the military police: assigns the guard posts to platoons, then has every manned platoon, and the MP reserve at the base,
+	 * attack its target or hold its ground.
 	 * @param {worldState} state
 	 */
 	runMPOperations(state) {
 		const parameters = this.MP_PARAMETERS;
 
-		const abortedPostIDs = this.#findEndangeredMPPosts(state, parameters);
-		this.toc.updateAbortedMPPostRecord(state, abortedPostIDs, parameters.MP_ABORTED_POST_COOLDOWN_MS);
-
-		// An aborted post is re-chosen at once, so its platoon returns to the reserve and the next post takes the slot
-		const POSTS_ARE_STALE = state.grid.lastUpdatedAt !== this.mpPostsUpdatedAt || abortedPostIDs.length > 0;
+		const POSTS_ARE_STALE = state.grid.lastUpdatedAt !== this.mpPostsUpdatedAt;
 		if (POSTS_ARE_STALE) {
 			this.mpPostsUpdatedAt = state.grid.lastUpdatedAt;
 			this.mpPosts = this.#chooseMPPosts(state, parameters);

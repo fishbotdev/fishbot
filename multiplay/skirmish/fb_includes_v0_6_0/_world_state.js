@@ -354,8 +354,6 @@ class worldState {
         this.abortedOilRegions = new Map();
         /** @type {Map<number | string, number>} Map from `regionID` (a derrick ID) to the `gameTime` when a defence-build task was called off as dangerous */
         this.abortedDefenceRegions = new Map();
-        /** @type {Map<string, number>} Map from guard post (defence site) ID to the `gameTime` when its MPs were called off on the way there */
-        this.abortedMPPosts = new Map();
         
         // Load balancing parameters
         this.botIsActive = true;
@@ -983,24 +981,6 @@ class worldStateBuilder {
     }
 
     /**
-     * Factory function: returns a `NearbyTargets` buffer.
-     * @returns {NearbyTargets}
-     */
-    #createNearbyTargets() {
-        return {
-            'enemyArmor': [],
-            'enemyInfantry': [],
-            'enemyIndirectFire': [],
-            'enemyADA': [],
-            'enemyDefenses': [],
-            'enemyConstructor': [],
-            'enemyIndustrial': [],
-            'enemyUtility': [],
-            'enemyAviation': [],
-        };
-    }
-
-    /**
      * Factory function to create buffers for `state.brigades`.
      * @param {worldState} state
      * @returns {BrigadeInfo} 
@@ -1091,6 +1071,24 @@ class worldStateBuilder {
         });
 
         return mpPlatoons;
+    }
+
+    /**
+     * Returns an empty `NearbyTargets` buffer, shared by brigades and MP platoons.
+     * @returns {NearbyTargets}
+     */
+    #createNearbyTargets() {
+        return {
+            'enemyArmor': [],
+            'enemyInfantry': [],
+            'enemyIndirectFire': [],
+            'enemyADA': [],
+            'enemyDefenses': [],
+            'enemyConstructor': [],
+            'enemyIndustrial': [],
+            'enemyUtility': [],
+            'enemyAviation': [],
+        };
     }
 
     /**
