@@ -517,15 +517,39 @@ class worldStateBuilder {
     }
 
     /**
+     * Links each pair of reachable derricks joined by a short ground path, with the path's length.
+     * @param {worldState} state
+     * @returns {Map<DerrickObject, Map<DerrickObject, number>>}
+     */
+    #linkDerricksByPath(state) {
+        const LINK_PATH_MAX = 25;
+        const LINK_DETOUR_RATIO = 1.5;      // vs the Manhattan gap: a bigger detour means a ridge or cliff sits between the derricks
+
+        const mapData = state.mapData;
+        const derricks = state.poi.derricks.filter(d => mapData.isReachable[d.x][d.y]);
+        const links = new Map(derricks.map(d => [d, new Map()]));
+        derricks.forEach((a, i) => {
+            const stepsFromA = getPathStepsToDerricks(mapData, a.x, a.y, LINK_PATH_MAX);
+            derricks.slice(i + 1).forEach(b => {
+                const length = stepsFromA.get(b.y * mapWidth + b.x);
+                if (length !== undefined && length <= LINK_DETOUR_RATIO * (Math.abs(a.x - b.x) + Math.abs(a.y - b.y))) {
+                    links.get(a).set(b, length);
+                    links.get(b).set(a, length);
+                }
+            });
+        });
+        return links;
+    }
+
+    /**
      * Groups reachable derricks into oil clusters, nearest cluster (by ground path from base) first; mirrors `oil_steps_sim.py`.
      * Every pair in a cluster is linked by a short ground path; clusters near base hold up to 5 derricks, elsewhere 2.
      * To be reviewed at a later date.
      * @param {worldState} state
+     * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
      * @returns {OilClusterObject[]}
      */
-    #initialiseOilClusters(state) {
-        const LINK_PATH_MAX = 25;
-        const LINK_DETOUR_RATIO = 1.5;      // vs the Manhattan gap: a bigger detour means a ridge or cliff sits between the derricks
+    #initialiseOilClusters(state, derrickLinks) {
         const HOME_RADIUS = Math.min(25, mapWidth / 2, mapHeight / 2);
         const HOME_CLUSTER_MAX = 5;
         const CLUSTER_MAX = 2;
@@ -541,11 +565,9 @@ class worldStateBuilder {
         const links = [];
         const linkedPairs = new Set();
         derricks.forEach((a, i) => {
-            const stepsFromA = getPathStepsToDerricks(mapData, a.x, a.y, LINK_PATH_MAX);
             for (let j = i + 1; j < n; j++) {
-                const b = derricks[j];
-                const length = stepsFromA.get(tileIndex(b));
-                if (length !== undefined && length <= LINK_DETOUR_RATIO * (Math.abs(a.x - b.x) + Math.abs(a.y - b.y))) {
+                const length = derrickLinks.get(a).get(derricks[j]);
+                if (length !== undefined) {
                     links.push([i, j, length]);
                     linkedPairs.add(pairKey(i, j));
                 }
@@ -583,14 +605,16 @@ class worldStateBuilder {
      * Groups oil clusters into oil sectors, each holding its defence sites (one hardpoint's reach); mirrors `oil_sectors_sim.py`.
      * A sector is the smallest group of whole clusters and whole defence sites.
      * @param {worldState} state
+     * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
      * @returns {OilSectorObject[]}
      */
-    #initialiseOilSectors(state) {
+    #initialiseOilSectors(state, derrickLinks) {
         const DEFENCE_RADIUS = 9;       // nominal sight / firing range of an Assault Gun Hardpoint
 
         const clusters = state.poi.oilClusters;
         const derricks = clusters.flatMap(cluster => cluster.derricks).sort((a, b) => a.x - b.x || a.y - b.y);
-        const isInReach = (d, centre) => distSq(d.x, centre.x, d.y, centre.y) <= DEFENCE_RADIUS ** 2;
+        // A site only covers derricks its defenders can walk to: one behind a ridge or cliff is left to its own site
+        const isInReach = (d, centre) => distSq(d.x, centre.x, d.y, centre.y) <= DEFENCE_RADIUS ** 2 && (d === centre || derrickLinks.get(centre).has(d));
         const clusterIndexOf = new Map(clusters.flatMap((cluster, k) => cluster.derricks.map(d => [d, k])));
 
         // The hardpoint goes in the middle of the site's derricks if they share a cluster (passable ground between them), else beside the centre
@@ -1163,10 +1187,11 @@ class worldStateBuilder {
             state.grid.grid[d.gx][d.gy].derricks.push(d);
         });
 
-        state.poi.oilClusters = this.#initialiseOilClusters(state);
+        const derrickLinks = this.#linkDerricksByPath(state);
+        state.poi.oilClusters = this.#initialiseOilClusters(state, derrickLinks);
         // state.poi.oilClusters.forEach(cluster => deb(`${cluster.id}: ${cluster.derricks.map(d => `(${d.x}, ${d.y})`).join(' ')}`));
 
-        state.poi.oilSectors = this.#initialiseOilSectors(state);
+        state.poi.oilSectors = this.#initialiseOilSectors(state, derrickLinks);
         // state.poi.oilSectors.forEach(sector => deb(`${sector.id}: ${sector.clusters.map(c => c.id).join(' ')} | ${sector.defenceSites.map(s => `${s.id} (${s.centre.x}, ${s.centre.y}) covers ${s.derricks.length}, build at (${s.x}, ${s.y})`).join(', ')}`));
 
         state.poi.bases = this.#initialiseBaseLocs(state); 
