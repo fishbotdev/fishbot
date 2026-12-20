@@ -358,7 +358,7 @@ function buildMultipleOilDerricks(taskForceID, structureID, derrickLocations) {
 	const trucks = state.g.enumGroup(taskForceID);
 	if (trucks.length === 0) {
 		// debug(`buildMultipleOilDerricks(): failed, no trucks`);
-		return {status: MISSION_STATUS.FAILED};
+		return {status: MISSION_STATUS.FAILED, reason: 'trucks all dead'};
 	}
 
 	let totalDerrickCount = derrickLocations.length;
@@ -514,7 +514,7 @@ function buildSingleStructure(taskForceID, structureID, x, y) {
 	const trucks = state.g.enumGroup(taskForceID);
 	if (trucks.length === 0) {
 		// debug(`buildSingleStructure(): failed, no trucks`);
-		return {status: MISSION_STATUS.FAILED};
+		return {status: MISSION_STATUS.FAILED, reason: 'trucks all dead'};
 	}
 
 	// Check if similar structures have been built nearby 
@@ -542,12 +542,12 @@ function buildSingleStructure(taskForceID, structureID, x, y) {
 		// If the structure cannot be built at x,y anymore, cancel it.
 		if (otherStructureOnTile) {		// Note: `!structureCanFit(structureID, x, y)` occasionally conflicts with enumRange so it has been removed.
 			// debug(`buildSingleStructure(): failed, something on ${x}, ${y} already`);
-			return {status: MISSION_STATUS.FAILED};		
+			return {status: MISSION_STATUS.FAILED, reason: `another player's structure on (${x}, ${y})`};		
 		}
 
 		if (hasEnemyDroidAround(x, y, enumRange(x, y, 3, ENEMIES, false))) {
 			// debug(`buildSingleStructure(): failed, enemy unit on construction point ${x} ${y}`);
-			return {status: MISSION_STATUS.FAILED};		
+			return {status: MISSION_STATUS.FAILED, reason: `enemy droid next to (${x}, ${y})`};		
 		}
 
 		// debug(`buildSingleStructure(): Nothing exists at ${x}, ${y} yet; building...`);

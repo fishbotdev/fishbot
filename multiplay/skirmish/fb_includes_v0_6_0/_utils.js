@@ -462,3 +462,42 @@ function getPathStepsToDerricks(mapData, x, y, maxSteps) {
 	}
 	return derrickSteps;
 }
+
+/**
+ * Telemetry: who holds each oil right now, e.g. "(52, 103) mine, (53, 104) P3 building, (60, 40) burning".
+ * @param {{x: number, y: number}[]} oils
+ * @returns {string}
+ */
+function describeOilOwners(oils) {
+	return oils.map(oil => {
+		const derrick = enumRange(oil.x, oil.y, 1, ALL_PLAYERS, false).find(obj => obj.type === STRUCTURE && obj.stattype === RESOURCE_EXTRACTOR && obj.x === oil.x && obj.y === oil.y);
+		let owner = tileIsBurning(oil.x, oil.y) ? 'burning' : 'free';
+		if (derrick !== undefined) {
+			owner = (derrick.player === me ? 'mine' : `P${derrick.player}`) + (derrick.status === BUILT ? '' : ' building');
+		}
+		return `(${oil.x}, ${oil.y}) ${owner}`;
+	}).join(', ');
+}
+
+/**
+ * Telemetry: the nearest armed enemies (land units and built ground defences, as the threat fields count them), e.g. "Twin MG Viper Wheels P3 4 tiles".
+ * @param {number} x
+ * @param {number} y
+ * @param {number} radius
+ * @returns {string}
+ */
+function describeArmedEnemiesNear(x, y, radius) {
+	const ARMED_LAND_UNIT = OBJ_FLAGS.ARMOUR | OBJ_FLAGS.INDIRECT_FIRE | OBJ_FLAGS.INFANTRY;
+	const BUILT_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+	const isArmed = obj => {
+		const flags = classifyGameObject(obj);
+		if (obj.type === DROID) return (flags & ARMED_LAND_UNIT) !== 0;
+		return (flags & BUILT_DEFENCE) === BUILT_DEFENCE && !(flags & OBJ_FLAGS.ADA);
+	};
+	const tilesTo = obj => Math.round(Math.sqrt(distSq(x, obj.x, y, obj.y)));
+
+	const armed = enumRange(x, y, radius, ENEMIES, false).filter(isArmed).sort((a, b) => tilesTo(a) - tilesTo(b));
+	if (armed.length === 0) return `no armed enemy within ${radius} tiles now`;
+	const nearest = armed.slice(0, 3).map(obj => `${obj.name} P${obj.player} ${tilesTo(obj)} tiles`).join(', ');
+	return armed.length > 3 ? `${nearest} +${armed.length - 3} more` : nearest;
+}
