@@ -546,6 +546,7 @@ const DIVISION = {
 	MP_THIRD_PLATOON: 6003,
 	MP_FOURTH_PLATOON: 6004,
 	MP_FIFTH_PLATOON: 6005,
+	MP_RETURNING_FOR_REPAIR: 6006,	// damaged MPs return to MP_RESERVE once repaired, never to the army reserves
 };
 Object.freeze(DIVISION);
 

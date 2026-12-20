@@ -314,7 +314,7 @@ class TacticalOperationsCenter {
 				GROUND MISSIONS
 			*/
 			case MISSION_TYPE.RETURN_FOR_REPAIR:
-				md = groundForces.createReturnForRepairMission({missionType: missionType});
+				md = groundForces.createReturnForRepairMission({missionType: missionType, groupID: args[0]});
 				break;
 
 			/*
@@ -368,9 +368,11 @@ class TacticalOperationsCenter {
 
 		const md2 = this.createNewMission({missionType: MISSION_TYPE.HELP_CONSTRUCT, priority: MISSION_PRIORITY.LOW});
 		
-		const md3 = this.createNewMission({missionType: MISSION_TYPE.RETURN_FOR_REPAIR, priority: MISSION_PRIORITY.LOW});		
+		const md3 = this.createNewMission({missionType: MISSION_TYPE.RETURN_FOR_REPAIR, priority: MISSION_PRIORITY.LOW}, DIVISION.RETURNING_FOR_REPAIR);
 
-		state.activeMissions.push(md1, md2, md3);
+		const md4 = this.createNewMission({missionType: MISSION_TYPE.RETURN_FOR_REPAIR, priority: MISSION_PRIORITY.LOW}, DIVISION.MP_RETURNING_FOR_REPAIR);
+
+		state.activeMissions.push(md1, md2, md3, md4);
 	}
 
 	#debugPrintSpatialField(heatmap, name) {

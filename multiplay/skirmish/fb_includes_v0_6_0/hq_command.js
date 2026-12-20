@@ -360,7 +360,8 @@ class CommandCenter {
 		const CYBORG_CONSTRUCTOR_AVAILABLE = cyborgFactories.length > 0;
 		const MY_TRUCK_COUNT = state.playerInfo[me]["numTrucks"];
 		const MY_MP_COUNT = this.#countMPs(state);
-		const MY_INFANTRY_COUNT = state.playerInfo[me]["numInfantryUnits"] - MY_MP_COUNT;		// MPs sit outside the infantry budget
+		const MY_MPS_UNDER_REPAIR = state.g.groupSize(DIVISION.MP_RETURNING_FOR_REPAIR);
+		const MY_INFANTRY_COUNT = state.playerInfo[me]["numInfantryUnits"] - MY_MP_COUNT - MY_MPS_UNDER_REPAIR;		// MPs sit outside the infantry budget
 
 		// todo: add sensor + repair to land vehicle count
 		const MY_LAND_VEHICLE_COUNT = (state.playerInfo[me]["numArmourUnits"] + state.playerInfo[me]["numADAUnits"] + 
@@ -1046,7 +1047,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns how many MPs FishBot has, in the reserve and in every platoon.
+	 * Returns how many MPs FishBot has on duty, in the reserve and in every platoon: MPs away for repair are not counted, so they are replaced.
 	 * @param {worldState} state
 	 * @returns {number}
 	 */
@@ -1564,16 +1565,35 @@ class CommandCenter {
 	}
 
 	/**
-	 * This function returns repaired droids to the reserves.
+	 * This function returns repaired droids to the reserves, and repaired MPs to the MP reserve.
 	 * @param {worldState} state 
 	 */
 	#recoverRepairedUnits(state) {
+		const isRepaired = droid => droid.health >= 95;
 		const repairedUnits = state.g.enumGroup(DIVISION.RETURNING_FOR_REPAIR);
 		repairedUnits.forEach(droid => {
-			if (droid.health >= 95) {
+			if (isRepaired(droid)) {
 				this.toc.resetDroidGroup(state, droid, DIVISION.RETURNING_FOR_REPAIR); 	
 			}
 		});
+
+		const repairedMPs = state.g.enumGroup(DIVISION.MP_RETURNING_FOR_REPAIR).filter(isRepaired);
+		this.toc.assignUnitsToBrigade(state, repairedMPs, DIVISION.MP_RETURNING_FOR_REPAIR, DIVISION.MP_RESERVE);
+	}
+
+	/**
+	 * Sends damaged MPs for repair: posted MPs below `platoonThreshold`, reserve MPs below `reserveThreshold`.
+	 * @param {worldState} state
+	 * @param {number} platoonThreshold
+	 * @param {number} reserveThreshold
+	 */
+	#sendDamagedMPsForRepair(state, platoonThreshold, reserveThreshold) {
+		const sendForRepair = (groupID, threshold) => {
+			const damagedMPs = state.g.enumGroup(groupID).filter(mp => mp.health < threshold);
+			this.toc.assignUnitsToBrigade(state, damagedMPs, groupID, DIVISION.MP_RETURNING_FOR_REPAIR);
+		};
+		this.MP_PLATOON_DESIGNATIONS.forEach(platoonID => sendForRepair(platoonID, platoonThreshold));
+		sendForRepair(DIVISION.MP_RESERVE, reserveThreshold);
 	}
 
 	/**
@@ -1620,6 +1640,8 @@ class CommandCenter {
 				
 				this.toc.assignUnitsToBrigade(state, unitsToBeRepaired, category, DIVISION.RETURNING_FOR_REPAIR);
 			}
+
+			this.#sendDamagedMPsForRepair(state, this.PRODUCTION_RESUPPLY_PARAMETERS.CYBORG_REPAIR_THRESHOLD, RESERVE_REPAIR_THRESHOLD);
 
 			// Units sent for repair have left their category group, but the lists read above still hold them.
 			// Re-read, so that resupply cannot hand a repair-bound unit straight back to a BCT.
