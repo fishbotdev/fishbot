@@ -47,6 +47,8 @@ class CommandCenter {
 		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
 		this.hasFilledBaseGuardOnce = false;		// once true, base guards are replaced only while the army can spare them
 		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
+		/** @type {Set<string>} */
+		this.oilSitesOnOurSide = new Set();			// oil defence sites closer to our base by ground than to any living enemy's
 
 		// Intelligence parameters
 		this.TARGET_SEARCH_RADIUS = 25;				// how many tiles away from the brigadeLocation to look for enemies (impacts computational performance)
@@ -286,6 +288,8 @@ class CommandCenter {
 			// deb(`oil dominance changed to: ${oilDominance} (${derrickCount})`);
 			this.isOilDominant = oilDominance;
 		}
+
+		this.oilSitesOnOurSide = this.#findOilSitesOnOurSide(state, livingPlayers);
 
 		/*
 			ARMY PARAMETERS
@@ -1014,6 +1018,90 @@ class CommandCenter {
 	}
 
 	/**
+	 * Returns the oil defence sites on our side of a ground-path Voronoi of the living players: closer to our base by ground than to any living enemy's.
+	 * @param {worldState} state
+	 * @param {number[]} livingPlayers
+	 * @returns {Set<string>}
+	 */
+	#findOilSitesOnOurSide(state, livingPlayers) {
+		const livingEnemies = livingPlayers.filter(player => isEnemy(player));
+		const isOnOurSide = (derrick) => derrick.pathStepsFromBase <= Math.min(...livingEnemies.map(player => derrick.pathStepsFromStarts[player]));
+		const defenceSites = state.poi.oilSectors.flatMap(sector => sector.defenceSites);
+		return new Set(defenceSites.filter(site => isOnOurSide(site.centre)).map(site => site.id));
+	}
+
+	/**
+	 * Ranks the oil defence sites without a friendly defence (held, contested, or uncontested on our side), least travel per oil first: ground path
+	 * from base divided by the derricks the site covers.
+	 * @param {worldState} state
+	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
+	 * @param {number} siteRadius a site's surroundings: friendly defences and enemy derricks within this many tiles count
+	 * @returns {{site: DefenceSiteObject, travelPerOil: number, kind: string}[]}
+	 */
+	#rankOilDefenceSites(state, baseGuardRadius, siteRadius) {
+		const controlStability = state.fields.controlStability;
+
+		const MAX_CONTROL = 5;
+		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+
+		/** @param {FbObject} obj */
+		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
+
+		/**
+		 * Ranks a defence site, or returns undefined if it should not be defended.
+		 * @param {DefenceSiteObject} site
+		 */
+		const rankSite = site => {
+			const gx = Math.floor(site.x / state.grid.cellSize);
+			const gy = Math.floor(site.y / state.grid.cellSize);
+			const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= baseGuardRadius ** 2;
+			const IS_HELD_BY_ENEMY = controlStability[gx][gy] <= -MAX_CONTROL;
+			if (IS_GUARDED_BY_BASE_GUARDS || IS_HELD_BY_ENEMY) return undefined;
+
+			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
+			const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence);
+			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
+			if (HAS_FRIENDLY_DEFENCE_NEARBY) return undefined;
+
+			const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
+			const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
+			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
+			if (!IS_HELD && !IS_CONTESTED && !this.oilSitesOnOurSide.has(site.id)) return undefined;
+
+			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
+			return {'site': site, 'travelPerOil': site.centre.pathStepsFromBase / site.derricks.length, 'kind': kind};
+		};
+
+		return state.poi.oilSectors
+			.flatMap(sector => sector.defenceSites)
+			.map(rankSite)
+			.filter(option => option !== undefined)
+			.sort((p, q) => p.travelPerOil - q.travelPerOil);
+	}
+
+	/**
+	 * Picks the remote guard post: of the furthest oil sectors on our side beyond the base guards' reach, the one with the most oil
+	 * (the further on a tie), at its defence site covering the most derricks.
+	 * @param {worldState} state
+	 * @param {number} baseGuardRadius sectors this close to base are left to the base guards
+	 * @param {number} sectorsConsidered how many of the furthest sectors on our side to choose from
+	 * @returns {DefenceSiteObject | undefined}
+	 */
+	#pickRemoteGuardSite(state, baseGuardRadius, sectorsConsidered) {
+		const oilsIn = sector => sector.clusters.reduce((count, cluster) => count + cluster.derricks.length, 0);
+		const biggestSiteOf = sector => sector.defenceSites.reduce((best, site) => site.derricks.length > best.derricks.length ? site : best);
+		const isBeyondBaseGuards = site => distSq(site.x, baseLocation.x, site.y, baseLocation.y) > baseGuardRadius ** 2;
+		const pathTo = candidate => candidate.site.centre.pathStepsFromBase;
+
+		const furthest = state.poi.oilSectors
+			.map(sector => ({'oils': oilsIn(sector), 'site': biggestSiteOf(sector)}))
+			.filter(({site}) => isBeyondBaseGuards(site) && Number.isFinite(site.centre.pathStepsFromBase) && this.oilSitesOnOurSide.has(site.id))
+			.sort((p, q) => pathTo(q) - pathTo(p))
+			.slice(0, sectorsConsidered);
+		return furthest.sort((p, q) => q.oils - p.oils)[0]?.site;
+	}
+
+	/**
 	 * Puts one guard on each unfortified guard post. Remaining guards sit at the base. 
 	 * @param {worldState} state
 	 * @param {GroundForceParameters} parameters
@@ -1071,9 +1159,9 @@ class CommandCenter {
 		if (state.grid.lastUpdatedAt !== this.guardPostsUpdatedAt) {
 			this.guardPostsUpdatedAt = state.grid.lastUpdatedAt;
 			// Guards expect little combat: oil we hold comes first, then burning oil; enemy derricks are left for raiders
-			const ranking = engineering.rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
+			const ranking = this.#rankOilDefenceSites(state, parameters.BASE_GUARD_RADIUS, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
 			// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
-			const remoteSite = engineering.pickRemoteGuardSite(state, parameters.BASE_GUARD_RADIUS, parameters.REMOTE_GUARD_SECTORS);
+			const remoteSite = this.#pickRemoteGuardSite(state, parameters.BASE_GUARD_RADIUS, parameters.REMOTE_GUARD_SECTORS);
 			const remotePost = ranking.filter(({site}) => site === remoteSite).map(({site}) => site);
 			const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING]
 				.flatMap(postKind => ranking.filter(({kind, site}) => kind === postKind && site !== remoteSite))
