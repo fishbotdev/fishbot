@@ -379,6 +379,8 @@
  * @property {number} MP_POST_FORTIFIED_RADIUS
  * @property {number} MP_CAS_RADIUS
  * @property {number} MP_CAS_AIRCRAFT
+ * @property {number} MP_TRANSIT_DANGER_RADIUS
+ * @property {number} MP_ABORTED_POST_COOLDOWN_MS
  */
 
 /**
@@ -540,8 +542,8 @@ const DIVISION = {
 
 	RETURNING_FOR_REPAIR: 4000,
 
-	MP_RESERVE: 6000,				// military police: guard the base until a platoon takes them on
-	MP_FIRST_PLATOON: 6001,			// each MP platoon holds one guard post
+	MP_RESERVE: 6000,				
+	MP_FIRST_PLATOON: 6001,			
 	MP_SECOND_PLATOON: 6002,
 	MP_THIRD_PLATOON: 6003,
 	MP_FOURTH_PLATOON: 6004,
