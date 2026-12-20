@@ -1014,9 +1014,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Puts one base guard on each unfortified guard post. A guard keeps its post while both remain; other posts take the closest
-	 * free guard. Guards left without a post guard the base. No guard is sent at a finished enemy defence.
-	 * Posts are the remote post, then the top unprotected oil defence sites we hold, then burning ones, threatened ones included, so a guard holds its post when the enemy turns up.
+	 * Puts one guard on each unfortified guard post. Remaining guards sit at the base. 
 	 * @param {worldState} state
 	 * @param {GroundForceParameters} parameters
 	 */
