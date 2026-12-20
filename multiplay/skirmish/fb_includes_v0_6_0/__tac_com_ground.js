@@ -25,8 +25,15 @@ function returnForRepair(taskForceID) {
 	
 	const HAVE_REPAIR = state.playerInfo[me]["numRepairFacilities"] > 0;
 
+	// WZ pathfinding makes units meeting head-on orbit each other instead of passing; a random 1-tile nudge now and then breaks the tie
+	const NUDGE_CHANCE = 1 / 8;
+	const NUDGE_OFFSETS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
 	unitsToRepair.forEach(droid => {
-		if (HAVE_REPAIR) {
+		if (Math.random() < NUDGE_CHANCE) {
+			const [dx, dy] = NUDGE_OFFSETS[Math.floor(Math.random() * NUDGE_OFFSETS.length)];
+			orderDroidLoc(droid, DORDER_MOVE, clampValue(droid.x + dx, 0, mapWidth - 1), clampValue(droid.y + dy, 0, mapHeight - 1));
+		} else if (HAVE_REPAIR) {
 			orderDroid(droid, DORDER_RTR);
 		} else {
 			orderDroid(droid, DORDER_RTB);		// assuming mobile repair units will be at base
