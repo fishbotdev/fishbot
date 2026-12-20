@@ -50,7 +50,7 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates one capture option per oil cluster with open derricks, nearest cluster (by ground path from base) first.
+	 * Generates one capture option per oil cluster with open derricks, least travel per oil first: ground path from base divided by the oils in its sector.
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
 	 * @param {number} siteRadius
@@ -63,18 +63,24 @@ class armyEngineering {
 			structureData: STRUCTURES["Oil Derrick"],
 			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
 		});
+		const sectorOilsOf = new Map(state.poi.oilSectors.flatMap(sector => {
+			const oils = sector.clusters.reduce((count, cluster) => count + cluster.derricks.length, 0);
+			return sector.clusters.map(cluster => [cluster.id, oils]);
+		}));
 
-		const options = [];
+		const openClusters = [];
 		state.poi.oilClusters.forEach(cluster => {
 			if (excludedClusterIDs.includes(cluster.id)) return;
 
 			const capturableDerricks = cluster.derricks.filter(isCapturable);
 			if (capturableDerricks.length > 0) {
-				options.push(createOilClusterCaptureRequest(cluster.id, capturableDerricks));
+				const travelPerOil = cluster.derricks[0].pathStepsFromBase / sectorOilsOf.get(cluster.id);
+				openClusters.push({'id': cluster.id, 'derricks': capturableDerricks, 'travelPerOil': travelPerOil});
 			}
 		});
+		openClusters.sort((p, q) => p.travelPerOil - q.travelPerOil);
 
-		return options;
+		return openClusters.map(cluster => createOilClusterCaptureRequest(cluster.id, cluster.derricks));
 	}
 
 	/**
