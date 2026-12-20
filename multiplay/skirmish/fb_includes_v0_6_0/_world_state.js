@@ -320,6 +320,9 @@ class worldState {
         /** @type {BrigadeInfo} */
         this.brigades = {};
 
+        /** @type {MPPlatoonInfo} */
+        this.mpPlatoons = {};
+
         this.aviationTargets = {
             /** @type {AirStrikeMissionRequestLazy[]} */
             'raidTargets': [],
@@ -984,24 +987,6 @@ class worldStateBuilder {
      */
     #initialiseBrigades(state) {
 
-        /** @returns {FbObject[]} */
-        const createTargetObjectArray = () => [];
-
-        /** @returns {NearbyTargets} */
-        const createNearbyTargetsArray = () => {
-            return {
-                'enemyArmor': createTargetObjectArray(),
-                'enemyInfantry': createTargetObjectArray(), 
-                'enemyIndirectFire': createTargetObjectArray(), 
-                'enemyADA': createTargetObjectArray(), 
-                'enemyDefenses': createTargetObjectArray(),
-                'enemyConstructor': createTargetObjectArray(), 
-                'enemyIndustrial': createTargetObjectArray(), 
-                'enemyUtility': createTargetObjectArray(), 
-                'enemyAviation': createTargetObjectArray(), 
-            };
-        };
-
         /** @returns {AirStrikeMissionRequest[]} */
         const createCASStrikeRequests = () => [];
 
@@ -1036,7 +1021,7 @@ class worldStateBuilder {
             return {
                 'id': brigadeID,
                 'location': {'x': x, 'y': y, 'z': z},
-                'nearbyTargets': createNearbyTargetsArray(),
+                'nearbyTargets': this.#createNearbyTargets(),
                 'currentDirectFireTargets': createCurrentDirectFireTargets(),
                 'casStrikeRequests': createCASStrikeRequests(),
                 'avgBodySize': BODY_WEIGHT.MEDIUM,      // neutral until the first resupply update: medium-bodied brigades use the baseline cohesion radii
@@ -1055,6 +1040,55 @@ class worldStateBuilder {
         brigades[DIVISION.BCT_RESERVE] = createNewBrigadeObject(DIVISION.BCT_RESERVE);
 
         return brigades;
+    }
+
+    /**
+     * Factory function to create buffers for `state.mpPlatoons`: one per MP platoon, plus the MP reserve.
+     * @returns {MPPlatoonInfo}
+     */
+    #initialiseMPPlatoons() {
+
+        /**
+         * Creates an empty MP platoon object.
+         * @param {number} platoonID
+         * @returns {MPPlatoonMetadata}
+         */
+        const createNewPlatoonObject = (platoonID) => {
+            const x = baseLocation.x, y = baseLocation.y, z = MapTiles[y][x].height;
+            return {
+                'id': platoonID,
+                'post': null,
+                'location': {'x': x, 'y': y, 'z': z},
+                'nearbyTargets': this.#createNearbyTargets(),
+                'casStrikeRequests': [],
+            };
+        };
+
+        /** @type {MPPlatoonInfo} */
+        const mpPlatoons = {};
+        [...MP_PLATOON_IDS, DIVISION.MP_RESERVE].forEach(id => {
+            mpPlatoons[id] = createNewPlatoonObject(id);
+        });
+
+        return mpPlatoons;
+    }
+
+    /**
+     * Returns an empty `NearbyTargets` buffer, shared by brigades and MP platoons.
+     * @returns {NearbyTargets}
+     */
+    #createNearbyTargets() {
+        return {
+            'enemyArmor': [],
+            'enemyInfantry': [],
+            'enemyIndirectFire': [],
+            'enemyADA': [],
+            'enemyDefenses': [],
+            'enemyConstructor': [],
+            'enemyIndustrial': [],
+            'enemyUtility': [],
+            'enemyAviation': [],
+        };
     }
 
     /**
@@ -1144,6 +1178,7 @@ class worldStateBuilder {
         state.playerInfo = this.#initialisePlayerInfo(state);
 
         state.brigades = this.#initialiseBrigades(state);
+        state.mpPlatoons = this.#initialiseMPPlatoons();
 
         state.MAX_STRUCTURE_COUNT = this.#initialiseMaxStructureCounts(); 
         state.MAX_DROID_COUNT = this.#initialiseMaxDroidCounts();

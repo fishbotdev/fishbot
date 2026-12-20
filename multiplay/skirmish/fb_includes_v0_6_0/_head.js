@@ -291,6 +291,18 @@
  */
 
 /**
+ * Type definitions for `worldState.mpPlatoons`.
+ * @typedef {Object} MPPlatoonMetadata
+ * @property {number} id This is the platoon ID (duplicate of the key).
+ * @property {DefenceSiteObject | null} post The guard post it holds; always null for the MP reserve, which guards the base.
+ * @property {PositionInfo} location The post, or the base anchor for the MP reserve.
+ * @property {NearbyTargets} nearbyTargets
+ * @property {AirStrikeMissionRequest[]} casStrikeRequests
+ *
+ * @typedef {{ [platoonID: number]: MPPlatoonMetadata }} MPPlatoonInfo
+ */
+
+/**
  * @typedef {Object} TargetCandidate
  * A target under consideration this cycle. `target` is what FishBot reasons about and persists between cycles;
  * `targetObj` is fetched fresh each cycle for its position & health, and is handed to the engine.
@@ -350,18 +362,22 @@
  * @property {number} BLOCKED_APPROACH_WEIGHT
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
- * @property {number} GUARD_POST_COUNT
- * @property {number} REMOTE_GUARD_SECTORS
- * @property {number} BASE_GUARDS_KEPT
- * @property {number} GUARD_POST_RADIUS
- * @property {number} GUARD_POST_PRIORITY_RADIUS
- * @property {number} GUARD_POST_LEASH_RADIUS
- * @property {number} GUARD_POST_IDLE_RADIUS
- * @property {number} GUARD_POST_FORTIFIED_RADIUS
- * @property {number} GUARD_AIR_SUPPORT_AIRCRAFT
+ */
+
+/**
+ * @typedef {Object} MPParameters
+ * @property {number} MP_RESERVE_SIZE
+ * @property {number} MIN_MP_RESERVE
+ * @property {number} REMOTE_POST_SECTORS
  * @property {number} BASE_GUARD_RADIUS
  * @property {number} BASE_GUARD_LEASH_RADIUS
  * @property {number} BASE_GUARD_IDLE_RADIUS
+ * @property {number} MP_POST_RADIUS
+ * @property {number} MP_POST_PRIORITY_RADIUS
+ * @property {number} MP_POST_LEASH_RADIUS
+ * @property {number} MP_POST_IDLE_RADIUS
+ * @property {number} MP_POST_FORTIFIED_RADIUS
+ * @property {number} MP_CAS_AIRCRAFT
  */
 
 /**
@@ -397,7 +413,8 @@
  * @property {number} MAX_TRUCKS_THIS_TICK
  * @property {boolean} SHOULD_PRODUCE_TRUCK_CYBORGS
  * @property {number} DYNAMIC_TRUCK_CAP
- * @property {boolean} SHOULD_PRODUCE_BASE_GUARD
+ * @property {boolean} SHOULD_PRODUCE_MP
+ * @property {number} MP_UNIT_SOFT_LIMIT
  * 
  * @property {Map<number, number>} BRIGADE_WEIGHTS
  * @property {Object} BRIGADE_COMPOSITION
@@ -521,11 +538,18 @@ const DIVISION = {
 	BCT_RESERVE: 3016,
 
 	RETURNING_FOR_REPAIR: 4000,
-	BASE_GUARD: 4001,
+
+	MP_RESERVE: 6000,				// military police: guard the base until a platoon takes them on
+	MP_FIRST_PLATOON: 6001,			// each MP platoon holds one guard post
+	MP_SECOND_PLATOON: 6002,
+	MP_THIRD_PLATOON: 6003,
+	MP_FOURTH_PLATOON: 6004,
+	MP_FIFTH_PLATOON: 6005,
 };
 Object.freeze(DIVISION);
 
 const BRIGADE_IDS = [DIVISION.FIRST_BCT, DIVISION.SECOND_BCT, DIVISION.THIRD_BCT, DIVISION.FOURTH_BCT, DIVISION.FIFTH_BCT];
+const MP_PLATOON_IDS = [DIVISION.MP_FIRST_PLATOON, DIVISION.MP_SECOND_PLATOON, DIVISION.MP_THIRD_PLATOON, DIVISION.MP_FOURTH_PLATOON, DIVISION.MP_FIFTH_PLATOON];
 
 // The reserve force is not a group of its own: reserve units sit in these category groups (which is also where
 // newly manufactured units are placed) until resupply assigns them to a BCT.

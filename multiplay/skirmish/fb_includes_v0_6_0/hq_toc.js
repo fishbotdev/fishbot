@@ -1074,7 +1074,7 @@ class TacticalOperationsCenter {
      * @returns {number} new groupID
      */
     setNewDroidGroup(state, droid, factory = null) {
-		const SPECIAL_JOB_TYPES = [DIVISION.BASE_GUARD, ENGINEERING.BASE_BUILDER];
+		const SPECIAL_JOB_TYPES = [DIVISION.MP_RESERVE, ENGINEERING.BASE_BUILDER];
 		const hasDesignatedJob = job => factory != null && job.factory.id === factory.id && SPECIAL_JOB_TYPES.includes(job.type);
 		const DESIGNATED_JOB = state.activeProductionJobs.find(hasDesignatedJob);
 
