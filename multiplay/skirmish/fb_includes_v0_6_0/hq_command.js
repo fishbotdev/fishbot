@@ -305,10 +305,12 @@ class CommandCenter {
 			CONSTRUCTION PARAMETERS
 		*/
 
+		const INITIAL_TRUCK_RUSH_PERIOD = gameTime < 90000;
+
 		// Concurrency
 		const MAX_PARALLEL_BASE_BUILD_TASKS = 1;
 		const MAX_PARALLEL_OIL_CAP_TASKS = 4;
-		const MAX_PARALLEL_DEFENCE_BUILD_TASKS = (gameTime < 90000) ? 1 : 2;		// a second hardpoint once the initial truck rush is over
+		const MAX_PARALLEL_DEFENCE_BUILD_TASKS = INITIAL_TRUCK_RUSH_PERIOD ? 1 : 2;		
 		const MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS = 1;
 
 		this.CONSTRUCTION_PARAMETERS.MAX_PARALLEL_BASE_BUILD_TASKS = MAX_PARALLEL_BASE_BUILD_TASKS;
@@ -401,8 +403,6 @@ class CommandCenter {
 		const ARMY_CAN_SPARE_TRUCK = SUFFICIENT_LAND_VEHICLES;
 		const TRUCK_DEFICIT = TRUCK_SOFT_LIMIT - MY_TRUCK_COUNT;
 		const MAX_TRUCKS_THIS_TICK = this.hasReachedTruckCapOnce ? 1 : TRUCK_DEFICIT;
-
-		const INITIAL_TRUCK_RUSH_PERIOD = gameTime < 90000;
 
 		const SHOULD_PRODUCE_TRUCK_VEHICLES = !HIT_TRUCK_LIMIT && (ARMY_CAN_SPARE_TRUCK || INITIAL_TRUCK_RUSH_PERIOD);
 		const SHOULD_PRODUCE_TRUCK_CYBORGS = !HIT_TRUCK_LIMIT && CYBORG_CONSTRUCTOR_AVAILABLE && !INITIAL_TRUCK_RUSH_PERIOD && (!ARMY_CAN_SPARE_TRUCK);
@@ -1070,7 +1070,7 @@ class CommandCenter {
 
 	/**
 	 * Ranks the oil defence sites without a friendly defence (held, contested, or uncontested on our side), least travel per oil first: ground path
-	 * from base divided by the derricks the site covers. Shared by MP posts and hardpoints.
+	 * from base divided by the derricks the site covers. Shared by MP posts (units) and hardpoints (structures).
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: friendly defences and enemy derricks within this many tiles count
