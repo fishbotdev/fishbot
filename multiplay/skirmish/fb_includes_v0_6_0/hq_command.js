@@ -1411,22 +1411,16 @@ class CommandCenter {
 		/** @type {(number | string)[]} */
 		const abortedDefenceRegionIDs = [];
 
-		// Cancels a mission if any truck is in danger, or if the site is threatened and no truck has reached it yet.
+		// Cancels a mission only if the site is threatened before any truck reaches it: trucks are never recalled for their own danger, as in b944ff8.
 		// The same radius test as planning, so a mission is never planned and then aborted straight away.
 		activeRemoteMissions.forEach(md => {
 			const assignedTrucks = state.g.enumGroup(md.id);
 
 			const SITE_IS_THREATENED = isThreatenedWithin(state, md.x, md.y, SITE_DANGER_RADIUS);
-			const isTruckInDanger = (truck) => isThreatenedWithin(state, truck.x, truck.y, SITE_DANGER_RADIUS);
 			const hasReachedSite = (truck) => distSq(truck.x, md.x, truck.y, md.y) <= SITE_DANGER_RADIUS ** 2;
 
-			const ANY_TRUCK_CURRENTLY_IN_DANGER = assignedTrucks.some(isTruckInDanger);
-			if (!SITE_IS_THREATENED && !ANY_TRUCK_CURRENTLY_IN_DANGER) {
-				return;
-			}
-
 			const NO_TRUCK_HAS_REACHED_SITE = !assignedTrucks.some(hasReachedSite);
-			if (ANY_TRUCK_CURRENTLY_IN_DANGER || NO_TRUCK_HAS_REACHED_SITE) {
+			if (SITE_IS_THREATENED && NO_TRUCK_HAS_REACHED_SITE) {
 				// debug(`aborted (${md.id}) @ (${md.x}, ${md.y}); high threat`);
 				md.missionStatus = MISSION_STATUS.ABORT;
 
