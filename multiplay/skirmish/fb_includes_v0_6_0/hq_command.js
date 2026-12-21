@@ -49,6 +49,8 @@ class CommandCenter {
 		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
 		/** @type {Set<string>} */
 		this.oilSitesOnOurSide = new Set();			// oil defence sites closer to our base by ground than to any living enemy's
+		/** @type {Set<string>} */
+		this.frontierOilSites = new Set();			// oil defence sites on the edge of our side
 
 		// Intelligence parameters
 		this.TARGET_SEARCH_RADIUS = 25;				// how many tiles away from the brigadeLocation to look for enemies (impacts computational performance)
@@ -295,6 +297,7 @@ class CommandCenter {
 		}
 
 		this.oilSitesOnOurSide = this.#findOilSitesOnOurSide(state, livingPlayers);
+		this.frontierOilSites = this.#findFrontierOilSites(state, livingPlayers);
 
 		/*
 			ARMY PARAMETERS
@@ -1069,6 +1072,27 @@ class CommandCenter {
 	}
 
 	/**
+	 * Returns the oil defence sites on the edge of our side: well inside it, with no other such site nearby that is closer to an enemy.
+	 * @param {worldState} state
+	 * @param {number[]} livingPlayers
+	 * @returns {Set<string>}
+	 */
+	#findFrontierOilSites(state, livingPlayers) {
+		const MIN_MARGIN = 10;		// ground path steps a site must be nearer our base than any living enemy's
+		const SHADOW_RADIUS = 15;	// a site this close to one of ours nearer the enemy sits behind it
+
+		const livingEnemies = livingPlayers.filter(player => isEnemy(player));
+		/** @param {DefenceSiteObject} site */
+		const stepsFromEnemy = site => Math.min(...livingEnemies.map(player => site.centre.pathStepsFromStarts[player]));
+		const ourSites = state.poi.oilSectors
+			.flatMap(sector => sector.defenceSites)
+			.filter(site => stepsFromEnemy(site) - site.centre.pathStepsFromBase >= MIN_MARGIN);
+		/** @param {DefenceSiteObject} site */
+		const isBehindAnother = site => ourSites.some(other => stepsFromEnemy(other) < stepsFromEnemy(site) && distSq(site.x, other.x, site.y, other.y) <= SHADOW_RADIUS ** 2);
+		return new Set(ourSites.filter(site => !isBehindAnother(site)).map(site => site.id));
+	}
+
+	/**
 	 * Ranks the oil defence sites without a friendly defence (held, contested, or uncontested on our side), least travel per oil first: ground path
 	 * from base divided by the derricks the site covers. Shared by MP posts (units) and hardpoints (structures).
 	 * @param {worldState} state
@@ -1140,8 +1164,8 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns the guard posts in priority order, one per MP platoon: the remote post, then the unprotected oil defence sites we hold,
-	 * then burning ones, then free oil on our side, leaving out any the enemy has fortified.
+	 * Returns the guard posts in priority order, one per MP platoon: the remote post, then our unprotected frontier oil, then the other unprotected
+	 * oil defence sites we hold, then burning ones, then free oil on our side, leaving out any the enemy has fortified.
 	 * @param {worldState} state
 	 * @param {MPParameters} parameters
 	 * @returns {DefenceSiteObject[]}
@@ -1158,10 +1182,12 @@ class CommandCenter {
 		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
 		const remoteSite = this.#pickRemoteGuardSite(state, parameters.BASE_GUARD_RADIUS, parameters.REMOTE_POST_SECTORS);
 		const remotePost = ranking.filter(({site}) => site === remoteSite).map(({site}) => site);
+		// Enemy trucks bunker any derrick with no combat unit near, so our frontier oil is held by MPs until its hardpoint drops it from the ranking
+		const frontierPosts = ranking.filter(({site, kind}) => kind === OIL_SITE_KIND.HELD && this.frontierOilSites.has(site.id)).map(({site}) => site);
 		const oilPosts = [OIL_SITE_KIND.HELD, OIL_SITE_KIND.BURNING, OIL_SITE_KIND.UNCONTESTED]
-			.flatMap(postKind => ranking.filter(({kind, site}) => kind === postKind && site !== remoteSite))
+			.flatMap(postKind => ranking.filter(({kind}) => kind === postKind))
 			.map(({site}) => site);
-		return [...remotePost, ...oilPosts]
+		return [...new Set([...remotePost, ...frontierPosts, ...oilPosts])]
 			.filter(site => !isFortified(site))
 			.slice(0, this.MP_PLATOON_DESIGNATIONS.length);
 	}
