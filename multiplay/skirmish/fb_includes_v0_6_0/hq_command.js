@@ -1074,7 +1074,7 @@ class CommandCenter {
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: friendly defences and enemy derricks within this many tiles count
-	 * @returns {{site: DefenceSiteObject, travelPerOil: number, kind: string}[]}
+	 * @returns {{site: DefenceSiteObject, travelPerOil: number, kind: string, isContested: boolean}[]}
 	 */
 	#rankOilDefenceSites(state, baseGuardRadius, siteRadius) {
 		const controlStability = state.fields.controlStability;
@@ -1107,7 +1107,7 @@ class CommandCenter {
 			if (!IS_HELD && !IS_CONTESTED && !this.oilSitesOnOurSide.has(site.id)) return undefined;
 
 			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
-			return {'site': site, 'travelPerOil': site.centre.pathStepsFromBase / site.derricks.length, 'kind': kind};
+			return {'site': site, 'travelPerOil': site.centre.pathStepsFromBase / site.derricks.length, 'kind': kind, 'isContested': IS_CONTESTED};
 		};
 
 		return state.poi.oilSectors
@@ -1523,9 +1523,13 @@ class CommandCenter {
 			const DANGER_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
 			const isOpen = (site) => !excludedSiteIDs.includes(site.id) && !isThreatenedWithin(state, site.x, site.y, DANGER_RADIUS);
 
-			const openSites = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, DANGER_RADIUS).map(option => option.site).filter(isOpen);
+			// The nearest contested oil and 4-oil sites are fortified first, then the nearest of the rest
+			const isPriority = (option) => option.isContested || option.site.derricks.length >= 4;
+			const openOptions = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, DANGER_RADIUS)
+				.filter(option => isOpen(option.site))
+				.sort((p, q) => (Number(isPriority(q)) - Number(isPriority(p))) || p.site.centre.pathStepsFromBase - q.site.centre.pathStepsFromBase);
 			
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openSites, DANGER_RADIUS);
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openOptions.map(option => option.site), DANGER_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 
