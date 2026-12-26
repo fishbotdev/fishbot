@@ -30,8 +30,10 @@ The split between the development / production environment is not strictly neces
     but it has made development + testing a lot more streamlined!
 """
 import _run_and_save_autogames as test_runner
+import CONSTANTS as C
 
 import json
+from collections import Counter
 from pathlib import Path
 from datetime import datetime
 import argparse
@@ -100,7 +102,7 @@ def run_worker(*, run_manifest_path: Path, worker_id: int):
             elapsed_minutes += test_runner.run_tests(
                 test_file_name=test_file_name,
                 in_progress_file_path=RESULTS_FOLDER_PATH / f"{test_id}.jsonl",
-                cycles=RUNS_PER_TEST,
+                cycles=RUNS_PER_TEST[test_id],
             )
 
             tests_completed += 1
@@ -117,7 +119,7 @@ def run_worker(*, run_manifest_path: Path, worker_id: int):
 
 
 # The run_manifest is a test config file that dictates how the test should be run.
-def write_run_manifest(short_sha: str, runs_per_test: int, base_manifest_path: Path, test_result_path: Path, worker_assignments: dict) -> Path:
+def write_run_manifest(short_sha: str, runs_per_test: dict[str, int], base_manifest_path: Path, test_result_path: Path, worker_assignments: dict) -> Path:
 
     SHORT_SHA = short_sha
     RUNS_PER_TEST = runs_per_test
@@ -231,13 +233,21 @@ def run_batch_test(commit_sha: str) -> Path:
 
     COMMIT_SHA = commit_sha
     SHORT_SHA = COMMIT_SHA[:7]
-    RUNS_PER_TEST = 10
+    RUNS_PER_FFA_TEST = 10
+    DUEL_GAMES_PER_MAP = 120
 
     BASE_MANIFEST_PATH = Path.cwd() / "base_manifest.json"
     TEST_RESULTS_PATH = Path.cwd() / "results" / SHORT_SHA
 
     base_manifest = read_json(BASE_MANIFEST_PATH)
     all_test_ids = list(base_manifest["tests"].keys())
+
+    # Every duel map gets the same number of games, whatever its player count (2p maps have 2 duel configs, 3p 6, 4p 12).
+    duel_configs_per_map = Counter(test["map_name"] for test in base_manifest["tests"].values() if test["test_type"] == C.DUEL)
+    runs_per_test = {
+        test_id: DUEL_GAMES_PER_MAP // duel_configs_per_map[test["map_name"]] if test["test_type"] == C.DUEL else RUNS_PER_FFA_TEST
+        for test_id, test in base_manifest["tests"].items()
+    }
 
     # The results folder keeps the manifest it was run with, so it stays readable after base_manifest.json is regenerated.
     RUN_BASE_MANIFEST_PATH = TEST_RESULTS_PATH / "base_manifest.json"
@@ -258,7 +268,7 @@ def run_batch_test(commit_sha: str) -> Path:
 
     run_manifest_path = write_run_manifest(
         short_sha=SHORT_SHA,
-        runs_per_test=RUNS_PER_TEST,
+        runs_per_test=runs_per_test,
         base_manifest_path=RUN_BASE_MANIFEST_PATH,
         test_result_path=TEST_RESULTS_PATH,
         worker_assignments=worker_assignments,
