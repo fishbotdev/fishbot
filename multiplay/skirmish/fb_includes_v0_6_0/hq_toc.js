@@ -155,9 +155,12 @@ class TacticalOperationsCenter {
 							md.ceaseOrders();
 						}
 
+						state.truckWipeoutsInARow.delete(md.regionID);
 						md.missionStatus = MISSION_STATUS.SUCCEEDED;
 						break;
 					case MISSION_STATUS.FAILED:
+						// Must run before ceaseOrders(), which releases any trucks still alive
+						this.#coolDownSiteWhereTrucksDied(state, md);
 						if (md.ceaseOrders != undefined) {
 							md.ceaseOrders();
 						}
@@ -242,21 +245,42 @@ class TacticalOperationsCenter {
 	}
 
 	/**
+	 * Cools down a failed oil or defence site, twice as long for each wipe-out in a row, but only if its trucks died: a blocked tile is replanned straight away.
+	 * @param {worldState} state
+	 * @param {ConstructionMissionData | CombatMissionData} md
+	 * @returns {void}
+	 */
+	#coolDownSiteWhereTrucksDied(state, md) {
+		const record = {
+			[MISSION_TYPE.CONSTRUCT_OIL_CLUSTER]: state.abortedOilRegions,
+			[MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE]: state.abortedDefenceRegions
+		}[md.missionType];
+		const NO_TRUCKS_LEFT = state.g.enumGroup(md.taskForceID).length === 0;
+		if (record === undefined || !NO_TRUCKS_LEFT) {
+			return;
+		}
+
+		const numWipeouts = (state.truckWipeoutsInARow.get(md.regionID) || 0) + 1;
+		state.truckWipeoutsInARow.set(md.regionID, numWipeouts);
+		record.set(md.regionID, {calledOffAt: gameTime, numDoublings: numWipeouts - 1});
+	}
+
+	/**
 	 * Prunes expired entries from an aborted-region record, then records the regions called off this tick.
 	 * Everything left in the record afterwards is still cooling down.
-	 * @param {Map<number | string, number>} record Map from `regionID` to the `gameTime` it was called off.
+	 * @param {Map<number | string, {calledOffAt: number, numDoublings: number}>} record Map from `regionID` to the `gameTime` it was called off, and how often its cooldown doubles.
 	 * @param {(number | string)[]} abortedRegionIDs Regions called off as dangerous this tick.
 	 * @param {number} cooldownMs How long an aborted region stays off the option list.
 	 * @returns {void}
 	 */
 	#updateAbortedRegionRecord(record, abortedRegionIDs, cooldownMs) {
-		record.forEach((abortedAt, regionID) => {
-			if (gameTime - abortedAt >= cooldownMs) {
+		record.forEach(({calledOffAt, numDoublings}, regionID) => {
+			if (gameTime - calledOffAt >= cooldownMs * 2 ** numDoublings) {
 				record.delete(regionID);
 			}
 		});
 
-		abortedRegionIDs.forEach(regionID => record.set(regionID, gameTime));
+		abortedRegionIDs.forEach(regionID => record.set(regionID, {calledOffAt: gameTime, numDoublings: 0}));
 	}
 
 	/**

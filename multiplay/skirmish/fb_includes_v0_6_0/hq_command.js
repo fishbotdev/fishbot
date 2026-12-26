@@ -140,7 +140,7 @@ class CommandCenter {
 			MAX_PARALLEL_OIL_CAP_TASKS: 4,
 			MAX_PARALLEL_DEFENCE_BUILD_TASKS: 1,
 			MAX_PARALLEL_REPAIR_CENTER_BUILD_TASKS: 1,
-			ABORTED_REGION_COOLDOWN_MS: 30000,		// how long a region aborted as dangerous stays off the option list
+			ABORTED_REGION_COOLDOWN_MS: 30000,		// how long a region aborted as dangerous stays off the option list; doubles per wipe-out in a row where the trucks died
 			BUILD_SITE_DANGER_RADIUS: 9,					
 
 			// Structure limits

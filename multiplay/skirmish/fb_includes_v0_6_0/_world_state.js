@@ -350,10 +350,12 @@ class worldState {
         // Construction planning
         /** @type {number} `gameTime` when the previous construction planning pass ran */
         this.constructionPlannedAt = -1;
-        /** @type {Map<number | string, number>} Map from `regionID` to the `gameTime` when an oil-capture task was called off as dangerous */
+        /** @type {Map<number | string, {calledOffAt: number, numDoublings: number}>} Map from `regionID` to when an oil-capture task was called off as dangerous */
         this.abortedOilRegions = new Map();
-        /** @type {Map<number | string, number>} Map from `regionID` (a derrick ID) to the `gameTime` when a defence-build task was called off as dangerous */
+        /** @type {Map<number | string, {calledOffAt: number, numDoublings: number}>} Map from `regionID` to when a defence-build task was called off as dangerous */
         this.abortedDefenceRegions = new Map();
+        /** @type {Map<number | string, number>} Map from `regionID` to how many missions there lost every truck since the last success */
+        this.truckWipeoutsInARow = new Map();
         
         // Load balancing parameters
         this.botIsActive = true;
