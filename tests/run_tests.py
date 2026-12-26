@@ -62,7 +62,7 @@ def run_worker(*, run_manifest_path: Path, worker_id: int):
         - loads the run manifest,
         - retrieves its assigned test IDs,
         - looks up each test in the base manifest,
-        - executes the requested number of runs,
+        - plays the games each test is still missing,
         - appends results to the corresponding XXXXX.jsonl file.
 
     Returns
@@ -98,11 +98,12 @@ def run_worker(*, run_manifest_path: Path, worker_id: int):
         try:
             test = BASE_MANIFEST_TESTS[test_id]
             test_file_name = test["config_file"]
+            result_path = RESULTS_FOLDER_PATH / f"{test_id}.jsonl"
 
             elapsed_minutes += test_runner.run_tests(
                 test_file_name=test_file_name,
-                in_progress_file_path=RESULTS_FOLDER_PATH / f"{test_id}.jsonl",
-                cycles=RUNS_PER_TEST[test_id],
+                in_progress_file_path=result_path,
+                cycles=RUNS_PER_TEST[test_id] - len(test_runner.read_match_ids(result_path)),
             )
 
             tests_completed += 1
@@ -178,11 +179,12 @@ def assign_test_ids_to_workers(
 def filter_completed_tests(
     test_ids: list[str],
     results_folder: Path,
+    runs_per_test: dict[str, int],
 ) -> list[str]:
     """
-    Removes tests that already have result files.
+    Removes tests that already have all of their games.
 
-    Returns only the test IDs that still need to be executed.
+    Returns only the test IDs that still have games to play.
     """
 
     remaining = []
@@ -191,7 +193,7 @@ def filter_completed_tests(
 
         result_path = results_folder / f"{test_id}.jsonl"
 
-        if result_path.exists() and result_path.stat().st_size > 0:
+        if len(test_runner.read_match_ids(result_path)) >= runs_per_test[test_id]:
             continue
 
         remaining.append(test_id)
@@ -259,6 +261,7 @@ def run_batch_test(commit_sha: str) -> Path:
     remaining_test_ids = filter_completed_tests(
         all_test_ids,
         TEST_RESULTS_PATH,
+        runs_per_test,
     )
 
     worker_assignments = assign_test_ids_to_workers(
