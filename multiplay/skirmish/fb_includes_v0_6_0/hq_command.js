@@ -1079,8 +1079,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Ranks the oil defence sites without a friendly defence (held, contested, or uncontested on our side), least travel per oil first: ground path
-	 * from base divided by the derricks the site covers. Shared by MP posts (units) and hardpoints (structures).
+	 * Prioritises oil-defence-sites for both defence-construction & guarding by MPs.
 	 * @param {worldState} state
 	 * @param {number} baseGuardRadius sites this close to base are left to the base guards
 	 * @param {number} siteRadius a site's surroundings: friendly defences and enemy derricks within this many tiles count
