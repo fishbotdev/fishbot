@@ -324,7 +324,7 @@ function isAntiAirDefense(obj) {
 
 function isEnemy(playerID) {
 	if (playerID == undefined) {
-		debug("isEnemy(): playerID is undefined. Check the calling function.");
+		deb("isEnemy(): playerID is undefined. Check the calling function.");
 	}
 	return !allianceExistsBetween(me, playerID);
 }

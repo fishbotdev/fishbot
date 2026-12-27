@@ -48,7 +48,7 @@ class CommandCenter {
 		this.hasFilledMPOnce = false;				// once true, MPs are replaced only while the army can spare them
 		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
 		/** @type {Set<string>} */
-		this.oilSitesOnOurSide = new Set();			// oil sites closest to us
+		this.closestOilDefenceSites = new Set();	// oil sites closest to us
 
 		// Intelligence parameters
 		this.TARGET_SEARCH_RADIUS = 25;				// how many tiles away from the brigadeLocation to look for enemies (impacts computational performance)
@@ -243,6 +243,8 @@ class CommandCenter {
 
 		const livingPlayers = state.enumLivingPlayers();
 		const ALIVE_PLAYER_COUNT = Math.max(livingPlayers.length, 1);
+		const livingEnemyPlayerIDs = livingPlayers.filter(isEnemy);
+		const LIVING_ENEMY_COUNT = livingEnemyPlayerIDs.length;
 
 		const FAIR_SHARE_DERRICK_COUNT = Math.floor(TOTAL_DERRICKS / ALIVE_PLAYER_COUNT);
 		const MINIMUM_OILS_CLAIMED = MY_DERRICK_COUNT >= 4;
@@ -294,7 +296,7 @@ class CommandCenter {
 			this.isOilDominant = oilDominance;
 		}
 
-		this.oilSitesOnOurSide = this.#findOilSitesOnOurSide(state, livingPlayers);
+		this.closestOilDefenceSites = this.#findClosestOilDefenceSites(state, livingEnemyPlayerIDs);
 
 		/*
 			ARMY PARAMETERS
@@ -492,7 +494,6 @@ class CommandCenter {
 		/*
 			RESEARCH
 		*/
-		const LIVING_ENEMY_COUNT = livingPlayers.filter(isEnemy).length;
 		const FIGHTING_LAST_OPPONENT = LIVING_ENEMY_COUNT <= 1;
 		const path = FIGHTING_LAST_OPPONENT ? this.FOCUSED_COMBAT_RESEARCH_PATH : this.DEFAULT_RESEARCH_PATH;
 
@@ -1058,14 +1059,23 @@ class CommandCenter {
 	/**
 	 * Basic Voronoi segmentation of the map to find the closest oil sites to us, relative to all other living enemies.
 	 * @param {worldState} state
-	 * @param {number[]} livingPlayers
+	 * @param {number[]} livingEnemyPlayerIDs
 	 * @returns {Set<string>}
 	 */
-	#findOilSitesOnOurSide(state, livingPlayers) {
-		const livingEnemies = livingPlayers.filter(player => isEnemy(player));
-		const isOnOurSide = (derrick) => derrick.pathStepsFromBase <= Math.min(...livingEnemies.map(player => derrick.pathStepsFromStarts[player]));
-		const defenceSites = state.poi.oilSectors.flatMap(sector => sector.defenceSites);
-		return new Set(defenceSites.filter(site => isOnOurSide(site.centre)).map(site => site.id));
+	#findClosestOilDefenceSites(state, livingEnemyPlayerIDs) {
+		const closestOilDefenceSites = new Set();
+
+		state.poi.oilSectors.forEach(sector => {
+			const sites = sector.defenceSites;
+			for (let i=0; i<sites.length; i++) {
+				const derrick = sites[i].centre;
+				const SITE_IS_CLOSEST_TO_ME = livingEnemyPlayerIDs.every(playerID => derrick.pathStepsFromBase <= derrick.pathStepsFromStarts[playerID]);
+				if (SITE_IS_CLOSEST_TO_ME) {
+					closestOilDefenceSites.add(sites[i].id);
+				}
+			}
+		});
+		return closestOilDefenceSites;
 	}
 
 	/**
@@ -1105,7 +1115,7 @@ class CommandCenter {
 				const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
 				const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
 				const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
-				if (!IS_HELD_BY_ME && !IS_CONTESTED && !this.oilSitesOnOurSide.has(site.id)) continue;		// conservative rule; don't defend something that doesn't need defending yet
+				if (!IS_HELD_BY_ME && !IS_CONTESTED && !this.closestOilDefenceSites.has(site.id)) continue;		// conservative rule; don't defend something that doesn't need defending yet
 				
 				const kind = IS_HELD_BY_ME ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
 				defenceSiteCandidates.push({'site': site, 'travelPerOil': site.centre.pathStepsFromBase / site.derricks.length, 'kind': kind, 'isContested': IS_CONTESTED});
@@ -1131,7 +1141,7 @@ class CommandCenter {
 
 		const furthest = state.poi.oilSectors
 			.map(sector => ({'oils': oilsIn(sector), 'site': biggestSiteOf(sector)}))
-			.filter(({site}) => isBeyondBaseGuards(site) && Number.isFinite(site.centre.pathStepsFromBase) && this.oilSitesOnOurSide.has(site.id))
+			.filter(({site}) => isBeyondBaseGuards(site) && Number.isFinite(site.centre.pathStepsFromBase) && this.closestOilDefenceSites.has(site.id))
 			.sort((p, q) => pathTo(q) - pathTo(p))
 			.slice(0, sectorsConsidered);
 		return furthest.sort((p, q) => q.oils - p.oils)[0]?.site;
