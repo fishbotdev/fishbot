@@ -127,10 +127,10 @@
  * Type definitions for a defence site: where one hardpoint covers the derricks within its reach.
  * @typedef {Object} DefenceSiteObject
  * @property {string} id
- * @property {DerrickObject} centre the derrick the hardpoint is built next to
- * @property {DerrickObject[]} derricks the derricks this site covers (its centre may already belong to an earlier site)
- * @property {number} x build point: the middle of its derricks if they share a cluster, else the centre
- * @property {number} y
+ * @property {DerrickObject[]} derricks defended derricks
+ * @property {DerrickObject} centre used for path distance & Voronoi check, as well as being the fallback build location
+ * @property {number} x build location (x)
+ * @property {number} y build location (y)
  */
 
 /**

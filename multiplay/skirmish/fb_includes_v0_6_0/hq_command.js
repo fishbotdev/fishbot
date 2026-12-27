@@ -48,7 +48,7 @@ class CommandCenter {
 		this.hasFilledMPOnce = false;				// once true, MPs are replaced only while the army can spare them
 		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
 		/** @type {Set<string>} */
-		this.oilSitesOnOurSide = new Set();			// oil defence sites closer to our base by ground than to any living enemy's
+		this.oilSitesOnOurSide = new Set();			// oil sites closest to us
 
 		// Intelligence parameters
 		this.TARGET_SEARCH_RADIUS = 25;				// how many tiles away from the brigadeLocation to look for enemies (impacts computational performance)
@@ -1056,7 +1056,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns the oil defence sites on our side of a ground-path Voronoi of the living players: closer to our base by ground than to any living enemy's.
+	 * Basic Voronoi segmentation of the map to find the closest oil sites to us, relative to all other living enemies.
 	 * @param {worldState} state
 	 * @param {number[]} livingPlayers
 	 * @returns {Set<string>}
@@ -1078,43 +1078,41 @@ class CommandCenter {
 	 */
 	#rankOilDefenceSites(state, baseGuardRadius, siteRadius) {
 		const controlStability = state.fields.controlStability;
-
 		const MAX_CONTROL = 5;
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 
-		/** @param {FbObject} obj */
-		const isBuiltDefence = obj => (obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA);
+		const defenceSiteCandidates = [];
 
-		/**
-		 * Ranks a defence site, or returns undefined if it should not be defended.
-		 * @param {DefenceSiteObject} site
-		 */
-		const rankSite = site => {
-			const gx = Math.floor(site.x / state.grid.cellSize);
-			const gy = Math.floor(site.y / state.grid.cellSize);
-			const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= baseGuardRadius ** 2;
-			const IS_ENEMY_TERRITORY = controlStability[gx][gy] <= -MAX_CONTROL;
-			const IS_HELD = site.derricks.some(d => d.isClaimed && d.playerID === me);
-			if (IS_GUARDED_BY_BASE_GUARDS || (IS_ENEMY_TERRITORY && !IS_HELD)) return undefined;
+		state.poi.oilSectors.forEach(sector => {
+			const sites = sector.defenceSites;
+			
+			for (let i=0; i<sites.length; i++) {
+				const site = sites[i];
 
-			const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
-			const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(isBuiltDefence);
-			const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
-			if (HAS_FRIENDLY_DEFENCE_NEARBY) return undefined;
+				const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= baseGuardRadius ** 2;
+				if (IS_GUARDED_BY_BASE_GUARDS) continue;
 
-			const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
-			const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
-			if (!IS_HELD && !IS_CONTESTED && !this.oilSitesOnOurSide.has(site.id)) return undefined;
+				const gx = Math.floor(site.x / state.grid.cellSize);
+				const gy = Math.floor(site.y / state.grid.cellSize);
+				const IS_ENEMY_TERRITORY = controlStability[gx][gy] <= -MAX_CONTROL;
+				const IS_HELD_BY_ME = site.derricks.some(d => d.isClaimed && d.playerID === me);
+				if (IS_ENEMY_TERRITORY && !IS_HELD_BY_ME) continue;		
 
-			const kind = IS_HELD ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
-			return {'site': site, 'travelPerOil': site.centre.pathStepsFromBase / site.derricks.length, 'kind': kind, 'isContested': IS_CONTESTED};
-		};
+				const nearby = state.grid.enumRangeLazy(site.x, site.y, siteRadius, true, true);
+				const HAS_FRIENDLY_DEFENCE_NEARBY = nearby['friendlyStructures'].some(obj => ((obj.flags & BUILT_DEFENCES) === BUILT_DEFENCES && !(obj.flags & OBJ_FLAGS.ADA)));
+				if (HAS_FRIENDLY_DEFENCE_NEARBY) continue;
+				
+				const IS_BURNING = site.derricks.some(member => tileIsBurning(member.x, member.y));
+				const HAS_ENEMY_DERRICK_NEARBY = nearby['targetStructures'].some(obj => obj.flags & OBJ_FLAGS.RESOURCE_EXTRACTOR);
+				const IS_CONTESTED = IS_BURNING || HAS_ENEMY_DERRICK_NEARBY;
+				if (!IS_HELD_BY_ME && !IS_CONTESTED && !this.oilSitesOnOurSide.has(site.id)) continue;		// conservative rule; don't defend something that doesn't need defending yet
+				
+				const kind = IS_HELD_BY_ME ? OIL_SITE_KIND.HELD : HAS_ENEMY_DERRICK_NEARBY ? OIL_SITE_KIND.ENEMY_DERRICK : IS_BURNING ? OIL_SITE_KIND.BURNING : OIL_SITE_KIND.UNCONTESTED;
+				defenceSiteCandidates.push({'site': site, 'travelPerOil': site.centre.pathStepsFromBase / site.derricks.length, 'kind': kind, 'isContested': IS_CONTESTED});
+			}
+		});
 
-		return state.poi.oilSectors
-			.flatMap(sector => sector.defenceSites)
-			.map(rankSite)
-			.filter(option => option !== undefined)
-			.sort((p, q) => p.travelPerOil - q.travelPerOil);
+		return defenceSiteCandidates.sort((p, q) => p.travelPerOil - q.travelPerOil);
 	}
 
 	/**
