@@ -125,15 +125,8 @@ class CommandCenter {
 			REMOTE_POST_SECTORS: 3,					// high priority guard sectors
 
 			BASE_GUARD_RADIUS: BASE_GUARD_RADIUS,
-			RANGES: new Map([
-				[DIVISION.MP_RESERVE, BASE_GUARD_RANGES],
-				[DIVISION.MP_FIRST_PLATOON, MP_POST_RANGES],
-				[DIVISION.MP_SECOND_PLATOON, MP_POST_RANGES],
-				[DIVISION.MP_THIRD_PLATOON, MP_POST_RANGES],
-				[DIVISION.MP_FOURTH_PLATOON, MP_POST_RANGES],
-				[DIVISION.MP_FIFTH_PLATOON, MP_POST_RANGES],
-			]),
-
+			BASE_GUARD_RANGES: BASE_GUARD_RANGES,
+			MP_POST_RANGES: MP_POST_RANGES,
 			MP_POST_PRIORITY_RADIUS: 8,				// anything within this radius of the guard location gets prioritised
 			MP_POST_FORTIFIED_RADIUS: 6,			// closes a guard post or releases a guard from a guard post
 			MP_CAS_AIRCRAFT: 2,						// number of vtols per strike used for guarding support
@@ -554,11 +547,13 @@ class CommandCenter {
 				});
 
 				// Update location(s) & target(s) of the military police
+				const {BASE_GUARD_RANGES, MP_POST_RANGES} = this.MP_PARAMETERS;
 				this.toc.setMPPlatoonLocation(state, DIVISION.MP_RESERVE, groundForces.getMPStagingArea(state));
 				[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
 					const platoon = state.mpPlatoons[platoonID];
 					if (platoon.post == null && platoonID !== DIVISION.MP_RESERVE) return;
-					const nearbyTargets = intelligence.getTargetClassesInRadius(state, platoon.location, this.MP_PARAMETERS.RANGES.get(platoonID).searchRadius);
+					const ranges = platoonID === DIVISION.MP_RESERVE ? BASE_GUARD_RANGES : MP_POST_RANGES;
+					const nearbyTargets = intelligence.getTargetClassesInRadius(state, platoon.location, ranges.searchRadius);
 					this.toc.addMPPlatoonTargets(state, platoonID, nearbyTargets);
 				});
 				break;
@@ -1229,14 +1224,14 @@ class CommandCenter {
 	 * Its CAS targets follow the same order: enemy combat units, then defences, within the platoon's CAS radius; AA is left to the guards.
 	 * @param {worldState} state
 	 * @param {number} platoonID
+	 * @param {MPRanges} ranges
 	 * @param {MPParameters} parameters
 	 * @returns {{directFireTarget: DroidObject | StructureObject | null, casTargets: AirStrikeMissionRequest[]}}
 	 */
-	#prioritiseMPTargets(state, platoonID, parameters) {
+	#prioritiseMPTargets(state, platoonID, ranges, parameters) {
 		const isReachable = state.mapData.isReachable;
 		const platoon = state.mpPlatoons[platoonID];
 		const location = platoon.location;
-		const ranges = parameters.RANGES.get(platoonID);
 		const FINISHED_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 
 		/** @param {FbObject} t */
@@ -1309,8 +1304,8 @@ class CommandCenter {
 				return;
 			}
 			const platoon = state.mpPlatoons[platoonID];
-			const ranges = parameters.RANGES.get(platoonID);
-			const mpTargets = this.#prioritiseMPTargets(state, platoonID, parameters);
+			const ranges = platoonID === DIVISION.MP_RESERVE ? parameters.BASE_GUARD_RANGES : parameters.MP_POST_RANGES;
+			const mpTargets = this.#prioritiseMPTargets(state, platoonID, ranges, parameters);
 			this.toc.setMPPlatoonCASStrikeRequests(state, platoonID, mpTargets['casTargets']);
 			guardLocation(units, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, ranges.idleRadius);
 		});
