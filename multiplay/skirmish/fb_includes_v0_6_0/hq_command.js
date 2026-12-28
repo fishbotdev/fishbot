@@ -217,8 +217,8 @@ class CommandCenter {
 			'logistics_runStructureLogistics': {"requestsPerMin": 15},
 			'intel_getMapIntelligence': {"requestsPerMin": 12},		
 			'intel_getAviationTargets': {"requestsPerMin": 10},
-			'runStrategy': {"requestsPerMin": 6},
 		};
+		this.strategyUpdatedAt = -1;				// strategy isn't scheduled: it follows every intel update
 	}
 
 	/**
@@ -239,6 +239,7 @@ class CommandCenter {
 	 * @returns {void} Writes directly to `this`.
 	 */
 	updateStrategicParameters(state) {
+		this.strategyUpdatedAt = state.grid.lastUpdatedAt;
 
 		// Gather information from state
 		const playerInfo = state.playerInfo;
@@ -301,6 +302,7 @@ class CommandCenter {
 		}
 
 		this.closestOilDefenceSites = intelligence.findClosestOilDefenceSites(state, livingEnemyPlayerIDs);
+		this.#rankOilSites(state);
 
 		/*
 			ARMY PARAMETERS
@@ -565,13 +567,12 @@ class CommandCenter {
 	}
 
 	/**
-	 * Gathers game information directly from the game engine and stores it in the shared `state`, then re-ranks the oil sites with it.
+	 * Gathers game information directly from the game engine and stores it in the shared `state`.
 	 * @param {worldState} state
 	 * @returns {void}
 	 */
 	runIntelligence(state) {	
 		this.toc.updateCoreIntel(state);	
-		this.#rankOilSites(state);
 	}
 
 	/////////////////////////////////////////////////// G3: COMBAT OPERATIONS ///////////////////////////////////////////////////
