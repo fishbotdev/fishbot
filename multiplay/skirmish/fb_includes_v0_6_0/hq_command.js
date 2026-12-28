@@ -534,16 +534,10 @@ class CommandCenter {
 				});
 
 				// Update location(s) & target(s) of the military police
+				this.toc.setMPPlatoonLocation(state, DIVISION.MP_RESERVE, groundForces.getMPStagingArea(state));
 				[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
-					const IS_MP_RESERVE = platoonID === DIVISION.MP_RESERVE;
-					if (IS_MP_RESERVE) {
-						this.toc.setMPPlatoonLocation(state, platoonID, this.#findBaseGuardAnchor(state));
-					}
 					const platoon = state.mpPlatoons[platoonID];
-					const HAS_NOTHING_TO_GUARD = !IS_MP_RESERVE && platoon.post === null;
-					if (HAS_NOTHING_TO_GUARD) {
-						return;
-					}
+					if (platoon.post == null && platoonID !== DIVISION.MP_RESERVE) return;
 					const nearbyTargets = intelligence.getTargetClassesInRadius(state, platoon.location, this.#getMPRanges(platoonID, this.MP_PARAMETERS).searchRadius);
 					this.toc.addMPPlatoonTargets(state, platoonID, nearbyTargets);
 				});
@@ -1233,19 +1227,6 @@ class CommandCenter {
 			'leashRadius': parameters.MP_POST_LEASH_RADIUS,
 			'idleRadius': parameters.MP_POST_IDLE_RADIUS,
 		};
-	}
-
-	/**
-	 * Returns where the MP reserve waits: the base repair facility if there is one, else the base.
-	 * @param {worldState} state
-	 * @returns {PositionInfo}
-	 */
-	#findBaseGuardAnchor(state) {
-		// Remote repair centres are never built within 14 tiles of base, so a facility this close is the base one.
-		const bx = baseLocation.x, by = baseLocation.y;
-		const baseRepairFacility = state.playerInfo[me]["repairFacilityFbObjects"].find(f => distSq(f.x, bx, f.y, by) <= 14 ** 2);
-		const anchor = baseRepairFacility ?? baseLocation;
-		return {'x': anchor.x, 'y': anchor.y, 'z': MapTiles[anchor.y][anchor.x].height};
 	}
 
 	/**
