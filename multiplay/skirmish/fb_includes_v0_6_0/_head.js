@@ -447,14 +447,14 @@ const MISSION_STATUS = {
 };
 Object.freeze(MISSION_STATUS);
 
-/** How an oil defence site stands: guards hold HELD then BURNING sites; ENEMY_DERRICK sites are for raiders. */
-const OIL_SITE_KIND = {
-	HELD: 'held',
-	BURNING: 'contested, burning',
-	ENEMY_DERRICK: 'contested, enemy derrick',
-	UNCONTESTED: 'uncontested, our side',
+/** Which oil defence sites get a guard post first: lowest to highest. */
+const GUARD_POST_PRIORITY = {
+	REMOTE: 0,
+	HELD: 1,
+	BURNING: 2,
+	UNCONTESTED: 3,
 };
-Object.freeze(OIL_SITE_KIND);
+Object.freeze(GUARD_POST_PRIORITY);
 
 
 const MISSION_PRIORITY = {

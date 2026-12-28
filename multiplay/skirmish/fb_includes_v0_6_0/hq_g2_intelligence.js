@@ -464,6 +464,52 @@ class armyIntelligence {
 	}
 
 	/**
+	 * Finds oil sites a truck can safely fortify.
+	 * @param {worldState} state
+	 * @param {{site: DefenceSiteObject}[]} rankedSites best first
+	 * @param {string[]} excludedSiteIDs
+	 * @param {number} siteRadius
+	 * @param {number} maxNumSites for performance reasons, stops searching once this number of sites are found
+	 * @returns {DefenceSiteObject[]}
+	 */
+	findVulnerableOilSites(state, rankedSites, excludedSiteIDs, siteRadius, maxNumSites) {
+		const vulnerableSites = [];
+		for (let i=0; i<rankedSites.length && vulnerableSites.length<maxNumSites; i++) {
+			const site = rankedSites[i].site;
+			if (excludedSiteIDs.includes(site.id)) continue;
+			if (isThreatenedWithin(state, site.x, site.y, siteRadius)) continue;
+
+			vulnerableSites.push(site);
+		}
+
+		return vulnerableSites;
+	}
+
+	/**
+	 * Finds oil sites the enemy has not fortified. Enemy units don't rule a site out: guards are there to meet them.
+	 * @param {worldState} state
+	 * @param {{site: DefenceSiteObject}[]} rankedSites best first
+	 * @param {number} fortifiedRadius
+	 * @param {number} maxNumSites for performance reasons, stops searching once this number of sites are found
+	 * @returns {DefenceSiteObject[]}
+	 */
+	findGuardableOilSites(state, rankedSites, fortifiedRadius, maxNumSites) {
+		const BUILT_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+
+		const guardableSites = [];
+		for (let i=0; i<rankedSites.length && guardableSites.length<maxNumSites; i++) {
+			const site = rankedSites[i].site;
+			const nearby = state.grid.enumRangeLazy(site.x, site.y, fortifiedRadius, true, false);
+			const IS_FORTIFIED = nearby['targetStructures'].some(obj => (obj.flags & BUILT_DEFENCE) === BUILT_DEFENCE);
+			if (IS_FORTIFIED) continue;
+
+			guardableSites.push(site);
+		}
+
+		return guardableSites;
+	}
+
+	/**
 	 * Voronoi segmentation of the map to find the closest oil sites to us, relative to all other living enemies.
 	 * @param {worldState} state
 	 * @param {number[]} livingEnemyPlayerIDs

@@ -55,7 +55,7 @@ class armyEngineering {
 	 * @param {number} siteDangerRadius 
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(openClusters, siteDangerRadius) {
+	generateOilCaptureOrders(openClusters, siteDangerRadius) {
 		const oilCaptureTasks = [];
 		for (let i=0; i<openClusters.length; i++) {
 			oilCaptureTasks.push(this.translateIntoBuildRequest({
@@ -73,7 +73,7 @@ class armyEngineering {
 	 * @param {number} siteRadius the danger test's radius
 	 * @returns {Array}
 	 */
-	generateOilDefenceConstructionOptions(sites, siteRadius) {
+	generateOilDefenceConstructionOrders(sites, siteRadius) {
 		return sites.map(site => this.translateIntoBuildRequest({
 			missionType: MISSION_TYPE.CONSTRUCT_NEARBY_DEFENCE,
 			structureData: STRUCTURES["Assault Gun Hardpoint"],
