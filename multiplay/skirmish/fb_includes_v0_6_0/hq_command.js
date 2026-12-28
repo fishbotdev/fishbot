@@ -127,9 +127,9 @@ class CommandCenter {
 			BASE_GUARD_RADIUS: BASE_GUARD_RADIUS,
 			BASE_GUARD_RANGES: BASE_GUARD_RANGES,
 			MP_POST_RANGES: MP_POST_RANGES,
-			MP_POST_PRIORITY_RADIUS: 8,				// anything within this radius of the guard location gets prioritised
 			MP_POST_FORTIFIED_RADIUS: 6,			// closes a guard post or releases a guard from a guard post
 			MP_CAS_AIRCRAFT: 2,						// number of vtols per strike used for guarding support
+			MP_MAX_CAS_TARGETS: 4,
 		};
 
 		// Aviation parameters
@@ -1219,9 +1219,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns an MP platoon's direct fire target: the closest ground unit within `MP_POST_PRIORITY_RADIUS` of its location, then the closest
-	 * structure that cannot hurt it there, then the same beyond, out to the platoon's target radius. Finished defences other than AA are left alone.
-	 * Its CAS targets follow the same order: enemy combat units, then defences, within the platoon's CAS radius; AA is left to the guards.
+	 * Direct fire targeting & CAS support requests for MP platoons.
 	 * @param {worldState} state
 	 * @param {number} platoonID
 	 * @param {MPRanges} ranges
@@ -1230,54 +1228,44 @@ class CommandCenter {
 	 */
 	#prioritiseMPTargets(state, platoonID, ranges, parameters) {
 		const isReachable = state.mapData.isReachable;
-		const platoon = state.mpPlatoons[platoonID];
-		const location = platoon.location;
 		const FINISHED_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 
-		/** @param {FbObject} t */
-		const isHarmlessToGuards = (t) => (t.flags & FINISHED_DEFENCE) !== FINISHED_DEFENCE || (t.flags & OBJ_FLAGS.ADA);
-		const distSqToLocation = (t) => distSq(t.x, location.x, t.y, location.y);
-		const isWithin = (radius) => (t) => distSqToLocation(t) <= radius ** 2;
-		const byDistance = (a, b) => distSqToLocation(a) - distSqToLocation(b);
+		const {location, nearbyTargets: TARGETS} = state.mpPlatoons[platoonID];
+		const outsideOfRadius = (t, radius) => distSq(t.x, location.x, t.y, location.y) > radius ** 2;
 
-		/** @param {FbObject[]} candidates */
-		const findFirstReachable = (candidates) => {
-			for (const c of candidates) {
-				const obj = getObject(c.type, c.player, c.id);
-				if (obj != null && isReachable[obj.x][obj.y]) return obj;
-			}
-			return null;
-		};
-
-		const targets = Object.entries(platoon.nearbyTargets)
-			.filter(([targetClass]) => targetClass !== 'enemyAviation')
-			.flatMap(([, targetList]) => targetList)
-			.filter(isWithin(ranges.targetRadius));
-		const groundUnits = targets.filter(t => t.type === DROID).sort(byDistance);
-		const softStructures = targets.filter(t => t.type === STRUCTURE && isHarmlessToGuards(t)).sort(byDistance);
-
-		const directFireTarget = findFirstReachable(groundUnits.filter(isWithin(parameters.MP_POST_PRIORITY_RADIUS)))
-			?? findFirstReachable(softStructures.filter(isWithin(parameters.MP_POST_PRIORITY_RADIUS)))
-			?? findFirstReachable(groundUnits)
-			?? findFirstReachable(softStructures);
-
-		const TARGETS = platoon.nearbyTargets;
-		const isNear = isWithin(parameters.MP_POST_PRIORITY_RADIUS);
-		const combatUnits = [...TARGETS['enemyArmor'], ...TARGETS['enemyInfantry'], ...TARGETS['enemyIndirectFire']]
-			.filter(t => t.type === DROID && isWithin(ranges.casRadius)(t)).sort(byDistance);
-		const combatStructures = [...TARGETS['enemyDefenses'], ...TARGETS['enemyIndirectFire']]
-			.filter(t => t.type === STRUCTURE && isWithin(ranges.casRadius)(t)).sort(byDistance);
-		const casCandidates = [
-			...combatUnits.filter(isNear), ...combatStructures.filter(isNear),
-			...combatUnits.filter(t => !isNear(t)), ...combatStructures.filter(t => !isNear(t)),
+		const orderedTargetCandidates = [
+			...TARGETS['enemyArmor'], ...TARGETS['enemyInfantry'], ...TARGETS['enemyIndirectFire'], ...TARGETS['enemyConstructor'], 
+			...TARGETS['enemyIndustrial'], ...TARGETS['enemyUtility'], ...TARGETS['enemyADA'], ...TARGETS['enemyDefenses'], 
 		];
+		const casCandidates = [...TARGETS['enemyArmor'], ...TARGETS['enemyIndirectFire'], ...TARGETS['enemyDefenses'], ...TARGETS['enemyInfantry']];
+		const requestCAS = (obj) => aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.MP_CAS_AIRCRAFT);
+
+		let directFireTarget = null;
 		const casTargets = [];
-		casCandidates.forEach(t => {
+
+		for (const t of orderedTargetCandidates) {
+			const IS_ARMED_DEFENCE = (t.flags & FINISHED_DEFENCE) === FINISHED_DEFENCE && !(t.flags & OBJ_FLAGS.ADA);
+			const LACKS_AIR_SUPPORT = IS_ARMED_DEFENCE && platoonID === DIVISION.MP_RESERVE;		// only posts can call VTOLs
+			if (LACKS_AIR_SUPPORT || outsideOfRadius(t, ranges.targetRadius)) continue;
+
 			const obj = getObject(t.type, t.player, t.id);
-			if (obj != null) {
-				casTargets.push(aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.MP_CAS_AIRCRAFT));
-			}
-		});
+			if (obj == null || !isReachable[obj.x][obj.y]) continue;
+
+			directFireTarget = obj;
+			const SHOOTS_BACK = casCandidates.includes(t);
+			if (SHOOTS_BACK) casTargets.push(requestCAS(obj));
+			break;
+		}
+
+		for (const t of casCandidates) {
+			if (casTargets.length === parameters.MP_MAX_CAS_TARGETS) break;
+			if (t.id === directFireTarget?.id || outsideOfRadius(t, ranges.casRadius)) continue;
+
+			const obj = getObject(t.type, t.player, t.id);
+			if (obj == null) continue;
+
+			casTargets.push(requestCAS(obj));
+		}
 
 		return {'directFireTarget': directFireTarget, 'casTargets': casTargets};
 	}

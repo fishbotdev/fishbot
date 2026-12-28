@@ -384,9 +384,9 @@
  * @property {number} BASE_GUARD_RADIUS
  * @property {MPRanges} BASE_GUARD_RANGES
  * @property {MPRanges} MP_POST_RANGES
- * @property {number} MP_POST_PRIORITY_RADIUS
  * @property {number} MP_POST_FORTIFIED_RADIUS
  * @property {number} MP_CAS_AIRCRAFT
+ * @property {number} MP_MAX_CAS_TARGETS
  */
 
 /**
