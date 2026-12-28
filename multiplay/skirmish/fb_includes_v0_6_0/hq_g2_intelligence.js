@@ -441,27 +441,27 @@ class armyIntelligence {
 	*/
 
 	/**
-	 * Finds capturable oil clusters. During init, has been pre-arranged in ascending order of the 'travelPerOil' metric.
+	 * Finds capturable oil clusters (during init, arranged in ascending order of the 'travelPerOil' metric).
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs 
 	 * @param {number} siteRadius
-	 * @param {number} maxClusters
+	 * @param {number} maxClusters for performance reasons, stops searching once maxClusters have been found
 	 * @returns {{id: string, derricks: DerrickObject[]}[]}	
 	 */
 	findCapturableOilClusters(state, excludedClusterIDs, siteRadius, maxClusters) {
-		const isCapturable = (d) => !d.isClaimed && !isThreatenedWithin(state, d.x, d.y, siteRadius);
-
 		const openClusters = [];
 		for (let i=0; i<state.poi.oilClusters.length && openClusters.length<maxClusters; i++) {
 			const cluster = state.poi.oilClusters[i];
 			if (excludedClusterIDs.includes(cluster.id)) continue;
 
-			const capturableDerricks = cluster.derricks.filter(isCapturable);
-			if (capturableDerricks.length === 0) continue;
+			const SOME_DERRICKS_UNCLAIMED = cluster.derricks.some(d => !d.isClaimed); 
+			if (!SOME_DERRICKS_UNCLAIMED) continue;
 
+			const capturableDerricks = cluster.derricks.filter(d => !isThreatenedWithin(state, d.x, d.y, siteRadius));
+			if (capturableDerricks.length === 0) continue;
+			
 			openClusters.push({'id': cluster.id, 'derricks': capturableDerricks});
 		}
-		
 		return openClusters;
 	}
 
