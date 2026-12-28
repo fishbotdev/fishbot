@@ -121,6 +121,7 @@
  * @typedef {Object} OilClusterObject
  * @property {string} id
  * @property {DerrickObject[]} derricks in build order (nearest to base first)
+ * @property {number} numParentSectorOils
  */
 
 /**
@@ -138,6 +139,7 @@
  * @typedef {Object} OilSectorObject
  * @property {string} id
  * @property {OilClusterObject[]} clusters nearest to base first
+ * @property {number} numOils
  * @property {DefenceSiteObject[]} defenceSites
  */
 

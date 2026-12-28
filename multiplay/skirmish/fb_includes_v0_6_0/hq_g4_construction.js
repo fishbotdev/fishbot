@@ -63,10 +63,6 @@ class armyEngineering {
 			structureData: STRUCTURES["Oil Derrick"],
 			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
 		});
-		const sectorOilsOf = new Map(state.poi.oilSectors.flatMap(sector => {
-			const oils = sector.clusters.reduce((count, cluster) => count + cluster.derricks.length, 0);
-			return sector.clusters.map(cluster => [cluster.id, oils]);
-		}));
 
 		const openClusters = [];
 		state.poi.oilClusters.forEach(cluster => {
@@ -74,7 +70,7 @@ class armyEngineering {
 
 			const capturableDerricks = cluster.derricks.filter(isCapturable);
 			if (capturableDerricks.length > 0) {
-				const travelPerOil = cluster.derricks[0].pathStepsFromBase / sectorOilsOf.get(cluster.id);
+				const travelPerOil = cluster.derricks[0].pathStepsFromBase / cluster.numParentSectorOils;
 				openClusters.push({'id': cluster.id, 'derricks': capturableDerricks, 'travelPerOil': travelPerOil});
 			}
 		});

@@ -598,7 +598,7 @@ class worldStateBuilder {
         return [...new Set(clusterOf)]
             .map(cluster => cluster.sort((i, j) => baseSteps(i) - baseSteps(j)))
             .sort((p, q) => baseSteps(p[0]) - baseSteps(q[0]))
-            .map((cluster, k) => ({'id': `OIL_CLUSTER_${k}`, 'derricks': cluster.map(i => derricks[i])}));
+            .map((cluster, k) => ({'id': `OIL_CLUSTER_${k}`, 'derricks': cluster.map(i => derricks[i]), 'numParentSectorOils': 0}));
     }
 
     /**
@@ -651,12 +651,15 @@ class worldStateBuilder {
 
         const sectors = new Map();
         clusters.forEach((cluster, k) => {
-            if (!sectors.has(find(k))) sectors.set(find(k), {'clusters': [], 'defenceSites': []});
-            sectors.get(find(k)).clusters.push(cluster);
+            if (!sectors.has(find(k))) sectors.set(find(k), {'clusters': [], 'numOils': 0, 'defenceSites': []});
+            const sector = sectors.get(find(k));
+            sector.clusters.push(cluster);
+            sector.numOils += cluster.derricks.length;
         });
+        clusters.forEach((cluster, k) => cluster.numParentSectorOils = sectors.get(find(k)).numOils);
         sites.forEach(site => sectors.get(find(clusterIndexOf.get(site.derricks[0]))).defenceSites.push(site));
 
-        return [...sectors.values()].map((sector, k) => ({'id': `OIL_SECTOR_${k}`, 'clusters': sector.clusters, 'defenceSites': sector.defenceSites}));
+        return [...sectors.values()].map((sector, k) => ({'id': `OIL_SECTOR_${k}`, 'clusters': sector.clusters, 'numOils': sector.numOils, 'defenceSites': sector.defenceSites}));
     }
 
     /**
