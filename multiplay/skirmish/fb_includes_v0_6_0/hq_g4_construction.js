@@ -52,13 +52,12 @@ class armyEngineering {
 	/**
 	 * Generates the mission requests for the oil-capture of the specified clusters
 	 * @param {{id: string, derricks: DerrickObject[]}[]} openClusters 
-	 * @param {number} numTasksToRequest
 	 * @param {number} siteDangerRadius 
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(openClusters, numTasksToRequest, siteDangerRadius) {
+	generateOilCaptureOptions(openClusters, siteDangerRadius) {
 		const oilCaptureTasks = [];
-		for (let i=0; i<Math.min(openClusters.length, numTasksToRequest); i++) {
+		for (let i=0; i<openClusters.length; i++) {
 			oilCaptureTasks.push(this.translateIntoBuildRequest({
 				missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
 				structureData: STRUCTURES["Oil Derrick"],

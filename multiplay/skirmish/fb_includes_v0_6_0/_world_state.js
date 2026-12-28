@@ -542,9 +542,8 @@ class worldStateBuilder {
     }
 
     /**
-     * Groups reachable derricks into oil clusters, nearest cluster (by ground path from base) first; mirrors `oil_steps_sim.py`.
+     * Groups reachable derricks into oil clusters, nearest cluster (by ground path from base) first.
      * Every pair in a cluster is linked by a short ground path; clusters near base hold up to 5 derricks, elsewhere 2.
-     * To be reviewed at a later date.
      * @param {worldState} state
      * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
      * @returns {OilClusterObject[]}
@@ -1196,6 +1195,10 @@ class worldStateBuilder {
 
         state.poi.oilSectors = this.#initialiseOilSectors(state, derrickLinks);
         // state.poi.oilSectors.forEach(sector => deb(`${sector.id}: ${sector.clusters.map(c => c.id).join(' ')} | ${sector.defenceSites.map(s => `${s.id} (${s.centre.x}, ${s.centre.y}) covers ${s.derricks.length}, build at (${s.x}, ${s.y})`).join(', ')}`));
+
+        // Map pre-analysis of oil-clusters: arrange in ascending order of the 'travelPerOil' metric for construction consumer.
+        const travelPerOil = (cluster) => cluster.derricks[0].pathStepsFromBase / cluster.numParentSectorOils;
+        state.poi.oilClusters.sort((p, q) => travelPerOil(p) - travelPerOil(q));
 
         state.poi.bases = this.#initialiseBaseLocs(state); 
         state.poi.bases.forEach(b => {

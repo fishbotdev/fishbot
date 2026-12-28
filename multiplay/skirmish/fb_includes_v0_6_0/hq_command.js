@@ -1492,8 +1492,8 @@ class CommandCenter {
 		const oilCapDeficit = this.CONSTRUCTION_PARAMETERS.MAX_PARALLEL_OIL_CAP_TASKS - activeOilCapTaskIDs.length;
 		if (oilCapDeficit > 0) {
 			const excludedRegionIDs = [...activeOilCapTaskIDs, ...state.abortedOilRegions.keys()];
-			const openClusters = intelligence.findCapturableOilClusters(state, excludedRegionIDs, SITE_DANGER_RADIUS);
-			approvedConstructionTasks.push(...engineering.generateOilCaptureOptions(openClusters, oilCapDeficit, SITE_DANGER_RADIUS));
+			const openClusters = intelligence.findCapturableOilClusters(state, excludedRegionIDs, SITE_DANGER_RADIUS, oilCapDeficit);
+			approvedConstructionTasks.push(...engineering.generateOilCaptureOptions(openClusters, SITE_DANGER_RADIUS));
 		}
 	
 		// DERRICK DEFENCES
