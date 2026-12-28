@@ -1235,7 +1235,7 @@ class CommandCenter {
 
 		const orderedTargetCandidates = [
 			...TARGETS['enemyArmor'], ...TARGETS['enemyInfantry'], ...TARGETS['enemyIndirectFire'], ...TARGETS['enemyConstructor'], 
-			...TARGETS['enemyIndustrial'], ...TARGETS['enemyUtility'], ...TARGETS['enemyADA'], ...TARGETS['enemyDefenses'], 
+			...TARGETS['enemyDefenses'], ...TARGETS['enemyIndustrial'], ...TARGETS['enemyUtility'], ...TARGETS['enemyADA'], 
 		];
 		const casCandidates = [...TARGETS['enemyArmor'], ...TARGETS['enemyIndirectFire'], ...TARGETS['enemyDefenses'], ...TARGETS['enemyInfantry']];
 		const requestCAS = (obj) => aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.MP_CAS_AIRCRAFT);
