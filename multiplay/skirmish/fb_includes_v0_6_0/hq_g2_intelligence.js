@@ -436,4 +436,25 @@ class armyIntelligence {
 		return undefined;
 	}
 		
+	/**
+	 * Voronoi segmentation of the map to find the closest oil sites to us, relative to all other living enemies.
+	 * @param {worldState} state
+	 * @param {number[]} livingEnemyPlayerIDs
+	 * @returns {Set<string>} Set of siteID strings
+	 */
+	findClosestOilDefenceSites(state, livingEnemyPlayerIDs) {
+		const closestOilDefenceSites = new Set();
+
+		state.poi.oilSectors.forEach(sector => {
+			const sites = sector.defenceSites;
+			for (let i=0; i<sites.length; i++) {
+				const derrick = sites[i].centre;
+				const SITE_IS_CLOSEST_TO_ME = livingEnemyPlayerIDs.every(playerID => derrick.pathStepsFromBase <= derrick.pathStepsFromStarts[playerID]);
+				if (SITE_IS_CLOSEST_TO_ME) {
+					closestOilDefenceSites.add(sites[i].id);
+				}
+			}
+		});
+		return closestOilDefenceSites;
+	}
 }
