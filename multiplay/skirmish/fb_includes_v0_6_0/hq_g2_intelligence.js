@@ -459,12 +459,11 @@ class armyIntelligence {
 			
 			openClusters.push({'id': cluster.id, 'derricks': capturableDerricks});
 		}
-		
 		return openClusters;
 	}
 
 	/**
-	 * Finds oil sites a truck can safely fortify.
+	 * Finds oil sites where a truck can safely build a defence.
 	 * @param {worldState} state
 	 * @param {{site: DefenceSiteObject}[]} rankedSites best first
 	 * @param {string[]} excludedSiteIDs
@@ -481,12 +480,11 @@ class armyIntelligence {
 
 			vulnerableSites.push(site);
 		}
-
 		return vulnerableSites;
 	}
 
 	/**
-	 * Finds oil sites the enemy has not fortified. Enemy units don't rule a site out: guards are there to meet them.
+	 * Finds oil defence site locations for MPs to guard.
 	 * @param {worldState} state
 	 * @param {{site: DefenceSiteObject}[]} rankedSites best first
 	 * @param {number} fortifiedRadius
@@ -505,7 +503,6 @@ class armyIntelligence {
 
 			guardableSites.push(site);
 		}
-
 		return guardableSites;
 	}
 
