@@ -1486,14 +1486,14 @@ class CommandCenter {
 			return;
 		}
 
+		const SITE_DANGER_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
+
 		// OIL CAP
 		const oilCapDeficit = this.CONSTRUCTION_PARAMETERS.MAX_PARALLEL_OIL_CAP_TASKS - activeOilCapTaskIDs.length;
 		if (oilCapDeficit > 0) {
-			// The record was pruned above, so everything left in it is still cooling down.
-			const excludedRegionIDs = [];
-			excludedRegionIDs.push(...activeOilCapTaskIDs, ...state.abortedOilRegions.keys());
-			const oilCapTasks = engineering.generateOilCaptureOptions(state, excludedRegionIDs, this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS);
-			approvedConstructionTasks.push(...oilCapTasks.slice(0, oilCapDeficit));
+			const excludedRegionIDs = [...activeOilCapTaskIDs, ...state.abortedOilRegions.keys()];
+			const openClusters = intelligence.findCapturableOilClusters(state, excludedRegionIDs, SITE_DANGER_RADIUS);
+			approvedConstructionTasks.push(...engineering.generateOilCaptureOptions(openClusters, oilCapDeficit, SITE_DANGER_RADIUS));
 		}
 	
 		// DERRICK DEFENCES
@@ -1505,18 +1505,17 @@ class CommandCenter {
 			const excludedSiteIDs = [];
 			excludedSiteIDs.push(...activeDefenceBuildTaskIDs, ...state.abortedDefenceRegions.keys());
 			
-			const DANGER_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
-			const isOpen = (site) => !excludedSiteIDs.includes(site.id) && !isThreatenedWithin(state, site.x, site.y, DANGER_RADIUS);
+			const isOpen = (site) => !excludedSiteIDs.includes(site.id) && !isThreatenedWithin(state, site.x, site.y, SITE_DANGER_RADIUS);
 
 			// Contested oil counts double, so it is fortified ahead of quiet oil unless that is less than half as far
 			const CONTESTED_OIL_WEIGHT = 2;
 			const weightedTravel = (option) => option.isContested ? option.travelPerOil / CONTESTED_OIL_WEIGHT : option.travelPerOil;
-			const openSites = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, DANGER_RADIUS)
+			const openSites = this.#rankOilDefenceSites(state, this.MP_PARAMETERS.BASE_GUARD_RADIUS, SITE_DANGER_RADIUS)
 				.sort((p, q) => weightedTravel(p) - weightedTravel(q))
 				.map(option => option.site)
 				.filter(isOpen);
 			
-			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openSites, DANGER_RADIUS);
+			const defenceTasks = engineering.generateOilDefenceConstructionOptions(openSites, SITE_DANGER_RADIUS);
 			approvedConstructionTasks.push(...defenceTasks.slice(0, fortificationDeficit));
 		}
 

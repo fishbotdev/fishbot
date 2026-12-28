@@ -50,33 +50,22 @@ class armyEngineering {
 	}
 
 	/**
-	 * Generates one capture option per oil cluster with open derricks, least travel per oil first: ground path from base divided by the oils in its sector.
-	 * @param {worldState} state
-	 * @param {string[]} excludedClusterIDs clusters with an active mission, or cooling down after one was called off as dangerous
-	 * @param {number} siteRadius
+	 * Generates the mission requests for the oil-capture of the specified clusters
+	 * @param {{id: string, derricks: DerrickObject[]}[]} openClusters 
+	 * @param {number} numTasksToRequest
+	 * @param {number} siteDangerRadius 
 	 * @returns {Array}
 	 */
-	generateOilCaptureOptions(state, excludedClusterIDs, siteRadius) {
-		const isCapturable = (d) => !d.isClaimed && !isThreatenedWithin(state, d.x, d.y, siteRadius);
-		const createOilClusterCaptureRequest = (clusterID, capturableDerricks) => this.translateIntoBuildRequest({
-			missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
-			structureData: STRUCTURES["Oil Derrick"],
-			payload: {id: clusterID, derricks: capturableDerricks, radius: siteRadius}
-		});
-
-		const openClusters = [];
-		state.poi.oilClusters.forEach(cluster => {
-			if (excludedClusterIDs.includes(cluster.id)) return;
-
-			const capturableDerricks = cluster.derricks.filter(isCapturable);
-			if (capturableDerricks.length > 0) {
-				const travelPerOil = cluster.derricks[0].pathStepsFromBase / cluster.numParentSectorOils;
-				openClusters.push({'id': cluster.id, 'derricks': capturableDerricks, 'travelPerOil': travelPerOil});
-			}
-		});
-		openClusters.sort((p, q) => p.travelPerOil - q.travelPerOil);
-
-		return openClusters.map(cluster => createOilClusterCaptureRequest(cluster.id, cluster.derricks));
+	generateOilCaptureOptions(openClusters, numTasksToRequest, siteDangerRadius) {
+		const oilCaptureTasks = [];
+		for (let i=0; i<Math.min(openClusters.length, numTasksToRequest); i++) {
+			oilCaptureTasks.push(this.translateIntoBuildRequest({
+				missionType: MISSION_TYPE.CONSTRUCT_OIL_CLUSTER,
+				structureData: STRUCTURES["Oil Derrick"],
+				payload: {id: openClusters[i].id, derricks: openClusters[i].derricks, radius: siteDangerRadius}
+			}));
+		}
+		return oilCaptureTasks;
 	}
 
 	/**

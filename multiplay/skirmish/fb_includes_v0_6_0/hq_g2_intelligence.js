@@ -435,7 +435,36 @@ class armyIntelligence {
 
 		return undefined;
 	}
+	
+	/*
+		OIL CAPTURE & DEFENCE
+	*/
+
+	/**
+	 * Finds capturable oil clusters. Arranged in ascending order of the 'travelPerOil' metric for construction consumer.
+	 * @param {worldState} state
+	 * @param {string[]} excludedClusterIDs 
+	 * @param {number} siteRadius
+	 * @returns {{id: string, derricks: DerrickObject[]}[]}	
+	 */
+	findCapturableOilClusters(state, excludedClusterIDs, siteRadius) {
+		const isCapturable = (d) => !d.isClaimed && !isThreatenedWithin(state, d.x, d.y, siteRadius);
+
+		const openClusters = [];
+		for (let i=0; i<state.poi.oilClusters.length; i++) {
+			const cluster = state.poi.oilClusters[i];
+			if (excludedClusterIDs.includes(cluster.id)) continue;
+
+			const capturableDerricks = cluster.derricks.filter(isCapturable);
+			if (capturableDerricks.length === 0) continue;
+
+			const score = cluster.derricks[0].pathStepsFromBase / cluster.numParentSectorOils;
+			openClusters.push({'id': cluster.id, 'derricks': capturableDerricks, 'travelPerOil': score});		
+		}
 		
+		return openClusters.sort((p, q) => p.travelPerOil - q.travelPerOil);
+	}
+
 	/**
 	 * Voronoi segmentation of the map to find the closest oil sites to us, relative to all other living enemies.
 	 * @param {worldState} state
