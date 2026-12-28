@@ -445,7 +445,7 @@ class armyIntelligence {
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs 
 	 * @param {number} siteRadius
-	 * @param {number} maxClusters for performance reasons, stops searching once maxClusters have been found
+	 * @param {number} maxClusters for performance reasons, stops searching once `maxClusters` are found
 	 * @returns {{id: string, derricks: DerrickObject[]}[]}	
 	 */
 	findCapturableOilClusters(state, excludedClusterIDs, siteRadius, maxClusters) {
@@ -454,14 +454,12 @@ class armyIntelligence {
 			const cluster = state.poi.oilClusters[i];
 			if (excludedClusterIDs.includes(cluster.id)) continue;
 
-			const SOME_DERRICKS_UNCLAIMED = cluster.derricks.some(d => !d.isClaimed); 
-			if (!SOME_DERRICKS_UNCLAIMED) continue;
-
-			const capturableDerricks = cluster.derricks.filter(d => !isThreatenedWithin(state, d.x, d.y, siteRadius));
+			const capturableDerricks = cluster.derricks.filter(d => !d.isClaimed && !isThreatenedWithin(state, d.x, d.y, siteRadius));
 			if (capturableDerricks.length === 0) continue;
 			
 			openClusters.push({'id': cluster.id, 'derricks': capturableDerricks});
 		}
+		
 		return openClusters;
 	}
 
