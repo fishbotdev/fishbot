@@ -164,13 +164,13 @@ class armyGroundOperations {
 	}
 
 	/**
-	 * Returns the coordinates of staging area for MPs guarding the base (typically the base repair facility).
+	 * Returns the coordinates of staging area for MPs guarding the base (typically the base repair facility within ~20 tiles of the base).
 	 * @param {worldState} state
 	 * @returns {PositionInfo}
 	 */
 	getMPStagingArea(state) {
 		const baseRepairFacility = state.playerInfo[me]["repairFacilityFbObjects"].
-									find(f => distSq(f.x, baseLocation.x, f.y, baseLocation.y) <= 14 ** 2);
+									find(f => distSq(f.x, baseLocation.x, f.y, baseLocation.y) <= 20 ** 2);
 		const anchor = baseRepairFacility ?? baseLocation;
 		return {'x': anchor.x, 'y': anchor.y, 'z': state.mapData.heightMap[anchor.x][anchor.y]};
 	}
