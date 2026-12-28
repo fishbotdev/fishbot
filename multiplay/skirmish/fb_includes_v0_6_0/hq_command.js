@@ -316,7 +316,7 @@ class CommandCenter {
 
 		this.closestOilDefenceSites = intelligence.findClosestOilDefenceSites(state, livingEnemyPlayerIDs);
 		const rankedSites = this.#rankOilSites(state);
-		this.rankedHardpointSites = rankedSites['hardpointSites'];
+		this.rankedHardpointSites = rankedSites['defenceSites'];
 		this.rankedGuardSites = rankedSites['guardSites'];
 
 		/*
@@ -1076,7 +1076,7 @@ class CommandCenter {
 	/**
 	 * Ranks the oil sites worth defending, best first: `hardpointSites` for construction & `guardSites` for MPs.
 	 * @param {worldState} state
-	 * @returns {{hardpointSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[]}}
+	 * @returns {{defenceSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[]}}
 	 */
 	#rankOilSites(state) {
 		const {BASE_GUARD_RADIUS, REMOTE_POST_SECTORS} = this.MP_PARAMETERS;
@@ -1089,7 +1089,7 @@ class CommandCenter {
 		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
 		const remoteSite = this.#pickRemoteGuardSite(state, BASE_GUARD_RADIUS, REMOTE_POST_SECTORS);
 
-		const hardpointSites = [];
+		const defenceSites = [];
 		const guardSites = [];
 
 		state.poi.oilSectors.forEach(sector => {
@@ -1124,7 +1124,7 @@ class CommandCenter {
 					'weightedTravel': IS_CONTESTED ? travelPerOil / CONTESTED_OIL_WEIGHT : travelPerOil,
 					'guardPriority': IS_REMOTE_SITE ? GUARD_POST_PRIORITY.REMOTE : IS_HELD_BY_ME ? GUARD_POST_PRIORITY.HELD : IS_BURNING ? GUARD_POST_PRIORITY.BURNING : GUARD_POST_PRIORITY.UNCONTESTED,
 				};
-				hardpointSites.push(candidate);
+				defenceSites.push(candidate);
 
 				const IS_LEFT_FOR_RAIDERS = HAS_ENEMY_DERRICK_NEARBY && !IS_HELD_BY_ME && !IS_REMOTE_SITE;
 				if (!IS_LEFT_FOR_RAIDERS) {
@@ -1133,10 +1133,10 @@ class CommandCenter {
 			}
 		});
 
-		hardpointSites.sort((p, q) => p.weightedTravel - q.weightedTravel || p.travelPerOil - q.travelPerOil);
+		defenceSites.sort((p, q) => p.weightedTravel - q.weightedTravel || p.travelPerOil - q.travelPerOil);
 		guardSites.sort((p, q) => p.guardPriority - q.guardPriority || p.travelPerOil - q.travelPerOil);
 
-		return {'hardpointSites': hardpointSites, 'guardSites': guardSites};
+		return {'defenceSites': defenceSites, 'guardSites': guardSites};
 	}
 
 	/**
