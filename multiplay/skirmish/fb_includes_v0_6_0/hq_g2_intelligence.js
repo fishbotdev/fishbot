@@ -445,12 +445,12 @@ class armyIntelligence {
 	 * @param {worldState} state
 	 * @param {string[]} excludedClusterIDs 
 	 * @param {number} siteRadius
-	 * @param {number} maxClusters for performance reasons, stops searching once `maxClusters` are found
+	 * @param {number} maxNumClusters for performance reasons, stops searching once this number of clusters are found
 	 * @returns {{id: string, derricks: DerrickObject[]}[]}	
 	 */
-	findCapturableOilClusters(state, excludedClusterIDs, siteRadius, maxClusters) {
+	findCapturableOilClusters(state, excludedClusterIDs, siteRadius, maxNumClusters) {
 		const openClusters = [];
-		for (let i=0; i<state.poi.oilClusters.length && openClusters.length<maxClusters; i++) {
+		for (let i=0; i<state.poi.oilClusters.length && openClusters.length<maxNumClusters; i++) {
 			const cluster = state.poi.oilClusters[i];
 			if (excludedClusterIDs.includes(cluster.id)) continue;
 
