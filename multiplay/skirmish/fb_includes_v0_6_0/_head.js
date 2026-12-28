@@ -367,19 +367,24 @@
  */
 
 /**
+ * The radii an MP platoon works within, in tiles from its location.
+ * @typedef {Object} MPRanges
+ * @property {number} searchRadius
+ * @property {number} targetRadius
+ * @property {number} casRadius
+ * @property {number} leashRadius
+ * @property {number} idleRadius
+ */
+
+/**
  * @typedef {Object} MPParameters
  * @property {number} MP_RESERVE_SIZE
  * @property {number} MIN_MP_RESERVE
  * @property {number} REMOTE_POST_SECTORS
  * @property {number} BASE_GUARD_RADIUS
- * @property {number} BASE_GUARD_LEASH_RADIUS
- * @property {number} BASE_GUARD_IDLE_RADIUS
- * @property {number} MP_POST_RADIUS
+ * @property {Map<number, MPRanges>} RANGES
  * @property {number} MP_POST_PRIORITY_RADIUS
- * @property {number} MP_POST_LEASH_RADIUS
- * @property {number} MP_POST_IDLE_RADIUS
  * @property {number} MP_POST_FORTIFIED_RADIUS
- * @property {number} MP_CAS_RADIUS
  * @property {number} MP_CAS_AIRCRAFT
  */
 

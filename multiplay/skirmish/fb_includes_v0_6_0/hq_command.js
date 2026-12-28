@@ -100,22 +100,42 @@ class CommandCenter {
 		};
 
 		// Military police parameters
+		const BASE_GUARD_RADIUS = 30;
+		/** @type {MPRanges} */
+		const BASE_GUARD_RANGES = {
+			searchRadius: BASE_GUARD_RADIUS,
+			targetRadius: BASE_GUARD_RADIUS,
+			casRadius: 0,							// air cover over the base is left to the VTOL staging mission
+			leashRadius: 35,						// a base guard beyond this is recalled, whatever it is doing
+			idleRadius: 4,							// how far an idle base guard may sit from the base repair facility
+		};
+		/** @type {MPRanges} */
+		const MP_POST_RANGES = {
+			searchRadius: 18,						// must cover both radii below
+			targetRadius: 12,						// a posted guard attacks enemies within this many tiles of its post
+			casRadius: 18,							// a manned post calls VTOLs on enemy combat units and defences within this many tiles
+			leashRadius: 18,
+			idleRadius: 3,
+		};
+
 		/** @type {MPParameters} */
 		this.MP_PARAMETERS = {
 			MP_RESERVE_SIZE: 6,
 			MIN_MP_RESERVE: 1,						// platoons only take MPs beyond this many from the reserve, so the base keeps a guard
 			REMOTE_POST_SECTORS: 3,					// high priority guard sectors
 
-			BASE_GUARD_RADIUS: 30,					
-			BASE_GUARD_LEASH_RADIUS: 35,			// a base guard beyond this is recalled, whatever it is doing
-			BASE_GUARD_IDLE_RADIUS: 4,				// how far an idle base guard may sit from the base repair facility
-			
-			MP_POST_RADIUS: 12,						// a posted guard attacks enemies within this many tiles of its post
+			BASE_GUARD_RADIUS: BASE_GUARD_RADIUS,
+			RANGES: new Map([
+				[DIVISION.MP_RESERVE, BASE_GUARD_RANGES],
+				[DIVISION.MP_FIRST_PLATOON, MP_POST_RANGES],
+				[DIVISION.MP_SECOND_PLATOON, MP_POST_RANGES],
+				[DIVISION.MP_THIRD_PLATOON, MP_POST_RANGES],
+				[DIVISION.MP_FOURTH_PLATOON, MP_POST_RANGES],
+				[DIVISION.MP_FIFTH_PLATOON, MP_POST_RANGES],
+			]),
+
 			MP_POST_PRIORITY_RADIUS: 8,				// anything within this radius of the guard location gets prioritised
-			MP_POST_LEASH_RADIUS: 18,			
-			MP_POST_IDLE_RADIUS: 3,				
 			MP_POST_FORTIFIED_RADIUS: 6,			// closes a guard post or releases a guard from a guard post
-			MP_CAS_RADIUS: 18,						// a manned post calls VTOLs on enemy combat units and defences within this many tiles
 			MP_CAS_AIRCRAFT: 2,						// number of vtols per strike used for guarding support
 		};
 
@@ -538,7 +558,7 @@ class CommandCenter {
 				[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
 					const platoon = state.mpPlatoons[platoonID];
 					if (platoon.post == null && platoonID !== DIVISION.MP_RESERVE) return;
-					const nearbyTargets = intelligence.getTargetClassesInRadius(state, platoon.location, this.#getMPRanges(platoonID, this.MP_PARAMETERS).searchRadius);
+					const nearbyTargets = intelligence.getTargetClassesInRadius(state, platoon.location, this.MP_PARAMETERS.RANGES.get(platoonID).searchRadius);
 					this.toc.addMPPlatoonTargets(state, platoonID, nearbyTargets);
 				});
 				break;
@@ -1204,32 +1224,6 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns the radii an MP platoon works within: a platoon holds its post closely and calls VTOLs further out; the MP reserve guards the
-	 * whole base and leaves air cover to the VTOL staging mission.
-	 * @param {number} platoonID
-	 * @param {MPParameters} parameters
-	 * @returns {{searchRadius: number, targetRadius: number, casRadius: number, leashRadius: number, idleRadius: number}}
-	 */
-	#getMPRanges(platoonID, parameters) {
-		if (platoonID === DIVISION.MP_RESERVE) {
-			return {
-				'searchRadius': parameters.BASE_GUARD_RADIUS,
-				'targetRadius': parameters.BASE_GUARD_RADIUS,
-				'casRadius': 0,
-				'leashRadius': parameters.BASE_GUARD_LEASH_RADIUS,
-				'idleRadius': parameters.BASE_GUARD_IDLE_RADIUS,
-			};
-		}
-		return {
-			'searchRadius': Math.max(parameters.MP_POST_RADIUS, parameters.MP_CAS_RADIUS),
-			'targetRadius': parameters.MP_POST_RADIUS,
-			'casRadius': parameters.MP_CAS_RADIUS,
-			'leashRadius': parameters.MP_POST_LEASH_RADIUS,
-			'idleRadius': parameters.MP_POST_IDLE_RADIUS,
-		};
-	}
-
-	/**
 	 * Returns an MP platoon's direct fire target: the closest ground unit within `MP_POST_PRIORITY_RADIUS` of its location, then the closest
 	 * structure that cannot hurt it there, then the same beyond, out to the platoon's target radius. Finished defences other than AA are left alone.
 	 * Its CAS targets follow the same order: enemy combat units, then defences, within the platoon's CAS radius; AA is left to the guards.
@@ -1242,7 +1236,7 @@ class CommandCenter {
 		const isReachable = state.mapData.isReachable;
 		const platoon = state.mpPlatoons[platoonID];
 		const location = platoon.location;
-		const ranges = this.#getMPRanges(platoonID, parameters);
+		const ranges = parameters.RANGES.get(platoonID);
 		const FINISHED_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 
 		/** @param {FbObject} t */
@@ -1315,7 +1309,7 @@ class CommandCenter {
 				return;
 			}
 			const platoon = state.mpPlatoons[platoonID];
-			const ranges = this.#getMPRanges(platoonID, parameters);
+			const ranges = parameters.RANGES.get(platoonID);
 			const mpTargets = this.#prioritiseMPTargets(state, platoonID, parameters);
 			this.toc.setMPPlatoonCASStrikeRequests(state, platoonID, mpTargets['casTargets']);
 			guardLocation(units, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, ranges.idleRadius);
