@@ -302,7 +302,9 @@ class CommandCenter {
 		}
 
 		this.closestOilDefenceSites = intelligence.findClosestOilDefenceSites(state, livingEnemyPlayerIDs);
-		this.#rankOilSites(state);
+		const rankedSites = this.#rankOilSites(state);
+		this.rankedHardpointSites = rankedSites['hardpointSites'];
+		this.rankedGuardSites = rankedSites['guardSites'];
 
 		/*
 			ARMY PARAMETERS
@@ -1063,9 +1065,9 @@ class CommandCenter {
 	}
 
 	/**
-	 * Ranks the oil sites worth defending, best first: `rankedHardpointSites` for construction & `rankedGuardSites` for MPs.
+	 * Ranks the oil sites worth defending, best first: `hardpointSites` for construction & `guardSites` for MPs.
 	 * @param {worldState} state
-	 * @returns {void} Writes directly to `this`.
+	 * @returns {{hardpointSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[]}}
 	 */
 	#rankOilSites(state) {
 		const {BASE_GUARD_RADIUS, REMOTE_POST_SECTORS} = this.MP_PARAMETERS;
@@ -1122,8 +1124,10 @@ class CommandCenter {
 			}
 		});
 
-		this.rankedHardpointSites = hardpointSites.sort((p, q) => p.weightedTravel - q.weightedTravel || p.travelPerOil - q.travelPerOil);
-		this.rankedGuardSites = guardSites.sort((p, q) => p.guardPriority - q.guardPriority || p.travelPerOil - q.travelPerOil);
+		hardpointSites.sort((p, q) => p.weightedTravel - q.weightedTravel || p.travelPerOil - q.travelPerOil);
+		guardSites.sort((p, q) => p.guardPriority - q.guardPriority || p.travelPerOil - q.travelPerOil);
+
+		return {'hardpointSites': hardpointSites, 'guardSites': guardSites};
 	}
 
 	/**
