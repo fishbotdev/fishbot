@@ -140,7 +140,7 @@
  * @property {string} id
  * @property {OilClusterObject[]} clusters nearest to base first
  * @property {number} numOils
- * @property {DefenceSiteObject[]} defenceSites
+ * @property {DefenceSiteObject[]} defenceSites most derricks first
  */
 
 /**

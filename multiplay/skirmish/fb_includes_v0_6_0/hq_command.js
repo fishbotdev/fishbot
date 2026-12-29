@@ -1144,17 +1144,19 @@ class CommandCenter {
 	 * @returns {DefenceSiteObject | undefined}
 	 */
 	#pickRemoteGuardSite(state, baseGuardRadius, sectorsConsidered) {
-		const oilsIn = sector => sector.clusters.reduce((count, cluster) => count + cluster.derricks.length, 0);
-		const biggestSiteOf = sector => sector.defenceSites.reduce((best, site) => site.derricks.length > best.derricks.length ? site : best);
-		const isBeyondBaseGuards = site => distSq(site.x, baseLocation.x, site.y, baseLocation.y) > baseGuardRadius ** 2;
-		const pathTo = candidate => candidate.site.centre.pathStepsFromBase;
+		const candidates = [];
+		state.poi.oilSectors.forEach(sector => {
+			const biggestSite = sector.defenceSites[0];
 
-		const furthest = state.poi.oilSectors
-			.map(sector => ({'oils': oilsIn(sector), 'site': biggestSiteOf(sector)}))
-			.filter(({site}) => isBeyondBaseGuards(site) && Number.isFinite(site.centre.pathStepsFromBase) && this.closestOilDefenceSites.has(site.id))
-			.sort((p, q) => pathTo(q) - pathTo(p))
-			.slice(0, sectorsConsidered);
-		return furthest.sort((p, q) => q.oils - p.oils)[0]?.site;
+			const IS_GUARDED_BY_BASE_GUARDS = distSq(biggestSite.x, baseLocation.x, biggestSite.y, baseLocation.y) <= baseGuardRadius ** 2;
+			if (IS_GUARDED_BY_BASE_GUARDS || !this.closestOilDefenceSites.has(biggestSite.id)) return;
+
+			candidates.push({'site': biggestSite, 'numOils': sector.numOils});
+		});
+
+		candidates.sort((p, q) => q.site.centre.pathStepsFromBase - p.site.centre.pathStepsFromBase);
+		const furthest = candidates.slice(0, sectorsConsidered);
+		return furthest.sort((p, q) => q.numOils - p.numOils)[0]?.site;
 	}
 
 	/**
