@@ -100,11 +100,10 @@ class CommandCenter {
 		};
 
 		// Military police parameters
-		const BASE_GUARD_RADIUS = 30;
 		/** @type {MPRanges} */
 		const BASE_GUARD_RANGES = {
-			searchRadius: BASE_GUARD_RADIUS,
-			targetRadius: BASE_GUARD_RADIUS,
+			searchRadius: 30,
+			targetRadius: 30,
 			leashRadius: 35,						// a base guard beyond this is recalled, whatever it is doing
 			idleRadius: 4,							// how far an idle base guard may sit from the base repair facility
 		};
@@ -122,7 +121,6 @@ class CommandCenter {
 			MIN_MP_RESERVE: 1,						// platoons only take MPs beyond this many from the reserve, so the base keeps a guard
 			REMOTE_POST_SECTORS: 3,					// high priority guard sectors
 
-			BASE_GUARD_RADIUS: BASE_GUARD_RADIUS,
 			BASE_GUARD_RANGES: BASE_GUARD_RANGES,
 			MP_POST_RANGES: MP_POST_RANGES,
 			MP_POST_FORTIFIED_RADIUS: 6,			// closes a guard post or releases a guard from a guard post
@@ -1077,7 +1075,7 @@ class CommandCenter {
 	 * @returns {{defenceSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[]}}
 	 */
 	#rankOilSites(state) {
-		const {BASE_GUARD_RADIUS, REMOTE_POST_SECTORS} = this.MP_PARAMETERS;
+		const {BASE_GUARD_RANGES, REMOTE_POST_SECTORS} = this.MP_PARAMETERS;
 		const SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
 		const controlStability = state.fields.controlStability;
 		const MAX_CONTROL = 5;
@@ -1085,7 +1083,7 @@ class CommandCenter {
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 
 		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
-		const remoteSite = this.#pickRemoteGuardSite(state, BASE_GUARD_RADIUS, REMOTE_POST_SECTORS);
+		const remoteSite = this.#pickRemoteGuardSite(state, BASE_GUARD_RANGES.targetRadius, REMOTE_POST_SECTORS);
 
 		const defenceSites = [];
 		const guardSites = [];
@@ -1096,7 +1094,7 @@ class CommandCenter {
 			for (let i=0; i<sites.length; i++) {
 				const site = sites[i];
 
-				const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= BASE_GUARD_RADIUS ** 2;
+				const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= BASE_GUARD_RANGES.targetRadius ** 2;
 				if (IS_GUARDED_BY_BASE_GUARDS) continue;
 
 				const gx = Math.floor(site.x / state.grid.cellSize);

@@ -380,7 +380,6 @@
  * @property {number} MP_RESERVE_SIZE
  * @property {number} MIN_MP_RESERVE
  * @property {number} REMOTE_POST_SECTORS
- * @property {number} BASE_GUARD_RADIUS
  * @property {MPRanges} BASE_GUARD_RANGES
  * @property {MPRanges} MP_POST_RANGES
  * @property {number} MP_POST_FORTIFIED_RADIUS
