@@ -105,15 +105,13 @@ class CommandCenter {
 		const BASE_GUARD_RANGES = {
 			searchRadius: BASE_GUARD_RADIUS,
 			targetRadius: BASE_GUARD_RADIUS,
-			casRadius: 0,							// air cover over the base is left to the VTOL staging mission
 			leashRadius: 35,						// a base guard beyond this is recalled, whatever it is doing
 			idleRadius: 4,							// how far an idle base guard may sit from the base repair facility
 		};
 		/** @type {MPRanges} */
 		const MP_POST_RANGES = {
-			searchRadius: 18,						// must cover both radii below
-			targetRadius: 12,						// a posted guard attacks enemies within this many tiles of its post
-			casRadius: 18,							// a manned post calls VTOLs on enemy combat units and defences within this many tiles
+			searchRadius: 18,						// must cover targetRadius
+			targetRadius: 12,						// a posted guard attacks, and calls VTOLs on, enemies within this many tiles of its post
 			leashRadius: 18,
 			idleRadius: 3,
 		};
@@ -1222,51 +1220,41 @@ class CommandCenter {
 	 * Direct fire targeting & CAS support requests for MP platoons.
 	 * @param {worldState} state
 	 * @param {number} platoonID
-	 * @param {MPRanges} ranges
+	 * @param {MPRanges} ranges the correct search radii have been pre-selected here
 	 * @param {MPParameters} parameters
 	 * @returns {{directFireTarget: DroidObject | StructureObject | null, casTargets: AirStrikeMissionRequest[]}}
 	 */
 	#prioritiseMPTargets(state, platoonID, ranges, parameters) {
+		const adaThreat = state.fields.adaThreat;
+		const cellSize = state.grid.cellSize;
 		const isReachable = state.mapData.isReachable;
-		const FINISHED_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 
-		const {location, nearbyTargets: TARGETS} = state.mpPlatoons[platoonID];
-		const outsideOfRadius = (t, radius) => distSq(t.x, location.x, t.y, location.y) > radius ** 2;
-
-		const orderedTargetCandidates = [
-			...TARGETS['enemyArmor'], ...TARGETS['enemyInfantry'], ...TARGETS['enemyIndirectFire'], ...TARGETS['enemyConstructor'], 
-			...TARGETS['enemyDefenses'], ...TARGETS['enemyIndustrial'], ...TARGETS['enemyUtility'], ...TARGETS['enemyADA'], 
-		];
-		const casCandidates = [...TARGETS['enemyArmor'], ...TARGETS['enemyIndirectFire'], ...TARGETS['enemyDefenses'], ...TARGETS['enemyInfantry']];
-		const requestCAS = (obj) => aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.MP_CAS_AIRCRAFT);
+		const {location: loc, nearbyTargets: TARGETS} = state.mpPlatoons[platoonID];
+		const orderedTargetCategories = [TARGETS['enemyInfantry'], TARGETS['enemyIndirectFire'], TARGETS['enemyArmor'], TARGETS['enemyConstructor'], TARGETS['enemyDefenses'], TARGETS['enemyIndustrial']];
+		const requiresAirSupport = [false, true, true, false, true, false];
 
 		let directFireTarget = null;
 		const casTargets = [];
+		for (let i=0; i<orderedTargetCategories.length; i++) {
+			for (const t of orderedTargetCategories[i]) {
+				const obj = getObject(t.type, t.player, t.id);
+				if (obj == null || distSq(obj.x, loc.x, obj.y, loc.y) > ranges.targetRadius ** 2) continue;
 
-		for (const t of orderedTargetCandidates) {
-			const IS_ARMED_DEFENCE = (t.flags & FINISHED_DEFENCE) === FINISHED_DEFENCE && !(t.flags & OBJ_FLAGS.ADA);
-			const LACKS_AIR_SUPPORT = IS_ARMED_DEFENCE && platoonID === DIVISION.MP_RESERVE;		// only posts can call VTOLs
-			if (LACKS_AIR_SUPPORT || outsideOfRadius(t, ranges.targetRadius)) continue;
+				if (directFireTarget == null && isReachable[obj.x][obj.y]) {
+					directFireTarget = obj;
+				}
 
-			const obj = getObject(t.type, t.player, t.id);
-			if (obj == null || !isReachable[obj.x][obj.y]) continue;
+				if (!requiresAirSupport[i]) continue;
 
-			directFireTarget = obj;
-			const SHOOTS_BACK = casCandidates.includes(t);
-			if (SHOOTS_BACK) casTargets.push(requestCAS(obj));
-			break;
+				const gx = Math.floor(obj.x / cellSize), gy = Math.floor(obj.y / cellSize); 
+				if (adaThreat[gx][gy] > 0) continue;
+
+				casTargets.push(aviation.translateIntoCASRequest(obj, MISSION_PRIORITY.URGENT, parameters.MP_CAS_AIRCRAFT));
+				if (casTargets.length >= parameters.MP_MAX_CAS_TARGETS) {
+					return {'directFireTarget': directFireTarget, 'casTargets': casTargets};
+				};
+			};
 		}
-
-		for (const t of casCandidates) {
-			if (casTargets.length === parameters.MP_MAX_CAS_TARGETS) break;
-			if (t.id === directFireTarget?.id || outsideOfRadius(t, ranges.casRadius)) continue;
-
-			const obj = getObject(t.type, t.player, t.id);
-			if (obj == null) continue;
-
-			casTargets.push(requestCAS(obj));
-		}
-
 		return {'directFireTarget': directFireTarget, 'casTargets': casTargets};
 	}
 

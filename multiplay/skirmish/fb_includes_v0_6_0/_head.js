@@ -371,7 +371,6 @@
  * @typedef {Object} MPRanges
  * @property {number} searchRadius
  * @property {number} targetRadius
- * @property {number} casRadius
  * @property {number} leashRadius
  * @property {number} idleRadius
  */
