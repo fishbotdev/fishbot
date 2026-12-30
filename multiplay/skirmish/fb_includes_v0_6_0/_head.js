@@ -397,6 +397,7 @@
  * @property {number} BUILD_SITE_DANGER_RADIUS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
+ * @property {number} DYNAMIC_RESEARCH_LAB_CAP	how many labs may be built and kept researching
  * @property {number} MAX_VTOL_REARMING_PADS 
  * @property {boolean} SHOULD_BUILD_VTOLS 
  */

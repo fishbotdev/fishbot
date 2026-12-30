@@ -267,6 +267,11 @@ class armyEngineering {
 			STRUCTURES["Power Generator"],		
 			STRUCTURES["Power Module"],
 
+			STRUCTURES["Research Facility"],
+			STRUCTURES["Research Module"],
+			STRUCTURES["Research Facility"],
+			STRUCTURES["Research Module"],
+
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
@@ -310,6 +315,11 @@ class armyEngineering {
 				if (structCount >= parameters.DYNAMIC_POWER_GENERATOR_CAP) {
 					continue;
 				}	
+			}
+			if (["Research Facility", "Research Module"].includes(STRUCTURE_NAME)) {
+				if (structCount >= parameters.DYNAMIC_RESEARCH_LAB_CAP) {
+					continue;
+				}
 			}
 			// 2. Remove VTOLs if unused
 			if (["VTOL Factory", "VTOL Rearming Pad"].includes(STRUCTURE_NAME)) {

@@ -44,6 +44,7 @@ class CommandCenter {
 
 		// Oil strategic parameters
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
+		this.SURPLUS_POWER_THRESHOLD = 320;			// net power (bank - queued) above which extra labs open; about one Tank Killer Mantis tank
 		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
 		this.hasFilledMPOnce = false;				// once true, MPs are replaced only while the army can spare them
 		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
@@ -158,6 +159,7 @@ class CommandCenter {
 
 			// Structure limits
 			DYNAMIC_POWER_GENERATOR_CAP: 2,
+			DYNAMIC_RESEARCH_LAB_CAP: 1,
 			MAX_VTOL_REARMING_PADS: 2, 
 			SHOULD_BUILD_VTOLS: false,
 		};
@@ -347,11 +349,16 @@ class CommandCenter {
 		const MAX_GENERATORS = state.getMaxStructureCount("Power Generator");
 		const DYNAMIC_POWER_GENERATOR_CAP = getDynamicPowerGeneratorCap(MY_DERRICK_COUNT, MIN_GENERATORS, MAX_GENERATORS);
 
+		const NET_POWER = playerPower(me) - queuedPower(me);
+		const HAS_SURPLUS_POWER = NET_POWER > this.SURPLUS_POWER_THRESHOLD;
+		const DYNAMIC_RESEARCH_LAB_CAP = HAS_SURPLUS_POWER ? 3 : 1;
+
 		const MY_VTOL_COUNT = state.playerInfo[me]['numAirUnits'];
 		const HAVE_EXCESSIVE_VTOLS = MY_VTOL_COUNT >= TOTAL_UNITS_PER_BRIGADE;
 		const SHOULD_BUILD_VTOLS = !HAVE_EXCESSIVE_VTOLS;
 
 		this.CONSTRUCTION_PARAMETERS.DYNAMIC_POWER_GENERATOR_CAP = DYNAMIC_POWER_GENERATOR_CAP;
+		this.CONSTRUCTION_PARAMETERS.DYNAMIC_RESEARCH_LAB_CAP = DYNAMIC_RESEARCH_LAB_CAP;
 		this.CONSTRUCTION_PARAMETERS.MAX_VTOL_REARMING_PADS = MY_VTOL_COUNT;
 		this.CONSTRUCTION_PARAMETERS.SHOULD_BUILD_VTOLS = SHOULD_BUILD_VTOLS;
 
@@ -1806,7 +1813,9 @@ class CommandCenter {
 	runResearchLogistics(state) {
 		const myLabs = state.playerInfo[me]["researchFacilityFbObjects"];
 		const idleLabs = getIdleStructureObjects(myLabs);
-		if (idleLabs.length === 0) {
+		const BUSY_LAB_COUNT = myLabs.filter(lab => lab.flags & OBJ_FLAGS.IS_BUILT).length - idleLabs.length;
+		const LABS_TO_START = Math.min(idleLabs.length, this.CONSTRUCTION_PARAMETERS.DYNAMIC_RESEARCH_LAB_CAP - BUSY_LAB_COUNT);
+		if (LABS_TO_START <= 0) {
 			return;
 		}
 
@@ -1814,7 +1823,7 @@ class CommandCenter {
 		const researchOrder = [...proposedResearches['highPriority'], ...proposedResearches['regularPriority']];
 		
 		let positionInResearchOrder = 0;
-		for (let i=0; i<idleLabs.length; i++) {
+		for (let i=0; i<LABS_TO_START; i++) {
 
 			for (let j=positionInResearchOrder; j<researchOrder.length; j++) {
 				const researchStarted = pursueResearch(idleLabs[i], researchOrder[j].id);
