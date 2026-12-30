@@ -117,7 +117,7 @@ class ResearchTimeline:
         frame = tk.Frame(self.root, background=SURFACE)
         frame.pack(side="left", fill="y", padx=(10, 0), pady=10)
 
-        tk.Label(frame, text="Search (also finds blacklisted topics)", font=("Segoe UI", 10, "bold"), background=SURFACE).pack(anchor="w")
+        tk.Label(frame, text="Search", font=("Segoe UI", 10, "bold"), background=SURFACE).pack(anchor="w")
         self.search_text = tk.StringVar()
         self.search_text.trace_add("write", lambda *_: self.fill_topic_list())
         ttk.Entry(frame, textvariable=self.search_text).pack(fill="x", pady=(2, 6))
@@ -247,8 +247,8 @@ class ResearchTimeline:
         rows = []
         for topic in TOPICS_LEFT:
             IS_BLACKLISTED = any(text in topic.id for text in RESEARCH_BLACKLIST)
-            HIDDEN = IS_BLACKLISTED if search_text == "" else search_text not in f"{topic.name} {topic.id}".lower()
-            if topic.id not in self.runs and not HIDDEN:
+            MATCHES_SEARCH = search_text in f"{topic.name} {topic.id}".lower()
+            if topic.id not in self.runs and not IS_BLACKLISTED and MATCHES_SEARCH:
                 rows.append((not researchable.issuperset(topic.requiredResearch), topic.name, topic))
         for not_ready, name, topic in sorted(rows, key=lambda row: row[:2]):
             self.topic_list.insert(get_category(topic.id)[0], "end", iid=topic.id, text=name, values=[topic.researchPower],
