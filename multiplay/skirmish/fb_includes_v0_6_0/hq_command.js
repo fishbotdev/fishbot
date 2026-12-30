@@ -1185,30 +1185,24 @@ class CommandCenter {
 	 * @param {MPParameters} parameters
 	 */
 	#resupplyMPPlatoons(state, parameters) {
-		const openPosts = this.mpPosts.slice(0, Math.max(0, this.#countMPs(state) - parameters.MIN_MP_RESERVE));
-		const postOf = (platoonID) => state.mpPlatoons[platoonID].post;
+		const maxMannedPosts = Math.max(0, this.#countMPs(state) - parameters.MIN_MP_RESERVE);
+		const openPosts = this.mpPosts.slice(0, maxMannedPosts);
 
-		this.MP_PLATOON_DESIGNATIONS.filter(platoonID => postOf(platoonID) !== null && !openPosts.includes(postOf(platoonID))).forEach(platoonID => {
-			this.toc.assignUnitsToBrigade(state, state.g.enumGroup(platoonID), platoonID, DIVISION.MP_RESERVE);
+		const unmannedPlatoons = [];
+		this.MP_PLATOON_DESIGNATIONS.forEach(platoonID => {
+			const currentPost = state.mpPlatoons[platoonID].post;
+			const HOLDS_OPEN_POST = currentPost != null && openPosts.includes(currentPost);
+			if (!HOLDS_OPEN_POST) {
+				this.toc.assignUnitsToBrigade(state, state.g.enumGroup(platoonID), platoonID, DIVISION.MP_RESERVE);
+				return;
+			}
+			if (state.g.groupSize(platoonID) === 0) unmannedPlatoons.push({'platoonID': platoonID, 'post': currentPost});
 		});
 
 		const reserve = state.g.enumGroup(DIVISION.MP_RESERVE);
-		const unmannedPlatoonIDs = this.MP_PLATOON_DESIGNATIONS.filter(platoonID => openPosts.includes(postOf(platoonID)) && state.g.groupSize(platoonID) === 0);
-
-		const pairs = [];
-		unmannedPlatoonIDs.forEach(platoonID => {
-			const post = postOf(platoonID);
-			reserve.forEach(mp => pairs.push({'platoonID': platoonID, 'mp': mp, 'distSq': distSq(mp.x, post.x, mp.y, post.y)}));
-		});
-		pairs.sort((a, b) => a.distSq - b.distSq);
-
-		const assigned = new Set();
-		pairs.forEach(({platoonID, mp}) => {
-			if (assigned.has(platoonID) || assigned.has(mp)) {
-				return;
-			}
-			assigned.add(platoonID).add(mp);
-			this.toc.assignUnitsToBrigade(state, [mp], DIVISION.MP_RESERVE, platoonID);
+		unmannedPlatoons.forEach(({platoonID, post}) => {
+			reserve.sort((p, q) => distSq(p.x, post.x, p.y, post.y) - distSq(q.x, post.x, q.y, post.y));
+			this.toc.assignUnitsToBrigade(state, reserve.splice(0, 1), DIVISION.MP_RESERVE, platoonID);
 		});
 	}
 
