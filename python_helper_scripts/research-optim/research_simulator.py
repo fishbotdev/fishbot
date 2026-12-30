@@ -20,6 +20,7 @@
 import json
 import re
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -83,8 +84,11 @@ def get_research_order(priorities: list[str], blacklist: list[str], available: l
 
 
 # shortcut: every topic is affordable and no lab is ever paused, add a power model if comparing maps short of oil
-def simulate(priorities: list[str], blacklist: list[str], lab_start_minutes: list[float], game_minutes: int) -> dict[str, SimpleNamespace]:
-    """Returns every topic started, in order, as {topic id: {topic, lab, start, done, points_left}} with times in seconds."""
+def run_labs(choose_topic: Callable, lab_start_minutes: list[float], game_minutes: int) -> dict[str, SimpleNamespace]:
+    """
+    Returns every topic started, in order, as {topic id: {topic, lab, start, done, points_left}} with times in seconds.
+    `choose_topic(lab_index, available, runs)` returns the topic an idle lab starts, or None to leave it idle.
+    """
     runs = {}
     completed = set(T2_START_TOPICS)
     labs = [None] * len(lab_start_minutes)
@@ -109,14 +113,21 @@ def simulate(priorities: list[str], blacklist: list[str], lab_start_minutes: lis
             continue
 
         available = [topic for topic in TOPICS_LEFT if topic.id not in runs and completed.issuperset(topic.requiredResearch)]
-        research_order = get_research_order(priorities, blacklist, available)
         for i in idle_labs:
-            topic = next((topic for topic in research_order if topic.id not in runs), None)
+            topic = choose_topic(i, available, runs)
             if topic is None:
-                break
+                continue
             labs[i] = runs[topic.id] = SimpleNamespace(topic=topic, lab=i + 1, start=now, done=None, points_left=topic.researchPoints)
 
     return runs
+
+
+def simulate(priorities: list[str], blacklist: list[str], lab_start_minutes: list[float], game_minutes: int) -> dict[str, SimpleNamespace]:
+    """Runs the labs the way FishBot does: every idle lab takes the first topic it can start from one shared list."""
+    def choose_topic(_, available, runs):
+        return next((topic for topic in get_research_order(priorities, blacklist, available) if topic.id not in runs), None)
+
+    return run_labs(choose_topic, lab_start_minutes, game_minutes)
 
 
 def read_bot_list(name: str) -> list[str]:
