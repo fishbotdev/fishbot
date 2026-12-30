@@ -32,7 +32,7 @@ class FishBotResearchOrders {
 			RESEARCHES["HEAT Rocket Warhead Mk3"].id,
 			RESEARCHES["HEAP Mortar Shells Mk3"].id,
 			RESEARCHES["Thermal Imaging Rockets"].id,
-			RESEARCHES["Super Tank-Killer Cyborg"].id,
+			// RESEARCHES["Super Tank-Killer Cyborg"].id,
 			"R-Wpn-Mortar-ROF",
 			RESEARCHES["Dense Composite Alloys Mk2"].id,
 			"R-Wpn-Rocket-Damage",
