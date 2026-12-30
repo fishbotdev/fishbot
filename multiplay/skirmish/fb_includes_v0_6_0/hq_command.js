@@ -1165,21 +1165,17 @@ class CommandCenter {
 	 * @param {DefenceSiteObject[]} posts
 	 */
 	#assignMPPosts(state, posts) {
-		const keptPosts = [];
-		const freePlatoonIDs = [];
-		this.MP_PLATOON_DESIGNATIONS.forEach(platoonID => {
-			const post = state.mpPlatoons[platoonID].post;
-			const KEEPS_ITS_POST = post !== null && posts.includes(post);
-			if (KEEPS_ITS_POST) {
-				keptPosts.push(post);
-				return;
-			}
-			this.toc.assignUnitsToBrigade(state, state.g.enumGroup(platoonID), platoonID, DIVISION.MP_RESERVE);
-			this.toc.setMPPlatoonPost(state, platoonID, null);
-			freePlatoonIDs.push(platoonID);
-		});
+		const existingPosts = this.MP_PLATOON_DESIGNATIONS.map(platoonID => state.mpPlatoons[platoonID].post);
+		const newPosts = posts.filter(post => !existingPosts.includes(post));
 
-		posts.filter(post => !keptPosts.includes(post)).forEach((post, i) => this.toc.setMPPlatoonPost(state, freePlatoonIDs[i], post));
+		this.MP_PLATOON_DESIGNATIONS.forEach(platoonID => {
+			const currentPost = state.mpPlatoons[platoonID].post;
+			const KEEPS_ITS_POST = currentPost != null && posts.includes(currentPost);
+			if (KEEPS_ITS_POST) return;
+
+			this.toc.assignUnitsToBrigade(state, state.g.enumGroup(platoonID), platoonID, DIVISION.MP_RESERVE);
+			this.toc.setMPPlatoonPost(state, platoonID, newPosts.shift() ?? null);
+		});
 	}
 
 	/**
