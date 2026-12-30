@@ -527,6 +527,8 @@ class worldStateBuilder {
 
         const mapData = state.mapData;
         const derricks = state.poi.derricks.filter(d => mapData.isReachable[d.x][d.y]);
+        derricks.sort((a, b) => a.x - b.x || a.y - b.y);        // the order in which the sim breaks ties
+
         const links = new Map(derricks.map(d => [d, new Map()]));
         derricks.forEach((a, i) => {
             const stepsFromA = getPathStepsToDerricks(mapData, a.x, a.y, LINK_PATH_MAX);
@@ -552,16 +554,10 @@ class worldStateBuilder {
         const HOME_CLUSTER_MAX = 5;
         const CLUSTER_MAX = 2;
 
-        // Sorted by tile so that equal-length links merge in the same order as the sim
         const derricks = [...derrickLinks.keys()];
-        derricks.sort((a, b) => a.x - b.x || a.y - b.y);
-
         const links = [];
-        derricks.forEach((a, i) => {
-            derricks.slice(i + 1).forEach(b => {
-                const length = derrickLinks.get(a)?.get(b);
-                if (length !== undefined) links.push({'a': a, 'b': b, 'length': length});
-            });
+        derrickLinks.forEach((linksFromA, a) => {
+            linksFromA.forEach((length, b) => links.push({'a': a, 'b': b, 'length': length}));
         });
         links.sort((p, q) => p.length - q.length);
 
@@ -598,8 +594,7 @@ class worldStateBuilder {
     #placeDefenceSites(clusters, derrickLinks) {
         const DEFENCE_RADIUS = 9;       // nominal sight / firing range of an Assault Gun Hardpoint
 
-        const derricks = clusters.flatMap(cluster => cluster.derricks);
-        derricks.sort((a, b) => a.x - b.x || a.y - b.y);
+        const derricks = [...derrickLinks.keys()];
 
         // A site only covers derricks its defenders can walk to: one behind a ridge or cliff is left to its own site
         const possibleSites = derricks.map(centre => {
@@ -610,11 +605,10 @@ class worldStateBuilder {
         const sites = [];
         const uncovered = new Set(derricks);
         while (uncovered.size > 0) {
-            const candidates = [];
-            possibleSites.forEach(({centre, inReach}) => {
+            const candidates = possibleSites.map(({centre, inReach}) => {
                 const covered = inReach.filter(d => uncovered.has(d));
                 const spread = covered.reduce((sum, d) => sum + distSq(d.x, centre.x, d.y, centre.y), 0);
-                candidates.push({'centre': centre, 'covered': covered, 'spread': spread});
+                return {'centre': centre, 'covered': covered, 'spread': spread};
             });
 
             // The next site is the one covering the most uncovered derricks, then the most compact
