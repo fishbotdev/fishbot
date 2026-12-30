@@ -38,7 +38,7 @@ USER CONFIG
 """
 
 # Same structure as `hq_g4_research.js`, so both lists can be pasted either way
-RESEARCH_PRIORITIES = [
+LAB_1_PRIORITIES = [
     RESEARCHES["Tank Killer Rocket"].id,
     "R-Struc-Power",
     RESEARCHES["HEAP Mortar Shells Mk2"].id,
@@ -54,6 +54,12 @@ RESEARCH_PRIORITIES = [
     "R-Wpn-MG-Damage",
     "R-Vehicle-Engine",
 ]
+LAB_2_PRIORITIES = [
+    RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
+    "R-Vehicle-Metals",
+    *LAB_1_PRIORITIES,
+]
+RESEARCH_PRIORITIES_BY_LAB = [LAB_1_PRIORITIES, LAB_2_PRIORITIES]       # a lab without its own list uses the first one
 RESEARCH_BLACKLIST = [
     "Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
 ]
@@ -122,18 +128,27 @@ def run_labs(choose_topic: Callable, lab_start_minutes: list[float], game_minute
     return runs
 
 
-def simulate(priorities: list[str], blacklist: list[str], lab_start_minutes: list[float], game_minutes: int) -> dict[str, SimpleNamespace]:
-    """Runs the labs the way FishBot does: every idle lab takes the first topic it can start from one shared list."""
-    def choose_topic(_, available, runs):
+def get_lab_priorities(priorities_by_lab: list[list[str]], lab_index: int) -> list[str]:
+    return priorities_by_lab[lab_index] if lab_index < len(priorities_by_lab) else priorities_by_lab[0]
+
+
+def simulate(priorities_by_lab: list[list[str]], blacklist: list[str], lab_start_minutes: list[float], game_minutes: int) -> dict[str, SimpleNamespace]:
+    """Runs the labs the way FishBot does: every idle lab takes the first topic it can start from its own list."""
+    def choose_topic(lab_index, available, runs):
+        priorities = get_lab_priorities(priorities_by_lab, lab_index)
         return next((topic for topic in get_research_order(priorities, blacklist, available) if topic.id not in runs), None)
 
     return run_labs(choose_topic, lab_start_minutes, game_minutes)
 
 
-def read_bot_list(name: str) -> list[str]:
-    """Reads a research list out of `hq_g4_research.js`, which is valid Python once its comments are gone."""
-    js_list = re.search(rf"const {name} = \[(.*?)\];", BOT_RESEARCH_FILE.read_text(encoding="utf-8"), re.DOTALL).group(1)
-    return eval(f"[{re.sub(r'//.*', '', js_list)}]")
+def read_bot_path() -> dict[str, list]:
+    """Reads FishBot's rocket research path out of `hq_g4_research.js`, which is valid Python once this syntax is swapped."""
+    code = re.search(r"getFocusedT2RocketResearchPath\(\) \{\n(.*?)\n\t\}", BOT_RESEARCH_FILE.read_text(encoding="utf-8"), re.DOTALL).group(1)
+    for js_syntax, python_syntax in [(r"//.*", ""), (r"\bconst ", ""), (r"\.\.\.", "*"), (r"\breturn ", "path = ")]:
+        code = re.sub(js_syntax, python_syntax, code)
+    variables = {"RESEARCHES": RESEARCHES}
+    exec(f"if True:\n{code}", variables)      # keeps the indentation of the JS method
+    return variables["path"]
 
 
 def format_time(seconds: int) -> str:
@@ -149,16 +164,16 @@ def compare_to_bot(run: SimpleNamespace, bot_run: SimpleNamespace | None) -> str
     return "same" if difference == 0 else ("+" if difference > 0 else "-") + format_time(abs(difference))
 
 
-def print_schedule(priorities: list[str]) -> None:
-    runs = simulate(priorities, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
-    bot_runs = simulate(read_bot_list("FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES"), read_bot_list("FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST"),
-                        LAB_START_MINUTES, GAME_MINUTES)
+def print_schedule(priorities_by_lab: list[list[str]]) -> None:
+    runs = simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
+    bot_path = read_bot_path()
+    bot_runs = simulate(bot_path["researchPrioritiesByLab"], bot_path["researchBlacklist"], LAB_START_MINUTES, GAME_MINUTES)
 
-    print("vs bot: done earlier (-) or later (+) than with FishBot's current order, *: not on the priority list\n")
+    print("vs bot: done earlier (-) or later (+) than with FishBot's current order, *: not on its lab's list\n")
     print("start   done   vs bot  lab    topic")
     for run in runs.values():
         done = format_time(run.done) if run.done is not None else "-"
-        marker = " " if any(text in run.topic.id for text in priorities) else "*"
+        marker = " " if any(text in run.topic.id for text in get_lab_priorities(priorities_by_lab, run.lab - 1)) else "*"
         print(f"{format_time(run.start):>5}  {done:>5}  {compare_to_bot(run, bot_runs.get(run.topic.id)):>7}  {run.lab:>3}  {marker} {run.topic.name}  [{run.topic.id}]")
 
     finished = {topic_id for topic_id, run in runs.items() if run.done is not None}
@@ -169,7 +184,7 @@ def print_schedule(priorities: list[str]) -> None:
     print(f"Power needed: {power}")
 
     topics_by_id = {topic.id: topic for topic in RESEARCHES.values()}
-    for text in priorities:
+    for text in dict.fromkeys(text for priorities in priorities_by_lab for text in priorities):
         if any(text in topic_id for topic_id in runs):
             continue
         missing = [topics_by_id[topic_id].name for topic_id in getattr(topics_by_id.get(text), "requiredResearch", [])
@@ -179,4 +194,4 @@ def print_schedule(priorities: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    print_schedule(RESEARCH_PRIORITIES)
+    print_schedule(RESEARCH_PRIORITIES_BY_LAB)

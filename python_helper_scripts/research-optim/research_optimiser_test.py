@@ -28,7 +28,7 @@ def test_chain_lists_prerequisites_first():
 
 def test_rockets_stop_earning_once_scourge_is_done():
     only_rockets_earn = {TANK_KILLER: 10}
-    assert get_score(get_chain(SCOURGE), only_rockets_earn) < get_score([TANK_KILLER], only_rockets_earn)
+    assert get_score([get_chain(SCOURGE)], only_rockets_earn) < get_score([[TANK_KILLER]], only_rockets_earn)
 
 
 def test_every_row_matches_a_topic():

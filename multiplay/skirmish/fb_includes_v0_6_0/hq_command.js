@@ -1820,7 +1820,7 @@ class CommandCenter {
 	 * @param {worldState} state 
 	 */
 	runResearchLogistics(state) {
-		const myLabs = state.playerInfo[me]["researchFacilityFbObjects"].sort((a, b) => a.id - b.id);		// the oldest lab gets the first topic
+		const myLabs = state.playerInfo[me]["researchFacilityFbObjects"].sort((a, b) => a.id - b.id);		// oldest first, as in `researchPrioritiesByLab`
 		const idleLabs = getIdleStructureObjects(myLabs);
 		const BUSY_LAB_COUNT = myLabs.filter(lab => lab.flags & OBJ_FLAGS.IS_BUILT).length - idleLabs.length;
 		const LABS_TO_START = Math.min(idleLabs.length, this.CONSTRUCTION_PARAMETERS.DYNAMIC_RESEARCH_LAB_CAP - BUSY_LAB_COUNT);
@@ -1828,17 +1828,15 @@ class CommandCenter {
 			return;
 		}
 
-		const proposedResearches = rnd.proposeResearch(this.RESEARCH_PARAMETERS);
-		const researchOrder = [...proposedResearches['highPriority'], ...proposedResearches['regularPriority']];
-		
-		let positionInResearchOrder = 0;
 		for (let i=0; i<LABS_TO_START; i++) {
+			const labIndex = myLabs.findIndex(lab => lab.id === idleLabs[i].id);
+			const proposedResearches = rnd.proposeResearch(this.RESEARCH_PARAMETERS, labIndex);
+			const researchOrder = [...proposedResearches['highPriority'], ...proposedResearches['regularPriority']];
 
-			for (let j=positionInResearchOrder; j<researchOrder.length; j++) {
+			for (let j=0; j<researchOrder.length; j++) {
 				const researchStarted = pursueResearch(idleLabs[i], researchOrder[j].id);
 				if (researchStarted) {		// This check avoids conflicts with allies (shared-research mode)
-					positionInResearchOrder++;
-					deb(`lab ${myLabs.findIndex(lab => lab.id === idleLabs[i].id) + 1}: ${researchOrder[j].name}`);
+					deb(`lab ${labIndex + 1}: ${researchOrder[j].name}`);
 					break;
 				}
 			}

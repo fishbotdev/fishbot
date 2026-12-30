@@ -404,7 +404,7 @@
 
 /** 
  * @typedef {Object} ResearchPath
- * @property {string[]} researchPriorities 
+ * @property {string[][]} researchPrioritiesByLab	one list per lab, oldest lab first (a lab without its own list uses the first one)
  * @property {string[]} researchBlacklist  
  */
 

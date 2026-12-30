@@ -17,8 +17,8 @@
 
 # Checks the plan logic behind the timeline window
 
-from research_simulator import GAME_MINUTES, LAB_START_MINUTES, RESEARCH_BLACKLIST, RESEARCH_PRIORITIES, RESEARCHES, simulate
-from research_timeline import find_deviation, get_priorities, get_problem, load_queues, run_plan
+from research_simulator import GAME_MINUTES, LAB_START_MINUTES, RESEARCH_BLACKLIST, RESEARCH_PRIORITIES_BY_LAB, RESEARCHES, simulate
+from research_timeline import find_deviation, get_problem, load_queues, run_plan
 
 TANK_KILLER = RESEARCHES["Tank Killer Rocket"].id
 SUPER_TANK_KILLER = RESEARCHES["Super Tank-Killer Cyborg"].id
@@ -26,15 +26,15 @@ OTHER_LABS = [[] for _ in LAB_START_MINUTES[1:]]
 
 
 def test_loaded_plan_matches_the_simulator():
-    bot_runs = simulate(RESEARCH_PRIORITIES, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
-    runs = run_plan(load_queues(RESEARCH_PRIORITIES))
+    bot_runs = simulate(RESEARCH_PRIORITIES_BY_LAB, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
+    queues = load_queues(RESEARCH_PRIORITIES_BY_LAB)
+    runs = run_plan(queues)
     assert {id: (run.lab, run.start) for id, run in runs.items()} == {id: (run.lab, run.start) for id, run in bot_runs.items()}
-    assert find_deviation(runs) is None
+    assert find_deviation(queues, runs) is None
 
 
 def test_lab_is_busy_until_its_topic_is_done():
     runs = run_plan([[TANK_KILLER, SUPER_TANK_KILLER], *OTHER_LABS])
-    assert get_priorities(runs) == [TANK_KILLER, SUPER_TANK_KILLER]
     assert runs[SUPER_TANK_KILLER].start >= runs[TANK_KILLER].done
 
 

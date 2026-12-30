@@ -15,7 +15,7 @@
 	If not, see <https://www.gnu.org/licenses/>.
 """
 
-# Plan research by hand: drag topics from the list onto a lab's timeline, then copy the order out. Hit Run to open the window.
+# Plan research by hand: drag topics from the list onto a lab's timeline, then copy each lab's list out. Hit Run to open the window.
 # The labs, game length and starting order come from `research_simulator.py`.
 
 import ctypes
@@ -24,8 +24,8 @@ import tkinter as tk
 from tkinter import ttk
 from types import SimpleNamespace
 
-from research_simulator import (GAME_MINUTES, LAB_POINTS_PER_SECOND, LAB_START_MINUTES, RESEARCH_BLACKLIST, RESEARCH_PRIORITIES,
-                                T2_START_TOPICS, TOPICS_LEFT, format_time, run_labs, simulate)
+from research_simulator import (GAME_MINUTES, LAB_POINTS_PER_SECOND, LAB_START_MINUTES, RESEARCH_BLACKLIST,
+                                RESEARCH_PRIORITIES_BY_LAB, T2_START_TOPICS, TOPICS_LEFT, format_time, run_labs, simulate)
 
 TOPICS_BY_ID = {topic.id: topic for topic in TOPICS_LEFT}
 GAME_SECONDS = GAME_MINUTES * 60
@@ -47,9 +47,9 @@ PLAN
 A plan is one queue of topic ids per lab. Labs work through their own queue and wait for prerequisites rather than skip ahead.
 """
 
-def load_queues(priorities: list[str]) -> list[list[str]]:
-    """Returns what each lab would research if FishBot used this list."""
-    runs = simulate(priorities, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).values()
+def load_queues(priorities_by_lab: list[list[str]]) -> list[list[str]]:
+    """Returns what each lab would research if FishBot used these lists."""
+    runs = simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).values()
     return [[run.topic.id for run in runs if run.lab == i + 1] for i in range(len(LAB_START_MINUTES))]
 
 
@@ -76,16 +76,10 @@ def get_problem(queues: list[list[str]], runs: dict[str, SimpleNamespace]) -> st
     return f"{TOPICS_BY_ID[stuck].name} would wait forever for a topic queued behind it." if stuck is not None else None
 
 
-def get_priorities(runs: dict[str, SimpleNamespace]) -> list[str]:
-    """Returns the plan as one list, in the order the topics start."""
-    return sorted(runs, key=lambda topic_id: (runs[topic_id].start, runs[topic_id].lab))
-
-
-def find_deviation(runs: dict[str, SimpleNamespace]) -> SimpleNamespace | None:
-    """Returns the first run which FishBot would start at another time if it were given the plan as its list."""
-    priorities = get_priorities(runs)
-    bot_runs = simulate(priorities, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
-    planned_runs = [runs[topic_id] for topic_id in priorities if runs[topic_id].start < GAME_SECONDS]
+def find_deviation(queues: list[list[str]], runs: dict[str, SimpleNamespace]) -> SimpleNamespace | None:
+    """Returns the first run which FishBot would start at another time if each lab's queue were its list."""
+    bot_runs = simulate(queues, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
+    planned_runs = [run for run in runs.values() if run.start < GAME_SECONDS]
     return next((run for run in planned_runs if run.topic.id not in bot_runs or bot_runs[run.topic.id].start != run.start), None)
 
 
@@ -108,7 +102,7 @@ class ResearchTimeline:
         self.pixels_per_second = PIXELS_PER_MINUTE * self.scale / 60
         self.row_height = ROW_HEIGHT * self.scale
         self.axis_height = AXIS_HEIGHT * self.scale
-        self.queues = load_queues(RESEARCH_PRIORITIES)
+        self.queues = load_queues(RESEARCH_PRIORITIES_BY_LAB)
         self.runs = {}
         self.dragged_id = None
 
@@ -152,8 +146,8 @@ class ResearchTimeline:
 
         toolbar = tk.Frame(frame, background=SURFACE)
         toolbar.pack(fill="x", pady=(0, 8))
-        ttk.Button(toolbar, text="Copy order", command=self.copy_order).pack(side="left")
-        ttk.Button(toolbar, text="Reload from simulator", command=lambda: self.replace_plan(load_queues(RESEARCH_PRIORITIES))).pack(side="left", padx=6)
+        ttk.Button(toolbar, text="Copy lists", command=self.copy_lists).pack(side="left")
+        ttk.Button(toolbar, text="Reload from simulator", command=lambda: self.replace_plan(load_queues(RESEARCH_PRIORITIES_BY_LAB))).pack(side="left", padx=6)
         ttk.Button(toolbar, text="Clear", command=lambda: self.replace_plan([[] for _ in LAB_START_MINUTES])).pack(side="left")
         for name, colour, _ in reversed(CATEGORIES):
             tk.Label(toolbar, text=name, background=SURFACE, foreground=INK_SECONDARY, font=("Segoe UI", 9)).pack(side="right", padx=(3, 10))
@@ -186,12 +180,12 @@ class ResearchTimeline:
         self.draw_timeline()
         self.fill_topic_list()
 
-        deviation = find_deviation(self.runs)
+        deviation = find_deviation(self.queues, self.runs)
         if deviation is None:
             self.show_status("FishBot would follow this plan exactly.", INK_SECONDARY)
         else:
             self.show_status(f"FishBot would stray from this plan at {format_time(deviation.start)} ({deviation.topic.name}): "
-                             "it has one list for all labs, so a free lab takes the next topic it can start.", INK_SECONDARY)
+                             "a free lab takes the next topic it can start instead of waiting.", INK_SECONDARY)
 
     def show_status(self, text: str, colour: str) -> None:
         self.status.configure(text=text, foreground=colour)
@@ -339,11 +333,14 @@ class ResearchTimeline:
         self.queues = queues
         self.show_plan()
 
-    def copy_order(self) -> None:
+    def copy_lists(self) -> None:
         self.root.clipboard_clear()
-        self.root.clipboard_append("".join(f'    RESEARCHES["{TOPICS_BY_ID[topic_id].name}"].id,\n' for topic_id in get_priorities(self.runs)))
+        for queue in self.queues:
+            topics = "".join(f'        RESEARCHES["{TOPICS_BY_ID[topic_id].name}"].id,\n' for topic_id in queue)
+            self.root.clipboard_append(f"    [\n{topics}    ],\n")
         self.root.update()
-        self.show_status("Copied. Paste it into RESEARCH_PRIORITIES in research_simulator.py, or into hq_g4_research.js.", INK_SECONDARY)
+        self.show_status("Copied one list per lab. Paste into RESEARCH_PRIORITIES_BY_LAB = [...] (simulator) "
+                         "or 'researchPrioritiesByLab': [...] (bot).", INK_SECONDARY)
 
 
 def main():

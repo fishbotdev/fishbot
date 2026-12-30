@@ -15,9 +15,9 @@
 	If not, see <https://www.gnu.org/licenses/>.
 """
 
-# Replays a real game (Little Egypt duel, f3_c4, commit a1505e1), so it keeps its own copy of the lists FishBot had then.
+# The first test replays a real game (Little Egypt duel, f3_c4, commit a1505e1), so it keeps its own copy of the lists FishBot had then.
 
-from research_simulator import simulate
+from research_simulator import read_bot_path, simulate
 
 PRIORITIES = [
     "R-Wpn-Rocket07-Tank-Killer", "R-Struc-Power", "R-Wpn-Mortar-Damage05", "R-Wpn-Rocket-Damage06", "R-Wpn-Mortar-Damage06",
@@ -55,13 +55,26 @@ def test_matches_real_game():
     for time, lab, _ in STARTS_IN_GAME:
         lab_starts.setdefault(lab, to_seconds(time) / 60)
 
-    runs = simulate(PRIORITIES, BLACKLIST, [lab_starts[lab] for lab in sorted(lab_starts)], 20)
+    runs = simulate([PRIORITIES], BLACKLIST, [lab_starts[lab] for lab in sorted(lab_starts)], 20)
 
     assert list(runs)[:len(STARTS_IN_GAME)] == [topic_id for _, _, topic_id in STARTS_IN_GAME]
     for time, _, topic_id in STARTS_IN_GAME:
         assert abs(runs[topic_id].start - to_seconds(time)) <= MAX_ERROR_SECONDS, topic_id
 
 
+def test_each_lab_follows_its_own_list():
+    armour, synaptic_link, engine = "R-Vehicle-Metals05", "R-Struc-Research-Upgrade06", "R-Vehicle-Engine05"
+    runs = simulate([[armour, engine], [synaptic_link]], BLACKLIST, [5, 5, 5], 6)
+    assert {run.lab: topic_id for topic_id, run in runs.items()} == {1: armour, 2: synaptic_link, 3: engine}
+
+
+def test_bot_path_can_be_read():
+    path = read_bot_path()
+    assert all(isinstance(text, str) for priorities in [*path["researchPrioritiesByLab"], path["researchBlacklist"]] for text in priorities)
+
+
 if __name__ == "__main__":
     test_matches_real_game()
+    test_each_lab_follows_its_own_list()
+    test_bot_path_can_be_read()
     print("All tests passed.")

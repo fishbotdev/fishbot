@@ -15,13 +15,13 @@
 	If not, see <https://www.gnu.org/licenses/>.
 """
 
-# Searches for the research order that earns the most points. Edit the weights, then hit Run (takes about a minute).
+# Searches for the one research order, shared by all labs, that earns the most points. Edit the weights, then hit Run (takes about a minute).
 # Labs, game length and blacklist come from `research_simulator.py`, and so does the order to beat.
 
 import random
 
-from research_simulator import (GAME_MINUTES, LAB_START_MINUTES, LAB_UPGRADE, RESEARCH_BLACKLIST, RESEARCH_PRIORITIES, RESEARCHES,
-                                T2_START_TOPICS, TOPICS_LEFT, format_time, print_schedule, read_bot_list, simulate)
+from research_simulator import (GAME_MINUTES, LAB_START_MINUTES, LAB_UPGRADE, RESEARCH_BLACKLIST, RESEARCH_PRIORITIES_BY_LAB,
+                                RESEARCHES, T2_START_TOPICS, TOPICS_LEFT, format_time, print_schedule, read_bot_path, simulate)
 
 
 """
@@ -89,10 +89,10 @@ def get_points_by_topic() -> dict[str, float]:
     return points_by_topic
 
 
-def get_score(priorities: list[str], points_by_topic: dict[str, float]) -> float:
+def get_score(priorities_by_lab: list[list[str]], points_by_topic: dict[str, float]) -> float:
     """Returns the points held on average over the game."""
     game_end = GAME_MINUTES * 60
-    done_times = {topic_id: run.done for topic_id, run in simulate(priorities, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).items()
+    done_times = {topic_id: run.done for topic_id, run in simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).items()
                   if run.done is not None}
     score = 0
     for topic_id, done in done_times.items():
@@ -105,7 +105,7 @@ def find_best_order(first_order: list[str], points_by_topic: dict[str, float]) -
     """Moves one topic at a time, half the time with its prerequisites, and keeps every move that doesn't lose points."""
     rng = random.Random(0)      # the same weights always give the same order
     chains = {topic_id: get_chain(topic_id) for topic_id in first_order}
-    order, score = first_order, get_score(first_order, points_by_topic)
+    order, score = first_order, get_score([first_order], points_by_topic)
 
     for _ in range(SEARCH_STEPS):
         topic_id = rng.choice(order)
@@ -113,39 +113,39 @@ def find_best_order(first_order: list[str], points_by_topic: dict[str, float]) -
         rest = [other_id for other_id in order if other_id not in moved]
         position = rng.randrange(len(rest) + 1)
         new_order = rest[:position] + moved + rest[position:]
-        new_score = get_score(new_order, points_by_topic)
+        new_score = get_score([new_order], points_by_topic)
         if new_score >= score:
             order, score = new_order, new_score
 
     return order
 
 
-def get_topics_started(priorities: list[str]) -> list[str]:
-    return list(simulate(priorities, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES))
+def get_topics_started(priorities_by_lab: list[list[str]]) -> list[str]:
+    return list(simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES))
 
 
 def main():
     points_by_topic = get_points_by_topic()
     candidates = list(dict.fromkeys(link for topic_id in points_by_topic for link in get_chain(topic_id)))
 
-    order_to_beat = [topic_id for topic_id in get_topics_started(RESEARCH_PRIORITIES) if topic_id in candidates]
+    order_to_beat = [topic_id for topic_id in get_topics_started(RESEARCH_PRIORITIES_BY_LAB) if topic_id in candidates]
     first_order = order_to_beat + [topic_id for topic_id in candidates if topic_id not in order_to_beat]
     best_order = find_best_order(first_order, points_by_topic)
-    best_order = [topic_id for topic_id in get_topics_started(best_order) if topic_id in candidates]
+    best_order = [topic_id for topic_id in get_topics_started([best_order]) if topic_id in candidates]
 
-    print("Best order found, ready to paste into `research_simulator.py` or `hq_g4_research.js`:\n")
+    print("Best order found, ready to paste into `research_simulator.py` or `hq_g4_research.js` as the list of lab 1, with no other lists:\n")
     for topic_id in best_order:
         print(f'    RESEARCHES["{TOPICS_BY_ID[topic_id].name}"].id,')
 
     print("\nPoints  Scourge done")
-    for name, priorities in [("FishBot's current order", read_bot_list("FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES")),
-                             ("your order in research_simulator.py", RESEARCH_PRIORITIES), ("best order found", best_order)]:
-        scourge = simulate(priorities, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).get(SCOURGE)
+    for name, priorities_by_lab in [("FishBot's current order", read_bot_path()["researchPrioritiesByLab"]),
+                                    ("your order in research_simulator.py", RESEARCH_PRIORITIES_BY_LAB), ("best order found", [best_order])]:
+        scourge = simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).get(SCOURGE)
         scourge_done = format_time(scourge.done) if scourge is not None and scourge.done is not None else "never"
-        print(f"{get_score(priorities, points_by_topic):>6.1f}  {scourge_done:>12}  {name}")
+        print(f"{get_score(priorities_by_lab, points_by_topic):>6.1f}  {scourge_done:>12}  {name}")
 
     print()
-    print_schedule(best_order)
+    print_schedule([best_order])
 
 
 if __name__ == "__main__":

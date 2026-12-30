@@ -25,7 +25,7 @@ class FishBotResearchOrders {
 	 * @returns {ResearchPath} Research priorities and & blacklist for Rockets @ Tech Level 2 (T2).
 	 */
 	getFocusedT2RocketResearchPath() {
-		const FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES = [
+		const FISHBOT_T2_ROCKET_LAB_1_PRIORITIES = [
 			RESEARCHES["Tank Killer Rocket"].id,
 			"R-Struc-Power",
 			RESEARCHES["HEAP Mortar Shells Mk2"].id,
@@ -42,12 +42,18 @@ class FishBotResearchOrders {
 			"R-Vehicle-Engine",
 		];
 
+		const FISHBOT_T2_ROCKET_LAB_2_PRIORITIES = [
+			RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
+			"R-Vehicle-Metals",
+			...FISHBOT_T2_ROCKET_LAB_1_PRIORITIES,
+		];
+
 		const FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST = [
 			"Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
 		];
 
 		return {
-			'researchPriorities': FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES,
+			'researchPrioritiesByLab': [FISHBOT_T2_ROCKET_LAB_1_PRIORITIES, FISHBOT_T2_ROCKET_LAB_2_PRIORITIES],
 			'researchBlacklist': FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST,
 		};
 	}
@@ -110,7 +116,7 @@ class FishBotResearchOrders {
 		];
 
 		return {
-			'researchPriorities': FISHBOT_T2_CANNON_RESEARCH_PRIORITIES, 
+			'researchPrioritiesByLab': [FISHBOT_T2_CANNON_RESEARCH_PRIORITIES], 
 			'researchBlacklist': FISHBOT_T2_CANNON_RESEARCH_BLACKLIST,
 		};
 	}
@@ -140,7 +146,7 @@ class FishBotResearchOrders {
 		const FISHBOT_T2_CANNON_RESEARCH_BLACKLIST = ["Flame", "Rocket", "Missile", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon"];
 
 		return {
-			'researchPriorities': FISHBOT_T2_CANNON_RESEARCH_PRIORITIES, 
+			'researchPrioritiesByLab': [FISHBOT_T2_CANNON_RESEARCH_PRIORITIES], 
 			'researchBlacklist': FISHBOT_T2_CANNON_RESEARCH_BLACKLIST,
 		};
 	}
@@ -153,11 +159,13 @@ class armyResearchAndDevelopment {
 	}
 
 	/**
-	 * Chooses the next research (from the list of available researches) using the provided research path.
+	 * Chooses the next research (from the list of available researches) for one lab, using its list in the provided research path.
 	 * @param {ResearchParameters} parameters 
+	 * @param {number} labIndex 0 for the oldest lab
 	 */
-	proposeResearch(parameters) {
-		const researchPriorities = parameters.path.researchPriorities;
+	proposeResearch(parameters, labIndex) {
+		const { researchPrioritiesByLab } = parameters.path;
+		const researchPriorities = researchPrioritiesByLab[labIndex] ?? researchPrioritiesByLab[0];
 		const researchBlacklist = parameters.path.researchBlacklist;
 
 		const currAvailableResearches = enumResearch();		
