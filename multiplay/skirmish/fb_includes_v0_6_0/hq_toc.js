@@ -686,7 +686,7 @@ class TacticalOperationsCenter {
 			const ELAPSED_SEC = (gameTime - accounts.sampledAt) / 1000;
 			const INCOME = (accounts.incomePerSec + INCOME_PER_SEC) / 2 * ELAPSED_SEC;		// trapezoid: derricks connect part-way through a period
 			const EXPENDITURE = INCOME - (BANK - accounts.bank);
-			deb(`oil income=${Math.round(INCOME)} expenditure=${Math.round(EXPENDITURE)} bank=${BANK} queued=${queuedPower(me)} derricks=${CONNECTED_DERRICKS}`);
+			// deb(`oil income=${Math.round(INCOME)} expenditure=${Math.round(EXPENDITURE)} bank=${BANK} queued=${queuedPower(me)} derricks=${CONNECTED_DERRICKS}`);
 		}
 
 		accounts.sampledAt = gameTime;
