@@ -44,20 +44,37 @@ RESEARCH_PRIORITIES = [
     RESEARCHES["HEAT Rocket Warhead Mk3"].id,
     RESEARCHES["HEAP Mortar Shells Mk3"].id,
     RESEARCHES["Thermal Imaging Rockets"].id,
-    RESEARCHES["Super Tank-Killer Cyborg"].id,
+    RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
     "R-Wpn-Mortar-ROF",
     RESEARCHES["Dense Composite Alloys Mk2"].id,
+    RESEARCHES["Heavy Body - Tiger"].id,
+    RESEARCHES["Neural Synapse Research Brain"].id,
+    RESEARCHES["Super Tank-Killer Cyborg"].id,
+
+    RESEARCHES["Scourge Missile"].id,
+    RESEARCHES["Advanced Missile Allocation System"].id,
+    RESEARCHES["Advanced Missile Warhead"].id,
+    RESEARCHES["Target Prediction Missiles"].id,
+    RESEARCHES["Twin Assault Gun"].id,
+    "R-Wpn-Mortar-ROF",
+    "R-Wpn-Missile-ROF",
+    "R-Wpn-Missile-Accuracy",
+    "R-Wpn-Missile-Damage",
+
     "R-Wpn-Rocket-Damage",
     "R-Wpn-Rocket-Accuracy",
     "R-Vehicle-Metals",
     "R-Wpn-MG-Damage",
     "R-Vehicle-Engine",
+
+    RESEARCHES["HESH Rocket Warhead"].id,
+
 ]
 RESEARCH_BLACKLIST = [
     "Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
 ]
 
-GAME_MINUTES = 30
+GAME_MINUTES = 45
 LAB_START_MINUTES = [4.9, 11.7, 12.4, 14.2, 17.1]     # one entry per lab; these are the medians of 6 Little Egypt games
 
 
