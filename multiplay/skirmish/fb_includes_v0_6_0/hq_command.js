@@ -45,6 +45,9 @@ class CommandCenter {
 		// Oil strategic parameters
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
 		this.SURPLUS_POWER_THRESHOLD = 320;			// net power (bank - queued) above which extra labs open; about one Tank Killer Mantis tank
+		this.LAB_RELEASE_INTERVAL_MS = 150000;		// surplus power opens at most one more lab per interval
+		this.numLabsReleased = 1;
+		this.labReleasedAt = 0;
 		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
 		this.hasFilledMPOnce = false;				// once true, MPs are replaced only while the army can spare them
 		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
@@ -351,7 +354,13 @@ class CommandCenter {
 
 		const NET_POWER = playerPower(me) - queuedPower(me);
 		const HAS_SURPLUS_POWER = NET_POWER > this.SURPLUS_POWER_THRESHOLD;
-		const DYNAMIC_RESEARCH_LAB_CAP = HAS_SURPLUS_POWER ? 3 : 1;
+		const RELEASED_LABS_ARE_PLACED = state.playerInfo[me]["researchFacilityFbObjects"].length >= this.numLabsReleased;		// also keeps the opening bank from releasing labs
+		const RELEASE_INTERVAL_PASSED = gameTime - this.labReleasedAt >= this.LAB_RELEASE_INTERVAL_MS;
+		if (HAS_SURPLUS_POWER && RELEASED_LABS_ARE_PLACED && RELEASE_INTERVAL_PASSED) {
+			this.numLabsReleased += 1;
+			this.labReleasedAt = gameTime;
+		}
+		const DYNAMIC_RESEARCH_LAB_CAP = HAS_SURPLUS_POWER ? this.numLabsReleased : 1;
 
 		const MY_VTOL_COUNT = state.playerInfo[me]['numAirUnits'];
 		const HAVE_EXCESSIVE_VTOLS = MY_VTOL_COUNT >= TOTAL_UNITS_PER_BRIGADE;
@@ -1811,7 +1820,7 @@ class CommandCenter {
 	 * @param {worldState} state 
 	 */
 	runResearchLogistics(state) {
-		const myLabs = state.playerInfo[me]["researchFacilityFbObjects"];
+		const myLabs = state.playerInfo[me]["researchFacilityFbObjects"].sort((a, b) => a.id - b.id);		// the oldest lab gets the first topic
 		const idleLabs = getIdleStructureObjects(myLabs);
 		const BUSY_LAB_COUNT = myLabs.filter(lab => lab.flags & OBJ_FLAGS.IS_BUILT).length - idleLabs.length;
 		const LABS_TO_START = Math.min(idleLabs.length, this.CONSTRUCTION_PARAMETERS.DYNAMIC_RESEARCH_LAB_CAP - BUSY_LAB_COUNT);
@@ -1829,7 +1838,7 @@ class CommandCenter {
 				const researchStarted = pursueResearch(idleLabs[i], researchOrder[j].id);
 				if (researchStarted) {		// This check avoids conflicts with allies (shared-research mode)
 					positionInResearchOrder++;
-					// deb(`${researchOrder[j].name}`);		
+					deb(`lab ${myLabs.findIndex(lab => lab.id === idleLabs[i].id) + 1}: ${researchOrder[j].name}`);
 					break;
 				}
 			}
