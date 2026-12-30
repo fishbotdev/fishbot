@@ -533,8 +533,8 @@ class worldStateBuilder {
             derricks.slice(i + 1).forEach(b => {
                 const length = stepsFromA.get(b.y * mapWidth + b.x);
                 if (length !== undefined && length <= LINK_DETOUR_RATIO * (Math.abs(a.x - b.x) + Math.abs(a.y - b.y))) {
-                    links.get(a).set(b, length);
-                    links.get(b).set(a, length);
+                    links.get(a)?.set(b, length);
+                    links.get(b)?.set(a, length);
                 }
             });
         });
@@ -544,121 +544,132 @@ class worldStateBuilder {
     /**
      * Groups reachable derricks into oil clusters, nearest cluster (by ground path from base) first.
      * Every pair in a cluster is linked by a short ground path; clusters near base hold up to 5 derricks, elsewhere 2.
-     * @param {worldState} state
      * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
      * @returns {OilClusterObject[]}
      */
-    #initialiseOilClusters(state, derrickLinks) {
+    #initialiseOilClusters(derrickLinks) {
         const HOME_RADIUS = Math.min(25, mapWidth / 2, mapHeight / 2);
         const HOME_CLUSTER_MAX = 5;
         const CLUSTER_MAX = 2;
 
-        const mapData = state.mapData;
-        const tileIndex = d => d.y * mapWidth + d.x;
-
         // Sorted by tile so that equal-length links merge in the same order as the sim
-        const derricks = state.poi.derricks.filter(d => mapData.isReachable[d.x][d.y]).sort((a, b) => a.x - b.x || a.y - b.y);
-        const n = derricks.length;
-        const pairKey = (i, j) => Math.min(i, j) * n + Math.max(i, j);
+        const derricks = [...derrickLinks.keys()];
+        derricks.sort((a, b) => a.x - b.x || a.y - b.y);
 
         const links = [];
-        const linkedPairs = new Set();
         derricks.forEach((a, i) => {
-            for (let j = i + 1; j < n; j++) {
-                const length = derrickLinks.get(a).get(derricks[j]);
-                if (length !== undefined) {
-                    links.push([i, j, length]);
-                    linkedPairs.add(pairKey(i, j));
-                }
-            }
+            derricks.slice(i + 1).forEach(b => {
+                const length = derrickLinks.get(a)?.get(b);
+                if (length !== undefined) links.push({'a': a, 'b': b, 'length': length});
+            });
+        });
+        links.sort((p, q) => p.length - q.length);
+
+        // Each derrick starts as its own cluster. Then, shortest link first, the two clusters a link joins are merged
+        // if every pair of derricks across them is linked and the result isn't too big.
+        const clusterOf = new Map(derricks.map(d => [d, [d]]));
+        const isNearBase = d => distSq(d.x, baseLocation.x, d.y, baseLocation.y) <= HOME_RADIUS ** 2;
+        links.forEach(({a, b}) => {
+            const clusterA = clusterOf.get(a);
+            const clusterB = clusterOf.get(b);
+            if (clusterA == null || clusterB == null || clusterA === clusterB) return;
+
+            const merged = [...clusterA, ...clusterB];
+            const maxSize = merged.every(isNearBase) ? HOME_CLUSTER_MAX : CLUSTER_MAX;
+            const IS_FULLY_LINKED = clusterA.every(p => clusterB.every(q => derrickLinks.get(p)?.has(q)));
+            if (merged.length > maxSize || !IS_FULLY_LINKED) return;
+
+            merged.forEach(d => clusterOf.set(d, merged));
         });
 
-        // Complete linkage, shortest link first: two clusters merge only if every cross pair is linked and the result fits the cap
-        const isHome = i => distSq(derricks[i].x, baseLocation.x, derricks[i].y, baseLocation.y) <= HOME_RADIUS ** 2;
-        const clusterOf = derricks.map((d, i) => [i]);
-        links.sort((p, q) => p[2] - q[2]).forEach(([i, j]) => {
-            const clusterA = clusterOf[i], clusterB = clusterOf[j];
-            const merged = clusterA.concat(clusterB);
-            const cap = merged.every(isHome) ? HOME_CLUSTER_MAX : CLUSTER_MAX;
-            if (clusterA === clusterB || merged.length > cap) return;
+        const clusters = [...new Set(clusterOf.values())];
+        clusters.forEach(cluster => cluster.sort((a, b) => a.pathStepsFromBase - b.pathStepsFromBase));
+        clusters.sort((p, q) => p[0].pathStepsFromBase - q[0].pathStepsFromBase);
 
-            if (clusterA.every(x => clusterB.every(y => linkedPairs.has(pairKey(x, y))))) {
-                merged.forEach(k => clusterOf[k] = merged);
-            }
-        });
-
-        const [startX, startY] = getTruckStartingLocation();
-        const stepsFromBase = getPathStepsToDerricks(mapData, startX, startY, Infinity);
-        const baseSteps = i => stepsFromBase.get(tileIndex(derricks[i])) ?? Infinity;
-        derricks.forEach((d, i) => d.pathStepsFromBase = baseSteps(i));
-        const stepsFromStarts = startPositions.map(start => getPathStepsToDerricks(mapData, start.x, start.y, Infinity));
-        derricks.forEach(d => d.pathStepsFromStarts = stepsFromStarts.map(steps => steps.get(tileIndex(d)) ?? Infinity));
-
-        return [...new Set(clusterOf)]
-            .map(cluster => cluster.sort((i, j) => baseSteps(i) - baseSteps(j)))
-            .sort((p, q) => baseSteps(p[0]) - baseSteps(q[0]))
-            .map((cluster, k) => ({'id': `OIL_CLUSTER_${k}`, 'derricks': cluster.map(i => derricks[i]), 'numParentSectorOils': 0}));
+        return clusters.map((cluster, i) => ({'id': `OIL_CLUSTER_${i}`, 'derricks': cluster, 'numParentSectorOils': 0}));
     }
 
     /**
-     * Groups oil clusters into oil sectors, each holding its defence sites (one hardpoint's reach); mirrors `oil_sectors_sim.py`.
+     * Places defence sites until every derrick is covered, most derricks first. A site is one hardpoint's reach.
+     * @param {OilClusterObject[]} clusters
+     * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
+     * @returns {DefenceSiteObject[]}
+     */
+    #placeDefenceSites(clusters, derrickLinks) {
+        const DEFENCE_RADIUS = 9;       // nominal sight / firing range of an Assault Gun Hardpoint
+
+        const derricks = clusters.flatMap(cluster => cluster.derricks);
+        derricks.sort((a, b) => a.x - b.x || a.y - b.y);
+
+        // A site only covers derricks its defenders can walk to: one behind a ridge or cliff is left to its own site
+        const possibleSites = derricks.map(centre => {
+            const isInReach = d => d === centre || (derrickLinks.get(centre)?.has(d) && distSq(d.x, centre.x, d.y, centre.y) <= DEFENCE_RADIUS ** 2);
+            return {'centre': centre, 'inReach': derricks.filter(isInReach)};
+        });
+
+        const sites = [];
+        const uncovered = new Set(derricks);
+        while (uncovered.size > 0) {
+            const candidates = [];
+            possibleSites.forEach(({centre, inReach}) => {
+                const covered = inReach.filter(d => uncovered.has(d));
+                const spread = covered.reduce((sum, d) => sum + distSq(d.x, centre.x, d.y, centre.y), 0);
+                candidates.push({'centre': centre, 'covered': covered, 'spread': spread});
+            });
+
+            // The next site is the one covering the most uncovered derricks, then the most compact
+            candidates.sort((p, q) => q.covered.length - p.covered.length || p.spread - q.spread);
+            const {centre, covered} = candidates[0];
+
+            // The hardpoint goes in the middle of the site's derricks if they share a cluster (passable ground between them), else beside the centre
+            const IS_ONE_CLUSTER = clusters.some(cluster => covered.every(d => cluster.derricks.includes(d)));
+            const middleX = Math.floor(covered.reduce((sum, d) => sum + d.x, 0) / covered.length);
+            const middleY = Math.floor(covered.reduce((sum, d) => sum + d.y, 0) / covered.length);
+
+            sites.push({
+                'id': `DEFENCE_SITE_${sites.length}`,
+                'centre': centre,
+                'derricks': covered,
+                'x': IS_ONE_CLUSTER ? middleX : centre.x,
+                'y': IS_ONE_CLUSTER ? middleY : centre.y,
+            });
+            covered.forEach(d => uncovered.delete(d));
+        }
+        return sites;
+    }
+
+    /**
+     * Groups oil clusters into oil sectors with their defence sites; mirrors `oil_sectors_sim.py`.
      * A sector is the smallest group of whole clusters and whole defence sites.
      * @param {worldState} state
      * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
      * @returns {OilSectorObject[]}
      */
     #initialiseOilSectors(state, derrickLinks) {
-        const DEFENCE_RADIUS = 9;       // nominal sight / firing range of an Assault Gun Hardpoint
-
         const clusters = state.poi.oilClusters;
-        const derricks = clusters.flatMap(cluster => cluster.derricks).sort((a, b) => a.x - b.x || a.y - b.y);
-        // A site only covers derricks its defenders can walk to: one behind a ridge or cliff is left to its own site
-        const isInReach = (d, centre) => distSq(d.x, centre.x, d.y, centre.y) <= DEFENCE_RADIUS ** 2 && (d === centre || derrickLinks.get(centre).has(d));
-        const clusterIndexOf = new Map(clusters.flatMap((cluster, k) => cluster.derricks.map(d => [d, k])));
+        const sites = this.#placeDefenceSites(clusters, derrickLinks);
 
-        // The hardpoint goes in the middle of the site's derricks if they share a cluster (passable ground between them), else beside the centre
-        const buildPointOf = (centre, members) => {
-            const IS_ONE_CLUSTER = new Set(members.map(d => clusterIndexOf.get(d))).size === 1;
-            if (!IS_ONE_CLUSTER) return [centre.x, centre.y];
-            const sum = members.reduce((total, d) => [total[0] + d.x, total[1] + d.y], [0, 0]);
-            return [Math.floor(sum[0] / members.length), Math.floor(sum[1] / members.length)];
-        };
-
-        // Greedy cover: each site is centred on the derrick whose reach holds the most uncovered derricks, then the most compact reach
-        const sites = [];
-        let uncovered = derricks;
-        while (uncovered.length > 0) {
-            let best = null;
-            derricks.forEach(centre => {
-                const members = uncovered.filter(d => isInReach(d, centre));
-                const spread = members.reduce((sum, d) => sum + distSq(d.x, centre.x, d.y, centre.y), 0);
-                const IS_BETTER = best === null || members.length > best.derricks.length || (members.length === best.derricks.length && spread < best.spread);
-                if (IS_BETTER) best = {'centre': centre, 'derricks': members, 'spread': spread};
-            });
-            const [x, y] = buildPointOf(best.centre, best.derricks);
-            sites.push({'id': `DEFENCE_SITE_${sites.length}`, 'centre': best.centre, 'derricks': best.derricks, 'x': x, 'y': y});
-            uncovered = uncovered.filter(d => !best.derricks.includes(d));
-        }
-
-        // Clusters sharing a defence site join one sector
-        const root = clusters.map((cluster, k) => k);
-        const find = k => (root[k] === k) ? k : find(root[k]);
+        // Each cluster starts as its own group. Then clusters sharing a defence site join one group.
+        const groupOf = new Map(clusters.map(cluster => [cluster, [cluster]]));
         sites.forEach(site => {
-            const [first, ...rest] = site.derricks.map(d => find(clusterIndexOf.get(d)));
-            rest.forEach(k => root[k] = first);
+            const sharingClusters = clusters.filter(cluster => cluster.derricks.some(d => site.derricks.includes(d)));
+            const merged = [...new Set(sharingClusters.flatMap(cluster => groupOf.get(cluster) ?? []))];
+            merged.forEach(cluster => groupOf.set(cluster, merged));
         });
 
-        const sectors = new Map();
-        clusters.forEach((cluster, k) => {
-            if (!sectors.has(find(k))) sectors.set(find(k), {'clusters': [], 'numOils': 0, 'defenceSites': []});
-            const sector = sectors.get(find(k));
-            sector.clusters.push(cluster);
-            sector.numOils += cluster.derricks.length;
-        });
-        clusters.forEach((cluster, k) => cluster.numParentSectorOils = sectors.get(find(k)).numOils);
-        sites.forEach(site => sectors.get(find(clusterIndexOf.get(site.derricks[0]))).defenceSites.push(site));
+        const sectors = [];
+        new Set(groupOf.values()).forEach(group => {
+            const sectorClusters = clusters.filter(cluster => group.includes(cluster));     // nearest to base first, like `clusters`
+            const sectorDerricks = sectorClusters.flatMap(cluster => cluster.derricks);
 
-        return [...sectors.values()].map((sector, k) => ({'id': `OIL_SECTOR_${k}`, 'clusters': sector.clusters, 'numOils': sector.numOils, 'defenceSites': sector.defenceSites}));
+            sectors.push({
+                'id': `OIL_SECTOR_${sectors.length}`,
+                'clusters': sectorClusters,
+                'numOils': sectorDerricks.length,
+                'defenceSites': sites.filter(site => sectorDerricks.includes(site.derricks[0])),
+            });
+        });
+        return sectors;
     }
 
     /**
@@ -1184,17 +1195,28 @@ class worldStateBuilder {
         state.fields = this.#initialiseSpatialFields(state);
 
         state.poi.derricks = this.#initialiseDerrickLocs(state);   
+        const [startX, startY] = getTruckStartingLocation();
+        const stepsFromBase = getPathStepsToDerricks(state.mapData, startX, startY, Infinity);
+        const stepsFromStarts = startPositions.map(start => getPathStepsToDerricks(state.mapData, start.x, start.y, Infinity));
         state.poi.derricks.forEach(d => {
             // Write the same reference to the grid.
             state.grid.grid[d.gx][d.gy].derricks.push(d);
+
+            const tileIndex = d.y * mapWidth + d.x;
+            d.pathStepsFromBase = stepsFromBase.get(tileIndex) ?? Infinity;
+            d.pathStepsFromStarts = stepsFromStarts.map(steps => steps.get(tileIndex) ?? Infinity);
         });
 
         const derrickLinks = this.#linkDerricksByPath(state);
-        state.poi.oilClusters = this.#initialiseOilClusters(state, derrickLinks);
+        state.poi.oilClusters = this.#initialiseOilClusters(derrickLinks);
         // state.poi.oilClusters.forEach(cluster => deb(`${cluster.id}: ${cluster.derricks.map(d => `(${d.x}, ${d.y})`).join(' ')}`));
 
         state.poi.oilSectors = this.#initialiseOilSectors(state, derrickLinks);
         // state.poi.oilSectors.forEach(sector => deb(`${sector.id}: ${sector.clusters.map(c => c.id).join(' ')} | ${sector.defenceSites.map(s => `${s.id} (${s.centre.x}, ${s.centre.y}) covers ${s.derricks.length}, build at (${s.x}, ${s.y})`).join(', ')}`));
+
+        state.poi.oilSectors.forEach(sector => {
+            sector.clusters.forEach(cluster => cluster.numParentSectorOils = sector.numOils);
+        });
 
         // Map pre-analysis of oil-clusters: arrange in ascending order of the 'travelPerOil' metric for consumers like construction planning.
         const travelPerOil = (cluster) => cluster.derricks[0].pathStepsFromBase / cluster.numParentSectorOils;
