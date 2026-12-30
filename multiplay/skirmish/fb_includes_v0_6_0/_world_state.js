@@ -279,7 +279,11 @@ class worldState {
          */
         this.poi = {
             /** @type {DerrickObject[]} */
-            'derricks': [], 
+            'derricks': [],
+            /** @type {OilClusterObject[]} */
+            'oilClusters': [],
+            /** @type {OilSectorObject[]} */
+            'oilSectors': [],
             /** @type {PlayerHomeBaseObject[]} */
             'bases': []
         };
@@ -316,6 +320,9 @@ class worldState {
         /** @type {BrigadeInfo} */
         this.brigades = {};
 
+        /** @type {MPPlatoonInfo} */
+        this.mpPlatoons = {};
+
         this.aviationTargets = {
             /** @type {AirStrikeMissionRequestLazy[]} */
             'raidTargets': [],
@@ -343,10 +350,10 @@ class worldState {
         // Construction planning
         /** @type {number} `gameTime` when the previous construction planning pass ran */
         this.constructionPlannedAt = -1;
-        /** @type {Map<number | string, number>} Map from `sectorID` to the `gameTime` when an oil-capture task was called off as dangerous */
-        this.abortedOilSectors = new Map();
-        /** @type {Map<number | string, number>} Map from `sectorID` (a derrick ID) to the `gameTime` when a defence-build task was called off as dangerous */
-        this.abortedDefenceSectors = new Map();
+        /** @type {Map<number | string, number>} Map from `regionID` to the `gameTime` when an oil-capture task was called off as dangerous */
+        this.abortedOilRegions = new Map();
+        /** @type {Map<number | string, number>} Map from `regionID` (a derrick ID) to the `gameTime` when a defence-build task was called off as dangerous */
+        this.abortedDefenceRegions = new Map();
         
         // Load balancing parameters
         this.botIsActive = true;
@@ -453,9 +460,6 @@ class worldStateBuilder {
             'adaThreat': createGridWithZeros(),
             'enemyStaticDefenceThreat': createGridWithZeros(),
             'enemyUnitThreat': createGridWithZeros(),
-            'distanceFromMyBase': createGridWithZeros(),
-            'totalDerricksInCell': createGridWithZeros(),
-            'unclaimedDerricksInCell': createGridWithZeros(),
             'controlStability': createGridWithZeros(),
         };
     }
@@ -478,6 +482,9 @@ class worldStateBuilder {
             
             'isClaimed': false,
             'playerID': undefined,
+
+            'pathStepsFromBase': Infinity,
+            'pathStepsFromStarts': [],
         };
     }
 
@@ -503,10 +510,160 @@ class worldStateBuilder {
             d.push(derrick);
         }
 
-        // Order d in order of increasing order from base 
+        // Order d in order of increasing order from base
         d.sort((a,b) => distSq(a.x, baseLocation.x, a.y, baseLocation.y) - distSq(b.x, baseLocation.x, b.y, baseLocation.y));
 
         return d;
+    }
+
+    /**
+     * Links each pair of reachable derricks joined by a short ground path, with the path's length.
+     * @param {worldState} state
+     * @returns {Map<DerrickObject, Map<DerrickObject, number>>}
+     */
+    #linkDerricksByPath(state) {
+        const LINK_PATH_MAX = 25;
+        const LINK_DETOUR_RATIO = 1.5;      // vs the Manhattan gap: a bigger detour means a ridge or cliff sits between the derricks
+
+        const mapData = state.mapData;
+        const derricks = state.poi.derricks.filter(d => mapData.isReachable[d.x][d.y]);
+        derricks.sort((a, b) => a.x - b.x || a.y - b.y);        // the order in which the sim breaks ties
+
+        const links = new Map(derricks.map(d => [d, new Map()]));
+        derricks.forEach((a, i) => {
+            const stepsFromA = getPathStepsToDerricks(mapData, a.x, a.y, LINK_PATH_MAX);
+            derricks.slice(i + 1).forEach(b => {
+                const length = stepsFromA.get(b.y * mapWidth + b.x);
+                if (length !== undefined && length <= LINK_DETOUR_RATIO * (Math.abs(a.x - b.x) + Math.abs(a.y - b.y))) {
+                    links.get(a)?.set(b, length);
+                    links.get(b)?.set(a, length);
+                }
+            });
+        });
+        return links;
+    }
+
+    /**
+     * Groups reachable derricks into oil clusters, nearest cluster (by ground path from base) first.
+     * Every pair in a cluster is linked by a short ground path; clusters near base hold up to 5 derricks, elsewhere 2.
+     * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
+     * @returns {OilClusterObject[]}
+     */
+    #initialiseOilClusters(derrickLinks) {
+        const HOME_RADIUS = Math.min(25, mapWidth / 2, mapHeight / 2);
+        const HOME_CLUSTER_MAX = 5;
+        const CLUSTER_MAX = 2;
+
+        const derricks = [...derrickLinks.keys()];
+        const links = [];
+        derrickLinks.forEach((linksFromA, a) => {
+            linksFromA.forEach((length, b) => links.push({'a': a, 'b': b, 'length': length}));
+        });
+        links.sort((p, q) => p.length - q.length);
+
+        // Each derrick starts as its own cluster. Then, shortest link first, the two clusters a link joins are merged
+        // if every pair of derricks across them is linked and the result isn't too big.
+        const clusterOf = new Map(derricks.map(d => [d, [d]]));
+        const isNearBase = d => distSq(d.x, baseLocation.x, d.y, baseLocation.y) <= HOME_RADIUS ** 2;
+        links.forEach(({a, b}) => {
+            const clusterA = clusterOf.get(a);
+            const clusterB = clusterOf.get(b);
+            if (clusterA == null || clusterB == null || clusterA === clusterB) return;
+
+            const merged = [...clusterA, ...clusterB];
+            const maxSize = merged.every(isNearBase) ? HOME_CLUSTER_MAX : CLUSTER_MAX;
+            const IS_FULLY_LINKED = clusterA.every(p => clusterB.every(q => derrickLinks.get(p)?.has(q)));
+            if (merged.length > maxSize || !IS_FULLY_LINKED) return;
+
+            merged.forEach(d => clusterOf.set(d, merged));
+        });
+
+        const clusters = [...new Set(clusterOf.values())];
+        clusters.forEach(cluster => cluster.sort((a, b) => a.pathStepsFromBase - b.pathStepsFromBase));
+        clusters.sort((p, q) => p[0].pathStepsFromBase - q[0].pathStepsFromBase);
+
+        return clusters.map((cluster, i) => ({'id': `OIL_CLUSTER_${i}`, 'derricks': cluster, 'numParentSectorOils': 0}));
+    }
+
+    /**
+     * Places defence sites until every derrick is covered, most derricks first. A site is one hardpoint's reach.
+     * @param {OilClusterObject[]} clusters
+     * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
+     * @returns {DefenceSiteObject[]}
+     */
+    #placeDefenceSites(clusters, derrickLinks) {
+        const DEFENCE_RADIUS = 9;       // nominal sight / firing range of an Assault Gun Hardpoint
+
+        const derricks = [...derrickLinks.keys()];
+
+        // A site only covers derricks its defenders can walk to: one behind a ridge or cliff is left to its own site
+        const possibleSites = derricks.map(centre => {
+            const isInReach = d => d === centre || (derrickLinks.get(centre)?.has(d) && distSq(d.x, centre.x, d.y, centre.y) <= DEFENCE_RADIUS ** 2);
+            return {'centre': centre, 'inReach': derricks.filter(isInReach)};
+        });
+
+        const sites = [];
+        const uncovered = new Set(derricks);
+        while (uncovered.size > 0) {
+            const candidates = possibleSites.map(({centre, inReach}) => {
+                const covered = inReach.filter(d => uncovered.has(d));
+                const spread = covered.reduce((sum, d) => sum + distSq(d.x, centre.x, d.y, centre.y), 0);
+                return {'centre': centre, 'covered': covered, 'spread': spread};
+            });
+
+            // The next site is the one covering the most uncovered derricks, then the most compact
+            candidates.sort((p, q) => q.covered.length - p.covered.length || p.spread - q.spread);
+            const {centre, covered} = candidates[0];
+
+            // The hardpoint goes in the middle of the site's derricks if they share a cluster (passable ground between them), else beside the centre
+            const IS_ONE_CLUSTER = clusters.some(cluster => covered.every(d => cluster.derricks.includes(d)));
+            const middleX = Math.floor(covered.reduce((sum, d) => sum + d.x, 0) / covered.length);
+            const middleY = Math.floor(covered.reduce((sum, d) => sum + d.y, 0) / covered.length);
+
+            sites.push({
+                'id': `DEFENCE_SITE_${sites.length}`,
+                'centre': centre,
+                'derricks': covered,
+                'x': IS_ONE_CLUSTER ? middleX : centre.x,
+                'y': IS_ONE_CLUSTER ? middleY : centre.y,
+            });
+            covered.forEach(d => uncovered.delete(d));
+        }
+        return sites;
+    }
+
+    /**
+     * Groups oil clusters into oil sectors with their defence sites; mirrors `oil_sectors_sim.py`.
+     * A sector is the smallest group of whole clusters and whole defence sites.
+     * @param {worldState} state
+     * @param {Map<DerrickObject, Map<DerrickObject, number>>} derrickLinks
+     * @returns {OilSectorObject[]}
+     */
+    #initialiseOilSectors(state, derrickLinks) {
+        const clusters = state.poi.oilClusters;
+        const sites = this.#placeDefenceSites(clusters, derrickLinks);
+
+        // Each cluster starts as its own group. Then clusters sharing a defence site join one group.
+        const groupOf = new Map(clusters.map(cluster => [cluster, [cluster]]));
+        sites.forEach(site => {
+            const sharingClusters = clusters.filter(cluster => cluster.derricks.some(d => site.derricks.includes(d)));
+            const merged = [...new Set(sharingClusters.flatMap(cluster => groupOf.get(cluster) ?? []))];
+            merged.forEach(cluster => groupOf.set(cluster, merged));
+        });
+
+        const sectors = [];
+        new Set(groupOf.values()).forEach(group => {
+            const sectorClusters = clusters.filter(cluster => group.includes(cluster));     // nearest to base first, like `clusters`
+            const sectorDerricks = sectorClusters.flatMap(cluster => cluster.derricks);
+
+            sectors.push({
+                'id': `OIL_SECTOR_${sectors.length}`,
+                'clusters': sectorClusters,
+                'numOils': sectorDerricks.length,
+                'defenceSites': sites.filter(site => sectorDerricks.includes(site.derricks[0])),
+            });
+        });
+        return sectors;
     }
 
     /**
@@ -861,24 +1018,6 @@ class worldStateBuilder {
      */
     #initialiseBrigades(state) {
 
-        /** @returns {FbObject[]} */
-        const createTargetObjectArray = () => [];
-
-        /** @returns {NearbyTargets} */
-        const createNearbyTargetsArray = () => {
-            return {
-                'enemyArmor': createTargetObjectArray(),
-                'enemyInfantry': createTargetObjectArray(), 
-                'enemyIndirectFire': createTargetObjectArray(), 
-                'enemyADA': createTargetObjectArray(), 
-                'enemyDefenses': createTargetObjectArray(),
-                'enemyConstructor': createTargetObjectArray(), 
-                'enemyIndustrial': createTargetObjectArray(), 
-                'enemyUtility': createTargetObjectArray(), 
-                'enemyAviation': createTargetObjectArray(), 
-            };
-        };
-
         /** @returns {AirStrikeMissionRequest[]} */
         const createCASStrikeRequests = () => [];
 
@@ -913,11 +1052,9 @@ class worldStateBuilder {
             return {
                 'id': brigadeID,
                 'location': {'x': x, 'y': y, 'z': z},
-                'nearbyTargets': createNearbyTargetsArray(),
+                'nearbyTargets': this.#createNearbyTargets(),
                 'currentDirectFireTargets': createCurrentDirectFireTargets(),
                 'casStrikeRequests': createCASStrikeRequests(),
-                'strength': 0,
-                'directFireCount': 0,
                 'avgBodySize': BODY_WEIGHT.MEDIUM,      // neutral until the first resupply update: medium-bodied brigades use the baseline cohesion radii
                 'composition': createBrigadeComposition()
             };
@@ -934,6 +1071,55 @@ class worldStateBuilder {
         brigades[DIVISION.BCT_RESERVE] = createNewBrigadeObject(DIVISION.BCT_RESERVE);
 
         return brigades;
+    }
+
+    /**
+     * Factory function to create buffers for `state.mpPlatoons`: one per MP platoon, plus the MP reserve.
+     * @returns {MPPlatoonInfo}
+     */
+    #initialiseMPPlatoons() {
+
+        /**
+         * Creates an empty MP platoon object.
+         * @param {number} platoonID
+         * @returns {MPPlatoonMetadata}
+         */
+        const createNewPlatoonObject = (platoonID) => {
+            const x = baseLocation.x, y = baseLocation.y, z = MapTiles[y][x].height;
+            return {
+                'id': platoonID,
+                'post': null,
+                'location': {'x': x, 'y': y, 'z': z},
+                'nearbyTargets': this.#createNearbyTargets(),
+                'casStrikeRequests': [],
+            };
+        };
+
+        /** @type {MPPlatoonInfo} */
+        const mpPlatoons = {};
+        [...MP_PLATOON_IDS, DIVISION.MP_RESERVE].forEach(id => {
+            mpPlatoons[id] = createNewPlatoonObject(id);
+        });
+
+        return mpPlatoons;
+    }
+
+    /**
+     * Returns an empty `NearbyTargets` buffer, shared by brigades and MP platoons.
+     * @returns {NearbyTargets}
+     */
+    #createNearbyTargets() {
+        return {
+            'enemyArmor': [],
+            'enemyInfantry': [],
+            'enemyIndirectFire': [],
+            'enemyADA': [],
+            'enemyDefenses': [],
+            'enemyConstructor': [],
+            'enemyIndustrial': [],
+            'enemyUtility': [],
+            'enemyAviation': [],
+        };
     }
 
     /**
@@ -1003,11 +1189,32 @@ class worldStateBuilder {
         state.fields = this.#initialiseSpatialFields(state);
 
         state.poi.derricks = this.#initialiseDerrickLocs(state);   
+        const [startX, startY] = getTruckStartingLocation();
+        const stepsFromBase = getPathStepsToDerricks(state.mapData, startX, startY, Infinity);
+        const stepsFromStarts = startPositions.map(start => getPathStepsToDerricks(state.mapData, start.x, start.y, Infinity));
         state.poi.derricks.forEach(d => {
             // Write the same reference to the grid.
             state.grid.grid[d.gx][d.gy].derricks.push(d);
-            state.fields['totalDerricksInCell'][d.gx][d.gy]++;
-        }); 
+
+            const tileIndex = d.y * mapWidth + d.x;
+            d.pathStepsFromBase = stepsFromBase.get(tileIndex) ?? Infinity;
+            d.pathStepsFromStarts = stepsFromStarts.map(steps => steps.get(tileIndex) ?? Infinity);
+        });
+
+        const derrickLinks = this.#linkDerricksByPath(state);
+        state.poi.oilClusters = this.#initialiseOilClusters(derrickLinks);
+        // state.poi.oilClusters.forEach(cluster => deb(`${cluster.id}: ${cluster.derricks.map(d => `(${d.x}, ${d.y})`).join(' ')}`));
+
+        state.poi.oilSectors = this.#initialiseOilSectors(state, derrickLinks);
+        // state.poi.oilSectors.forEach(sector => deb(`${sector.id}: ${sector.clusters.map(c => c.id).join(' ')} | ${sector.defenceSites.map(s => `${s.id} (${s.centre.x}, ${s.centre.y}) covers ${s.derricks.length}, build at (${s.x}, ${s.y})`).join(', ')}`));
+
+        state.poi.oilSectors.forEach(sector => {
+            sector.clusters.forEach(cluster => cluster.numParentSectorOils = sector.numOils);
+        });
+
+        // Map pre-analysis of oil-clusters: arrange in ascending order of the 'travelPerOil' metric for consumers like construction planning.
+        const travelPerOil = (cluster) => cluster.derricks[0].pathStepsFromBase / cluster.numParentSectorOils;
+        state.poi.oilClusters.sort((p, q) => travelPerOil(p) - travelPerOil(q));
 
         state.poi.bases = this.#initialiseBaseLocs(state); 
         state.poi.bases.forEach(b => {
@@ -1018,6 +1225,7 @@ class worldStateBuilder {
         state.playerInfo = this.#initialisePlayerInfo(state);
 
         state.brigades = this.#initialiseBrigades(state);
+        state.mpPlatoons = this.#initialiseMPPlatoons();
 
         state.MAX_STRUCTURE_COUNT = this.#initialiseMaxStructureCounts(); 
         state.MAX_DROID_COUNT = this.#initialiseMaxDroidCounts();

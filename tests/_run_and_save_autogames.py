@@ -252,6 +252,15 @@ def append_match(df: pd.DataFrame, path: Path) -> None:
         f.flush()
         os.fsync(f.fileno())
 
+
+def read_match_ids(path: Path) -> set[int]:
+    """The IDs of the games already saved in a results file."""
+    if not path.exists():
+        return set()
+
+    with open(path, "r") as f:
+        return {json.loads(line)["match_id"] for line in f}
+
 #################################### TEST RUNNERS ####################################
 
 def run_autogame(commands: List[str]) -> List[str]:
@@ -286,6 +295,9 @@ def run_tests(test_file_name: str, in_progress_file_path: Path, cycles: int, deb
 
     print_iteration = lambda j: print(f"\n\n Iteration {j + 1} \n\n")
 
+    # Games added to an existing results file need new IDs: the results parser counts one game per match_id.
+    FIRST_MATCH_ID = max(read_match_ids(in_progress_file_path), default=-1) + 1
+
     # Run the test
     TIME_STARTED = perf_counter()
 
@@ -309,7 +321,7 @@ def run_tests(test_file_name: str, in_progress_file_path: Path, cycles: int, deb
             ADD_DEBUG_BREAKPOINT_HERE_TO_SEE_THE_EXTRACTED_RESULTS_TABLE = 1
 
         stats = extract_stats_from_summary_table(final_summary_table)
-        stats["match_id"] = i   # Record test metadata for batch processing later
+        stats["match_id"] = FIRST_MATCH_ID + i   # Record test metadata for batch processing later
 
         ADD_DEBUG_BREAKPOINT_HERE_TO_SEE_STATS_AS_DATAFRAME = 1
 

@@ -43,6 +43,13 @@ function scheduleCoreFunctions() {
 
 	const currWorkerID = Math.floor(gameTime / state.TIME_BLOCK_MS) % state.BLOCKS_PER_MIN;
 
+	// Runs on the first tick after an intel update, before anything acts on the new information
+	const STRATEGY_IS_STALE = state.grid.lastUpdatedAt !== hq.strategyUpdatedAt;
+	if (STRATEGY_IS_STALE) {
+		const runStrategy = () => hq.updateStrategicParameters(state);
+		fprof(runStrategy);
+	}
+
 	if (state.WORKER_IDS['global_missionManager'][currWorkerID] !== -1) {
 		const global_missionManager = () => hq.runMissionManager(state);
 		fprof(global_missionManager);
@@ -69,6 +76,8 @@ function scheduleCoreFunctions() {
 	if (state.WORKER_IDS['combat_runC2'][currWorkerID] !== -1) {
 		const combat_runC2 = () => hq.runCombatOperations(state);
 		fprof(combat_runC2);
+		const combat_runMP = () => hq.runMPOperations(state);
+		fprof(combat_runMP);
 		const combat_runAviation = () => hq.runAviationOperations(state);
 		fprof(combat_runAviation);
 	}
@@ -85,11 +94,6 @@ function scheduleCoreFunctions() {
 	if (state.WORKER_IDS['intel_getMapIntelligence'][currWorkerID] !== -1) {
 		const intel_getMapIntelligence = () => hq.runIntelligence(state);
 		fprof(intel_getMapIntelligence);
-	}
-
-	if (state.WORKER_IDS['runStrategy'][currWorkerID] !== -1) {
-		const runStrategy = () => hq.updateStrategicParameters(state);
-		fprof(runStrategy);
 	}
 }
 
@@ -191,13 +195,14 @@ function eventStartLevel() {
 
 	hq.initialise(state);
 
-	// Assign trucks to relevant groups & start construction tasks immediately
+	// Assign trucks to relevant groups
 	const initialTrucks = enumDroid(me, DROID_CONSTRUCT);
-	const MAX_BASE_BUILDERS = 3;
+	const INITIAL_BASE_BUILDER_COUNT = 2;
+
 	initialTrucks.forEach((droid, idx) => {
 		// From NullBot: apparently trucks can sometimes get stuck when a building is placed on top of them, so the next line is here to prevent that.
-		orderDroidLoc(droid, DORDER_MOVE, droid.x - 1, droid.y - 1);		
-		if (idx < MAX_BASE_BUILDERS) {
+		orderDroidLoc(droid, DORDER_MOVE, droid.x - 1, droid.y - 1);
+		if (idx < INITIAL_BASE_BUILDER_COUNT) {
 			state.g.addDroidToGroup({groupID: ENGINEERING.BASE_BUILDER, droidID: droid.id});
 		} else {
 			state.g.addDroidToGroup({groupID: ENGINEERING.ENGINEERING_RESERVE, droidID: droid.id});

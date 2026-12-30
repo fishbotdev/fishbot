@@ -204,7 +204,8 @@ if __name__ == "__main__":
 
     # INPUT DIRECTORY DEFINITIONS
     # BASE_MAPS_PATH = Path.cwd() / r'custom_test_map_packager\\v4.7.0_base_maps'
-    BASE_MAPS_PATH = Path.cwd() / r'custom_test_map_packager\\v4.7.0_base_maps__release_set'
+    # BASE_MAPS_PATH = Path.cwd() / r'custom_test_map_packager\\v4.7.0_base_maps__release_set'
+    BASE_MAPS_PATH = Path.cwd() / r'custom_test_map_packager\\tuning'
     # BASE_MAPS_PATH = Path.cwd() / r'custom_test_map_packager\\v4.7.0_vertical_slice_maps'
 
     # OUTPUT DIRECTORY DEFINITIONS
@@ -223,8 +224,9 @@ if __name__ == "__main__":
                                                                production_maps_path=DEV_MAPS_FOLDER_PATH,
                                                                production_tests_path=DEV_TEST_FOLDER_PATH)
 
-    test_manifest_path = repackage_maps_and_generate_tests(base_maps_path=BASE_MAPS_PATH,
-                                                           production_maps_path=PRODUCTION_MAPS_FOLDER_PATH,
-                                                           production_tests_path=PRODUCTION_TEST_FOLDER_PATH)
+    if True:
+        test_manifest_path = repackage_maps_and_generate_tests(base_maps_path=BASE_MAPS_PATH,
+                                                               production_maps_path=PRODUCTION_MAPS_FOLDER_PATH,
+                                                               production_tests_path=PRODUCTION_TEST_FOLDER_PATH)
 
     print(test_manifest_path)

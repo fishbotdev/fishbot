@@ -49,11 +49,12 @@ class armyGroundOperations {
 	 * Units are moved out of the 'repair' group by resupplyLogisitics. This will move the droid into its appropriate reserve group.
 	 * @param {Object} missionConfig
 	 * @param {number} missionConfig.missionType
+	 * @param {number} missionConfig.groupID the repair group whose units are sent for repair
 	 * @returns {CombatMissionData}
 	 */
-	createReturnForRepairMission({missionType}) {
+	createReturnForRepairMission({missionType, groupID}) {
 		const target = undefined;
-		const md =  this.#createMissionOrders(missionType, "RETURN_FOR_REPAIR", DIVISION.RETURNING_FOR_REPAIR, target);
+		const md =  this.#createMissionOrders(missionType, `RETURN_FOR_REPAIR_${groupID}`, groupID, target);
 
 		md.orders = () => returnForRepair(md.taskForceID);	
 		md.ceaseOrders = () => {};
@@ -160,6 +161,18 @@ class armyGroundOperations {
 		});
 
 		return {"x": nearestUnit.x, "y": nearestUnit.y, "z": heightMap[nearestUnit.x][nearestUnit.y]};
+	}
+
+	/**
+	 * Returns the coordinates of staging area for MPs guarding the base (typically the base repair facility within ~20 tiles of the base).
+	 * @param {worldState} state
+	 * @returns {PositionInfo}
+	 */
+	getMPStagingArea(state) {
+		const baseRepairFacility = state.playerInfo[me]["repairFacilityFbObjects"].
+									find(f => distSq(f.x, baseLocation.x, f.y, baseLocation.y) <= 20 ** 2);
+		const anchor = baseRepairFacility ?? baseLocation;
+		return {'x': anchor.x, 'y': anchor.y, 'z': state.mapData.heightMap[anchor.x][anchor.y]};
 	}
 
 }

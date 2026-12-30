@@ -59,7 +59,11 @@ class armySupply {
 			return battalionComposition["deficit"];
 		}
 
-		const getNormDeficit = (category) => getDeficit(category) / getMaxUnits(category);
+		const getNormDeficit = (category) => {
+			const maxUnits = getMaxUnits(category);
+			const IS_CATEGORY_DISABLED = maxUnits <= 0;
+			return IS_CATEGORY_DISABLED ? 0 : getDeficit(category) / maxUnits;
+		};
 
 		const makeCategory = (category) => {
 			const normDeficit = getNormDeficit(category);
