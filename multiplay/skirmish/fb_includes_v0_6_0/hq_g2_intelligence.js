@@ -435,5 +435,96 @@ class armyIntelligence {
 
 		return undefined;
 	}
-		
+	
+	/*
+		OIL CAPTURE & DEFENCE
+	*/
+
+	/**
+	 * Finds capturable oil clusters (during init, arranged in ascending order of the 'travelPerOil' metric).
+	 * @param {worldState} state
+	 * @param {string[]} excludedClusterIDs 
+	 * @param {number} siteRadius
+	 * @param {number} maxNumClusters for performance reasons, stops searching once this number of clusters are found
+	 * @returns {{id: string, derricks: DerrickObject[]}[]}	
+	 */
+	findCapturableOilClusters(state, excludedClusterIDs, siteRadius, maxNumClusters) {
+		const openClusters = [];
+		for (let i=0; i<state.poi.oilClusters.length && openClusters.length<maxNumClusters; i++) {
+			const cluster = state.poi.oilClusters[i];
+			if (excludedClusterIDs.includes(cluster.id)) continue;
+
+			const capturableDerricks = cluster.derricks.filter(d => !d.isClaimed && !isThreatenedWithin(state, d.x, d.y, siteRadius));
+			if (capturableDerricks.length === 0) continue;
+			
+			openClusters.push({'id': cluster.id, 'derricks': capturableDerricks});
+		}
+		return openClusters;
+	}
+
+	/**
+	 * Finds oil sites where a truck can safely build a defence.
+	 * @param {worldState} state
+	 * @param {{site: DefenceSiteObject}[]} rankedSites best first
+	 * @param {string[]} excludedSiteIDs
+	 * @param {number} siteRadius
+	 * @param {number} maxNumSites for performance reasons, stops searching once this number of sites are found
+	 * @returns {DefenceSiteObject[]}
+	 */
+	findVulnerableOilSites(state, rankedSites, excludedSiteIDs, siteRadius, maxNumSites) {
+		const vulnerableSites = [];
+		for (let i=0; i<rankedSites.length && vulnerableSites.length<maxNumSites; i++) {
+			const site = rankedSites[i].site;
+			if (excludedSiteIDs.includes(site.id)) continue;
+			if (isThreatenedWithin(state, site.x, site.y, siteRadius)) continue;
+
+			vulnerableSites.push(site);
+		}
+		return vulnerableSites;
+	}
+
+	/**
+	 * Finds oil defence site locations for MPs to guard.
+	 * @param {worldState} state
+	 * @param {{site: DefenceSiteObject}[]} rankedSites best first
+	 * @param {number} fortifiedRadius
+	 * @param {number} maxNumSites for performance reasons, stops searching once this number of sites are found
+	 * @returns {DefenceSiteObject[]}
+	 */
+	findGuardableOilSites(state, rankedSites, fortifiedRadius, maxNumSites) {
+		const BUILT_DEFENCE = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
+
+		const guardableSites = [];
+		for (let i=0; i<rankedSites.length && guardableSites.length<maxNumSites; i++) {
+			const site = rankedSites[i].site;
+			const nearby = state.grid.enumRangeLazy(site.x, site.y, fortifiedRadius, true, false);
+			const IS_FORTIFIED = nearby['targetStructures'].some(obj => (obj.flags & BUILT_DEFENCE) === BUILT_DEFENCE);
+			if (IS_FORTIFIED) continue;
+
+			guardableSites.push(site);
+		}
+		return guardableSites;
+	}
+
+	/**
+	 * Voronoi segmentation of the map to find the closest oil sites to us, relative to all other living enemies.
+	 * @param {worldState} state
+	 * @param {number[]} livingEnemyPlayerIDs
+	 * @returns {Set<string>} Set of siteID strings
+	 */
+	findClosestOilDefenceSites(state, livingEnemyPlayerIDs) {
+		const closestOilDefenceSites = new Set();
+
+		state.poi.oilSectors.forEach(sector => {
+			const sites = sector.defenceSites;
+			for (let i=0; i<sites.length; i++) {
+				const derrick = sites[i].centre;
+				const SITE_IS_CLOSEST_TO_ME = livingEnemyPlayerIDs.every(playerID => derrick.pathStepsFromBase <= derrick.pathStepsFromStarts[playerID]);
+				if (SITE_IS_CLOSEST_TO_ME) {
+					closestOilDefenceSites.add(sites[i].id);
+				}
+			}
+		});
+		return closestOilDefenceSites;
+	}
 }

@@ -43,6 +43,13 @@ function scheduleCoreFunctions() {
 
 	const currWorkerID = Math.floor(gameTime / state.TIME_BLOCK_MS) % state.BLOCKS_PER_MIN;
 
+	// Runs on the first tick after an intel update, before anything acts on the new information
+	const STRATEGY_IS_STALE = state.grid.lastUpdatedAt !== hq.strategyUpdatedAt;
+	if (STRATEGY_IS_STALE) {
+		const runStrategy = () => hq.updateStrategicParameters(state);
+		fprof(runStrategy);
+	}
+
 	if (state.WORKER_IDS['global_missionManager'][currWorkerID] !== -1) {
 		const global_missionManager = () => hq.runMissionManager(state);
 		fprof(global_missionManager);
@@ -87,11 +94,6 @@ function scheduleCoreFunctions() {
 	if (state.WORKER_IDS['intel_getMapIntelligence'][currWorkerID] !== -1) {
 		const intel_getMapIntelligence = () => hq.runIntelligence(state);
 		fprof(intel_getMapIntelligence);
-	}
-
-	if (state.WORKER_IDS['runStrategy'][currWorkerID] !== -1) {
-		const runStrategy = () => hq.updateStrategicParameters(state);
-		fprof(runStrategy);
 	}
 }
 

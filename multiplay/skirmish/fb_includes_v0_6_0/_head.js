@@ -121,16 +121,17 @@
  * @typedef {Object} OilClusterObject
  * @property {string} id
  * @property {DerrickObject[]} derricks in build order (nearest to base first)
+ * @property {number} numParentSectorOils
  */
 
 /**
  * Type definitions for a defence site: where one hardpoint covers the derricks within its reach.
  * @typedef {Object} DefenceSiteObject
  * @property {string} id
- * @property {DerrickObject} centre the derrick the hardpoint is built next to
- * @property {DerrickObject[]} derricks the derricks this site covers (its centre may already belong to an earlier site)
- * @property {number} x build point: the middle of its derricks if they share a cluster, else the centre
- * @property {number} y
+ * @property {DerrickObject[]} derricks defended derricks
+ * @property {DerrickObject} centre used for path distance & Voronoi check, as well as being the fallback build location
+ * @property {number} x build location (x)
+ * @property {number} y build location (y)
  */
 
 /**
@@ -138,7 +139,8 @@
  * @typedef {Object} OilSectorObject
  * @property {string} id
  * @property {OilClusterObject[]} clusters nearest to base first
- * @property {DefenceSiteObject[]} defenceSites
+ * @property {number} numOils
+ * @property {DefenceSiteObject[]} defenceSites most derricks first
  */
 
 /**
@@ -365,20 +367,24 @@
  */
 
 /**
+ * The radii an MP platoon works within, in tiles from its location.
+ * @typedef {Object} MPRanges
+ * @property {number} searchRadius
+ * @property {number} targetRadius
+ * @property {number} leashRadius
+ * @property {number} idleRadius
+ */
+
+/**
  * @typedef {Object} MPParameters
  * @property {number} MP_RESERVE_SIZE
  * @property {number} MIN_MP_RESERVE
  * @property {number} REMOTE_POST_SECTORS
- * @property {number} BASE_GUARD_RADIUS
- * @property {number} BASE_GUARD_LEASH_RADIUS
- * @property {number} BASE_GUARD_IDLE_RADIUS
- * @property {number} MP_POST_RADIUS
- * @property {number} MP_POST_PRIORITY_RADIUS
- * @property {number} MP_POST_LEASH_RADIUS
- * @property {number} MP_POST_IDLE_RADIUS
+ * @property {MPRanges} BASE_GUARD_RANGES
+ * @property {MPRanges} MP_POST_RANGES
  * @property {number} MP_POST_FORTIFIED_RADIUS
- * @property {number} MP_CAS_RADIUS
  * @property {number} MP_CAS_AIRCRAFT
+ * @property {number} MP_MAX_CAS_TARGETS
  */
 
 /**
@@ -445,14 +451,14 @@ const MISSION_STATUS = {
 };
 Object.freeze(MISSION_STATUS);
 
-/** How an oil defence site stands: guards hold HELD then BURNING sites; ENEMY_DERRICK sites are for raiders. */
-const OIL_SITE_KIND = {
-	HELD: 'held',
-	BURNING: 'contested, burning',
-	ENEMY_DERRICK: 'contested, enemy derrick',
-	UNCONTESTED: 'uncontested, our side',
+/** Which oil defence sites get a guard post first: lowest to highest. */
+const GUARD_POST_PRIORITY = {
+	REMOTE: 0,
+	HELD: 1,
+	BURNING: 2,
+	UNCONTESTED: 3,
 };
-Object.freeze(OIL_SITE_KIND);
+Object.freeze(GUARD_POST_PRIORITY);
 
 
 const MISSION_PRIORITY = {
