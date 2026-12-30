@@ -75,7 +75,8 @@ RESEARCH_BLACKLIST = [
 ]
 
 GAME_MINUTES = 45
-LAB_START_MINUTES = [4.9, 11.7, 12.4, 14.2, 17.1]     # one entry per lab; these are the medians of 6 Little Egypt games
+MAX_LABS = 5
+LAB_START_MINUTES = [4.9, 11.7, 12.4, 14.2, 17.1][:MAX_LABS]      # medians of 6 Little Egypt games
 
 
 """
@@ -84,6 +85,8 @@ GAME RULES
 
 T2_START_SECONDS = 17 * 60      # a T2 game starts with every topic up to this time
 T2_START_TOPICS = {topic_id for topic_id, seconds in TECH_LEVEL_TIMES if int(seconds) <= T2_START_SECONDS}
+TOPICS_LEFT = sorted((topic for topic in RESEARCHES.values() if topic.id not in T2_START_TOPICS), key=lambda topic: topic.id)
+LAB_UPGRADE = "R-Struc-Research-Upgrade"
 LAB_POINTS_PER_SECOND = 14 + 7  # lab + module
 UPGRADE_POINTS_PER_SECOND = 5   # 30% of the lab's 14, rounded up; the module gets nothing
 BOT_CHECK_SECONDS = 4           # how often FishBot looks for idle labs
@@ -103,9 +106,9 @@ def simulate(priorities: list[str], blacklist: list[str], lab_start_minutes: lis
     runs = {}
     completed = set(T2_START_TOPICS)
     labs = [None] * len(lab_start_minutes)
+    num_upgrades = sum(LAB_UPGRADE in topic_id for topic_id in completed)
 
     for now in range(game_minutes * 60):
-        num_upgrades = sum("R-Struc-Research-Upgrade" in topic_id for topic_id in completed)
         points_per_second = LAB_POINTS_PER_SECOND + UPGRADE_POINTS_PER_SECOND * num_upgrades
         for i, run in enumerate(labs):
             if run is None:
@@ -114,14 +117,16 @@ def simulate(priorities: list[str], blacklist: list[str], lab_start_minutes: lis
             if run.points_left <= 0:
                 run.done = now
                 completed.add(run.topic.id)
+                num_upgrades += LAB_UPGRADE in run.topic.id
                 labs[i] = None
 
+        if now % BOT_CHECK_SECONDS != 0:
+            continue
         idle_labs = [i for i, run in enumerate(labs) if run is None and now >= lab_start_minutes[i] * 60]
-        if now % BOT_CHECK_SECONDS != 0 or not idle_labs:
+        if not idle_labs:
             continue
 
-        available = [topic for topic in sorted(RESEARCHES.values(), key=lambda topic: topic.id)
-                     if topic.id not in completed and topic.id not in runs and completed.issuperset(topic.requiredResearch)]
+        available = [topic for topic in TOPICS_LEFT if topic.id not in runs and completed.issuperset(topic.requiredResearch)]
         research_order = get_research_order(priorities, blacklist, available)
         for i in idle_labs:
             topic = next((topic for topic in research_order if topic.id not in runs), None)
@@ -151,8 +156,8 @@ def compare_to_bot(run: SimpleNamespace, bot_run: SimpleNamespace | None) -> str
     return "same" if difference == 0 else ("+" if difference > 0 else "-") + format_time(abs(difference))
 
 
-def main():
-    runs = simulate(RESEARCH_PRIORITIES, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
+def print_schedule(priorities: list[str]) -> None:
+    runs = simulate(priorities, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
     bot_runs = simulate(read_bot_list("FISHBOT_T2_ROCKET_RESEARCH_PRIORITIES"), read_bot_list("FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST"),
                         LAB_START_MINUTES, GAME_MINUTES)
 
@@ -160,7 +165,7 @@ def main():
     print("start   done   vs bot  lab    topic")
     for run in runs.values():
         done = format_time(run.done) if run.done is not None else "-"
-        marker = " " if any(text in run.topic.id for text in RESEARCH_PRIORITIES) else "*"
+        marker = " " if any(text in run.topic.id for text in priorities) else "*"
         print(f"{format_time(run.start):>5}  {done:>5}  {compare_to_bot(run, bot_runs.get(run.topic.id)):>7}  {run.lab:>3}  {marker} {run.topic.name}  [{run.topic.id}]")
 
     finished = {topic_id for topic_id, run in runs.items() if run.done is not None}
@@ -171,7 +176,7 @@ def main():
     print(f"Power needed: {power}")
 
     topics_by_id = {topic.id: topic for topic in RESEARCHES.values()}
-    for text in RESEARCH_PRIORITIES:
+    for text in priorities:
         if any(text in topic_id for topic_id in runs):
             continue
         missing = [topics_by_id[topic_id].name for topic_id in getattr(topics_by_id.get(text), "requiredResearch", [])
@@ -181,4 +186,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    print_schedule(RESEARCH_PRIORITIES)
