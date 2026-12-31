@@ -49,8 +49,14 @@ LAB_1_PRIORITIES = [
     RESEARCHES["Twin Assault Gun"].id,
     RESEARCHES["HESH Rocket Warhead"].id,
     RESEARCHES["HEAP Mortar Shells Mk3"].id,
+    RESEARCHES["Vapor Turbine Generator"].id,
     RESEARCHES["Depleted Uranium MG Bullets"].id,
     RESEARCHES["HESH Rocket Warhead Mk2"].id,
+    RESEARCHES["HESH Rocket Warhead Mk3"].id,
+    RESEARCHES["Depleted Uranium MG Bullets Mk2"].id,
+    RESEARCHES["Depleted Uranium MG Bullets Mk3"].id,
+    RESEARCHES["Neural Synapse Research Brain Mk3"].id,
+    RESEARCHES["Gas Turbine Engine"].id,
 ]
 
 LAB_2_PRIORITIES = [
@@ -61,7 +67,13 @@ LAB_2_PRIORITIES = [
     RESEARCHES["Neural Synapse Research Brain"].id,
     RESEARCHES["Superdense Composite Alloys"].id,
     RESEARCHES["Turbo-Charged Engine Mk2"].id,
-    RESEARCHES["Vapor Turbine Generator"].id,
+    RESEARCHES["Neural Synapse Research Brain Mk2"].id,
+    RESEARCHES["Superdense Composite Alloys Mk2"].id,
+    RESEARCHES["Turbo-Charged Engine Mk3"].id,
+    RESEARCHES["Light Body - Retaliation"].id,
+    RESEARCHES["Medium Body - Retribution"].id,
+    RESEARCHES["Superdense Composite Alloys Mk3"].id,
+    RESEARCHES["Heavy Body - Vengeance"].id,
 ]
 RESEARCH_PRIORITIES_BY_LAB = [LAB_1_PRIORITIES, LAB_2_PRIORITIES]       # a lab without its own list uses the first one
 RESEARCH_BLACKLIST = [
