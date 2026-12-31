@@ -38,50 +38,65 @@ USER CONFIG
 """
 
 # Same structure as `hq_g4_research.js`, so both lists can be pasted either way
-LAB_1_PRIORITIES = [
+WEAPON_PRIORITIES = [
     RESEARCHES["Tank Killer Rocket"].id,
     RESEARCHES["Gas Turbine Generator Mk3"].id,
-    RESEARCHES["HEAT Rocket Warhead Mk3"].id,
-    RESEARCHES["HEAP Mortar Shells Mk2"].id,
     RESEARCHES["Mortar Autoloader Mk3"].id,
+    RESEARCHES["HEAT Rocket Warhead Mk3"].id,
     RESEARCHES["Thermal Imaging Rockets"].id,
-    RESEARCHES["Tungsten-Tipped MG Bullets Mk3"].id,
-    RESEARCHES["Twin Assault Gun"].id,
+    RESEARCHES["HEAP Mortar Shells Mk2"].id,
     RESEARCHES["HESH Rocket Warhead"].id,
+    RESEARCHES["Tungsten-Tipped MG Bullets Mk3"].id,
     RESEARCHES["HEAP Mortar Shells Mk3"].id,
-    RESEARCHES["Vapor Turbine Generator"].id,
-    RESEARCHES["Depleted Uranium MG Bullets"].id,
     RESEARCHES["HESH Rocket Warhead Mk2"].id,
+    RESEARCHES["Depleted Uranium MG Bullets"].id,
     RESEARCHES["HESH Rocket Warhead Mk3"].id,
     RESEARCHES["Depleted Uranium MG Bullets Mk2"].id,
     RESEARCHES["Depleted Uranium MG Bullets Mk3"].id,
-    RESEARCHES["Neural Synapse Research Brain Mk3"].id,
-    RESEARCHES["Gas Turbine Engine"].id,
 ]
-
-LAB_2_PRIORITIES = [
+ARMOUR_PRIORITIES = [
     RESEARCHES["Dense Composite Alloys Mk2"].id,
-    RESEARCHES["Dense Composite Alloys Mk3"].id,
     RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
+    RESEARCHES["Dense Composite Alloys Mk3"].id,
     RESEARCHES["Heavy Body - Tiger"].id,
-    RESEARCHES["Neural Synapse Research Brain"].id,
-    RESEARCHES["Superdense Composite Alloys"].id,
     RESEARCHES["Turbo-Charged Engine Mk2"].id,
-    RESEARCHES["Neural Synapse Research Brain Mk2"].id,
+    RESEARCHES["Neural Synapse Research Brain"].id,
+    RESEARCHES["Vapor Turbine Generator"].id,
+    RESEARCHES["Sensor Upgrade Mk3"].id,
+    RESEARCHES["Superdense Composite Alloys"].id,
     RESEARCHES["Superdense Composite Alloys Mk2"].id,
+RESEARCHES["Neural Synapse Research Brain Mk2"].id,
+    RESEARCHES["Superdense Composite Alloys Mk3"].id,
     RESEARCHES["Turbo-Charged Engine Mk3"].id,
     RESEARCHES["Light Body - Retaliation"].id,
     RESEARCHES["Medium Body - Retribution"].id,
-    RESEARCHES["Superdense Composite Alloys Mk3"].id,
+    RESEARCHES["Gas Turbine Engine"].id,
     RESEARCHES["Heavy Body - Vengeance"].id,
 ]
-RESEARCH_PRIORITIES_BY_LAB = [LAB_1_PRIORITIES, LAB_2_PRIORITIES]       # a lab without its own list uses the first one
+SUPPORT_PRIORITIES = [      # most helpful per minute of research first, for a bot with power to spare
+    RESEARCHES["Twin Assault Gun"].id,
+    RESEARCHES["Whirlwind AA Turret"].id,
+    RESEARCHES["Auto-Repair"].id,
+    RESEARCHES["Thermal Armor Mk3"].id,
+    RESEARCHES["Advanced Engineering"].id,
+    RESEARCHES["Advanced Manufacturing"].id,
+    RESEARCHES["Advanced Repair Facility"].id,
+    RESEARCHES["High Intensity Thermal Armor"].id,
+    RESEARCHES["Self-Replicating Manufacturing"].id,
+    RESEARCHES["Vapor Turbine Generator Mk2"].id,
+    RESEARCHES["Vapor Turbine Generator Mk3"].id,
+    RESEARCHES["Hardened Base Structure Materials"].id,
+]
+RESEARCH_PRIORITIES_BY_LAB = [
+    [*WEAPON_PRIORITIES, *ARMOUR_PRIORITIES, *SUPPORT_PRIORITIES],      # lab 1, and labs 3+ as they have no list of their own
+    [*ARMOUR_PRIORITIES, *WEAPON_PRIORITIES, *SUPPORT_PRIORITIES],
+]
 RESEARCH_BLACKLIST = [
     "Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
 ]
 
-GAME_MINUTES = 30
-MAX_LABS = 2
+GAME_MINUTES = 45
+MAX_LABS = 3
 LAB_START_MINUTES = [4.9, 11.7, 12.4, 14.2, 17.1][:MAX_LABS]      # medians of 6 Little Egypt games
 
 """
