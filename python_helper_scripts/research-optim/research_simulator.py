@@ -40,31 +40,35 @@ USER CONFIG
 # Same structure as `hq_g4_research.js`, so both lists can be pasted either way
 LAB_1_PRIORITIES = [
     RESEARCHES["Tank Killer Rocket"].id,
-    "R-Struc-Power",
-    RESEARCHES["HEAP Mortar Shells Mk2"].id,
+    RESEARCHES["Gas Turbine Generator Mk3"].id,
     RESEARCHES["HEAT Rocket Warhead Mk3"].id,
-    RESEARCHES["HEAP Mortar Shells Mk3"].id,
+    RESEARCHES["HEAP Mortar Shells Mk2"].id,
+    RESEARCHES["Mortar Autoloader Mk3"].id,
     RESEARCHES["Thermal Imaging Rockets"].id,
-    RESEARCHES["Super Tank-Killer Cyborg"].id,
-    "R-Wpn-Mortar-ROF",
-    RESEARCHES["Dense Composite Alloys Mk2"].id,
-    "R-Wpn-Rocket-Damage",
-    "R-Wpn-Rocket-Accuracy",
-    "R-Vehicle-Metals",
-    "R-Wpn-MG-Damage",
-    "R-Vehicle-Engine",
+    RESEARCHES["Tungsten-Tipped MG Bullets Mk3"].id,
+    RESEARCHES["Twin Assault Gun"].id,
+    RESEARCHES["HESH Rocket Warhead"].id,
+    RESEARCHES["HEAP Mortar Shells Mk3"].id,
+    RESEARCHES["Depleted Uranium MG Bullets"].id,
+    RESEARCHES["HESH Rocket Warhead Mk2"].id,
 ]
+
 LAB_2_PRIORITIES = [
+    RESEARCHES["Dense Composite Alloys Mk2"].id,
+    RESEARCHES["Dense Composite Alloys Mk3"].id,
     RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
-    "R-Vehicle-Metals",
-    *LAB_1_PRIORITIES,
+    RESEARCHES["Heavy Body - Tiger"].id,
+    RESEARCHES["Neural Synapse Research Brain"].id,
+    RESEARCHES["Superdense Composite Alloys"].id,
+    RESEARCHES["Turbo-Charged Engine Mk2"].id,
+    RESEARCHES["Vapor Turbine Generator"].id,
 ]
 RESEARCH_PRIORITIES_BY_LAB = [LAB_1_PRIORITIES, LAB_2_PRIORITIES]       # a lab without its own list uses the first one
 RESEARCH_BLACKLIST = [
     "Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
 ]
 
-GAME_MINUTES = 45
+GAME_MINUTES = 30
 MAX_LABS = 2
 LAB_START_MINUTES = [4.9, 11.7, 12.4, 14.2, 17.1][:MAX_LABS]      # medians of 6 Little Egypt games
 
