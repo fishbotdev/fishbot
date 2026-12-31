@@ -76,8 +76,8 @@ class FishBotResearchOrders {
     ],
     [
         RESEARCHES["Dense Composite Alloys Mk2"].id,
-        RESEARCHES["Dense Composite Alloys Mk3"].id,
         RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
+        RESEARCHES["Dense Composite Alloys Mk3"].id,
         RESEARCHES["Heavy Body - Tiger"].id,
         RESEARCHES["Neural Synapse Research Brain"].id,
         RESEARCHES["Superdense Composite Alloys"].id,
