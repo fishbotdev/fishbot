@@ -53,7 +53,27 @@ class FishBotResearchOrders {
 		];
 
 		return {
-			'researchPrioritiesByLab': [FISHBOT_T2_ROCKET_LAB_1_PRIORITIES, FISHBOT_T2_ROCKET_LAB_2_PRIORITIES],
+			'researchPrioritiesByLab': [    
+    [
+        RESEARCHES["Tank Killer Rocket"].id,
+        RESEARCHES["Gas Turbine Generator Mk3"].id,
+        RESEARCHES["HEAT Rocket Warhead Mk3"].id,
+        RESEARCHES["Mortar Autoloader Mk3"].id,
+        RESEARCHES["HEAP Mortar Shells Mk2"].id,
+        RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
+        RESEARCHES["HEAP Mortar Shells Mk3"].id,
+        RESEARCHES["HESH Rocket Warhead"].id,
+        RESEARCHES["Tungsten-Tipped MG Bullets Mk3"].id,
+    ],
+    [
+        RESEARCHES["Dense Composite Alloys Mk2"].id,
+        RESEARCHES["Turbo-Charged Engine Mk2"].id,
+        RESEARCHES["Dense Composite Alloys Mk3"].id,
+        RESEARCHES["Twin Assault Gun"].id,
+        RESEARCHES["Heavy Body - Tiger"].id,
+    ],
+
+],
 			'researchBlacklist': FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST,
 		};
 	}
