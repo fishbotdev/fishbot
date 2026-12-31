@@ -46,6 +46,7 @@ class CommandCenter {
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
 		this.SURPLUS_POWER_THRESHOLD = 320;			// net power (bank - queued) above which extra labs open; about one Tank Killer Mantis tank
 		this.LAB_RELEASE_INTERVAL_MS = 150000;		// surplus power opens at most one more lab per interval
+		this.MAX_RESEARCH_LABS = 3;
 		this.numLabsReleased = 1;
 		this.labReleasedAt = 0;
 		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
@@ -356,7 +357,7 @@ class CommandCenter {
 		const HAS_SURPLUS_POWER = NET_POWER > this.SURPLUS_POWER_THRESHOLD;
 		const RELEASED_LABS_ARE_PLACED = state.playerInfo[me]["researchFacilityFbObjects"].length >= this.numLabsReleased;		// also keeps the opening bank from releasing labs
 		const RELEASE_INTERVAL_PASSED = gameTime - this.labReleasedAt >= this.LAB_RELEASE_INTERVAL_MS;
-		if (HAS_SURPLUS_POWER && RELEASED_LABS_ARE_PLACED && RELEASE_INTERVAL_PASSED) {
+		if (HAS_SURPLUS_POWER && RELEASED_LABS_ARE_PLACED && RELEASE_INTERVAL_PASSED && this.numLabsReleased < this.MAX_RESEARCH_LABS) {
 			this.numLabsReleased += 1;
 			this.labReleasedAt = gameTime;
 		}
