@@ -66,6 +66,8 @@ class CommandCenter {
 		/** @type {DefenceSiteObject[]} */
 		this.mpPosts = [];							// the guard posts in priority order, one per MP platoon
 		this.mpPostsUpdatedAt = -1;
+		/** @type {Float32Array | null} */
+		this.baseGuardPathSteps = null;				// path steps from the base guards' location to every tile within their leash
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
 			'MAX_HEAVY_CAVALRY': 6,
@@ -310,6 +312,14 @@ class CommandCenter {
 			this.isOilDominant = oilDominance;
 		}
 
+		const oldGuardedBase = state.mpPlatoons[DIVISION.MP_RESERVE].location;
+		const guardedBase = groundForces.getMPStagingArea(state);
+		const GUARDED_BASE_HAS_MOVED = guardedBase.x !== oldGuardedBase.x || guardedBase.y !== oldGuardedBase.y;
+		if (this.baseGuardPathSteps == null || GUARDED_BASE_HAS_MOVED) {
+			this.toc.setMPPlatoonLocation(state, DIVISION.MP_RESERVE, guardedBase);
+			this.baseGuardPathSteps = getPathSteps(state.mapData, guardedBase.x, guardedBase.y, this.MP_PARAMETERS.BASE_GUARD_RANGES.leashRadius);
+		}
+
 		this.closestOilDefenceSites = intelligence.findClosestOilDefenceSites(state, livingEnemyPlayerIDs);
 		const rankedSites = this.#rankOilSites(state);
 		this.rankedHardpointSites = rankedSites['defenceSites'];
@@ -544,7 +554,6 @@ class CommandCenter {
 
 				// Update location(s) & target(s) of the military police
 				const {BASE_GUARD_RANGES, MP_POST_RANGES} = this.MP_PARAMETERS;
-				this.toc.setMPPlatoonLocation(state, DIVISION.MP_RESERVE, groundForces.getMPStagingArea(state));
 				[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
 					const platoon = state.mpPlatoons[platoonID];
 					if (platoon.post == null && platoonID !== DIVISION.MP_RESERVE) return;
@@ -1070,12 +1079,24 @@ class CommandCenter {
 	}
 
 	/**
+	 * Returns whether an oil at `position` can be left to the base guards: they can walk to it without passing their leash, which would turn them back.
+	 * @param {worldState} state
+	 * @param {{x: number, y: number}} position
+	 * @returns {boolean}
+	 */
+	#isWithinBaseGuardReach(state, position) {
+		const base = state.mpPlatoons[DIVISION.MP_RESERVE].location;
+		const {targetRadius, leashRadius} = this.MP_PARAMETERS.BASE_GUARD_RANGES;
+		const pathSteps = this.baseGuardPathSteps?.[position.y * mapWidth + position.x] ?? Infinity;
+		return distSq(position.x, base.x, position.y, base.y) <= targetRadius ** 2 && pathSteps <= leashRadius;
+	}
+
+	/**
 	 * Ranks the oil sites worth defending, best first: `hardpointSites` for construction & `guardSites` for MPs.
 	 * @param {worldState} state
 	 * @returns {{defenceSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[]}}
 	 */
 	#rankOilSites(state) {
-		const {BASE_GUARD_RANGES, REMOTE_POST_SECTORS} = this.MP_PARAMETERS;
 		const SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
 		const controlStability = state.fields.controlStability;
 		const MAX_CONTROL = 5;
@@ -1083,7 +1104,7 @@ class CommandCenter {
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
 
 		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
-		const remoteSite = this.#pickRemoteGuardSite(state, BASE_GUARD_RANGES.targetRadius, REMOTE_POST_SECTORS);
+		const remoteSite = this.#pickRemoteGuardSite(state, this.MP_PARAMETERS.REMOTE_POST_SECTORS);
 
 		const defenceSites = [];
 		const guardSites = [];
@@ -1094,8 +1115,7 @@ class CommandCenter {
 			for (let i=0; i<sites.length; i++) {
 				const site = sites[i];
 
-				const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= BASE_GUARD_RANGES.targetRadius ** 2;
-				if (IS_GUARDED_BY_BASE_GUARDS) continue;
+				if (this.#isWithinBaseGuardReach(state, site.centre)) continue;
 
 				const gx = Math.floor(site.x / state.grid.cellSize);
 				const gy = Math.floor(site.y / state.grid.cellSize);
@@ -1139,17 +1159,15 @@ class CommandCenter {
 	 * Picks the remote guard post: of the furthest oil sectors on our side beyond the base guards' reach, the one with the most oil
 	 * (the further on a tie), at its defence site covering the most derricks.
 	 * @param {worldState} state
-	 * @param {number} baseGuardRadius sectors this close to base are left to the base guards
 	 * @param {number} sectorsConsidered how many of the furthest sectors on our side to choose from
 	 * @returns {DefenceSiteObject | undefined}
 	 */
-	#pickRemoteGuardSite(state, baseGuardRadius, sectorsConsidered) {
+	#pickRemoteGuardSite(state, sectorsConsidered) {
 		const candidates = [];
 		state.poi.oilSectors.forEach(sector => {
 			const biggestSite = sector.defenceSites[0];
 
-			const IS_GUARDED_BY_BASE_GUARDS = distSq(biggestSite.x, baseLocation.x, biggestSite.y, baseLocation.y) <= baseGuardRadius ** 2;
-			if (IS_GUARDED_BY_BASE_GUARDS || !this.closestOilDefenceSites.has(biggestSite.id)) return;
+			if (this.#isWithinBaseGuardReach(state, biggestSite.centre) || !this.closestOilDefenceSites.has(biggestSite.id)) return;
 
 			candidates.push({'site': biggestSite, 'numOils': sector.numOils});
 		});
