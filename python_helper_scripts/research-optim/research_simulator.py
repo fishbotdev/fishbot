@@ -91,7 +91,7 @@ RESEARCH_PRIORITIES_BY_LAB = [
     [*WEAPON_PRIORITIES, *ARMOUR_PRIORITIES, *SUPPORT_PRIORITIES],      # lab 1, and labs 3+ as they have no list of their own
     [*ARMOUR_PRIORITIES, *WEAPON_PRIORITIES, *SUPPORT_PRIORITIES],
 ]
-RESEARCH_BLACKLIST = [
+RESEARCH_BLACKLIST = [      # only hides topics in the timeline and the optimiser, as FishBot researches nothing off its lists
     "Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
 ]
 
@@ -112,14 +112,6 @@ UPGRADE_POINTS_PER_SECOND = 5   # 30% of the lab's 14, rounded up; the module ge
 BOT_CHECK_SECONDS = 4           # how often FishBot looks for idle labs
 
 
-def get_research_order(priorities: list[str], blacklist: list[str], available: list[SimpleNamespace]) -> list[SimpleNamespace]:
-    """Mirrors `proposeResearch()`: the first match of each priority, then everything neither listed nor blacklisted."""
-    matches = [next((topic for topic in available if text in topic.id), None) for text in priorities]
-    high_priority = [topic for topic in matches if topic is not None]
-    regular_priority = [topic for topic in available if not any(text in topic.id for text in priorities + blacklist)]
-    return high_priority + regular_priority
-
-
 # shortcut: every topic is affordable and no lab is ever paused, add a power model if comparing maps short of oil
 def run_labs(choose_topic: Callable, lab_start_minutes: list[float], game_minutes: int) -> dict[str, SimpleNamespace]:
     """
@@ -129,6 +121,7 @@ def run_labs(choose_topic: Callable, lab_start_minutes: list[float], game_minute
     runs = {}
     completed = set(T2_START_TOPICS)
     labs = [None] * len(lab_start_minutes)
+    waiting_labs = set()        # found nothing to start, which can only change once another topic is done
     num_upgrades = sum(LAB_UPGRADE in topic_id for topic_id in completed)
 
     for now in range(game_minutes * 60):
@@ -142,10 +135,11 @@ def run_labs(choose_topic: Callable, lab_start_minutes: list[float], game_minute
                 completed.add(run.topic.id)
                 num_upgrades += LAB_UPGRADE in run.topic.id
                 labs[i] = None
+                waiting_labs.clear()
 
         if now % BOT_CHECK_SECONDS != 0:
             continue
-        idle_labs = [i for i, run in enumerate(labs) if run is None and now >= lab_start_minutes[i] * 60]
+        idle_labs = [i for i, run in enumerate(labs) if run is None and now >= lab_start_minutes[i] * 60 and i not in waiting_labs]
         if not idle_labs:
             continue
 
@@ -153,6 +147,7 @@ def run_labs(choose_topic: Callable, lab_start_minutes: list[float], game_minute
         for i in idle_labs:
             topic = choose_topic(i, available, runs)
             if topic is None:
+                waiting_labs.add(i)
                 continue
             labs[i] = runs[topic.id] = SimpleNamespace(topic=topic, lab=i + 1, start=now, done=None, points_left=topic.researchPoints)
 
@@ -163,11 +158,11 @@ def get_lab_priorities(priorities_by_lab: list[list[str]], lab_index: int) -> li
     return priorities_by_lab[lab_index] if lab_index < len(priorities_by_lab) else priorities_by_lab[0]
 
 
-def simulate(priorities_by_lab: list[list[str]], blacklist: list[str], lab_start_minutes: list[float], game_minutes: int) -> dict[str, SimpleNamespace]:
-    """Runs the labs the way FishBot does: every idle lab takes the first topic it can start from its own list."""
+def simulate(priorities_by_lab: list[list[str]], lab_start_minutes: list[float], game_minutes: int) -> dict[str, SimpleNamespace]:
+    """Runs the labs the way FishBot does: every idle lab takes the first topic it can start from its own list, or waits."""
     def choose_topic(lab_index, available, runs):
         priorities = get_lab_priorities(priorities_by_lab, lab_index)
-        return next((topic for topic in get_research_order(priorities, blacklist, available) if topic.id not in runs), None)
+        return next((topic for text in priorities for topic in available if text in topic.id and topic.id not in runs), None)
 
     return run_labs(choose_topic, lab_start_minutes, game_minutes)
 
@@ -196,16 +191,14 @@ def compare_to_bot(run: SimpleNamespace, bot_run: SimpleNamespace | None) -> str
 
 
 def print_schedule(priorities_by_lab: list[list[str]]) -> None:
-    runs = simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
-    bot_path = read_bot_path()
-    bot_runs = simulate(bot_path["researchPrioritiesByLab"], bot_path["researchBlacklist"], LAB_START_MINUTES, GAME_MINUTES)
+    runs = simulate(priorities_by_lab, LAB_START_MINUTES, GAME_MINUTES)
+    bot_runs = simulate(read_bot_path()["researchPrioritiesByLab"], LAB_START_MINUTES, GAME_MINUTES)
 
-    print("vs bot: done earlier (-) or later (+) than with FishBot's current order, *: not on its lab's list\n")
+    print("vs bot: done earlier (-) or later (+) than with FishBot's current order\n")
     print("start   done   vs bot  lab    topic")
     for run in runs.values():
         done = format_time(run.done) if run.done is not None else "-"
-        marker = " " if any(text in run.topic.id for text in get_lab_priorities(priorities_by_lab, run.lab - 1)) else "*"
-        print(f"{format_time(run.start):>5}  {done:>5}  {compare_to_bot(run, bot_runs.get(run.topic.id)):>7}  {run.lab:>3}  {marker} {run.topic.name}  [{run.topic.id}]")
+        print(f"{format_time(run.start):>5}  {done:>5}  {compare_to_bot(run, bot_runs.get(run.topic.id)):>7}  {run.lab:>3}    {run.topic.name}  [{run.topic.id}]")
 
     finished = {topic_id for topic_id, run in runs.items() if run.done is not None}
     lost = [run.topic.name for topic_id, run in bot_runs.items() if run.done is not None and topic_id not in finished]

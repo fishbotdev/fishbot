@@ -49,7 +49,7 @@ A plan is one queue of topic ids per lab. Labs work through their own queue and 
 
 def load_queues(priorities_by_lab: list[list[str]]) -> list[list[str]]:
     """Returns what each lab would research if FishBot used these lists."""
-    runs = simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).values()
+    runs = simulate(priorities_by_lab, LAB_START_MINUTES, GAME_MINUTES).values()
     return [[run.topic.id for run in runs if run.lab == i + 1] for i in range(len(LAB_START_MINUTES))]
 
 
@@ -78,7 +78,7 @@ def get_problem(queues: list[list[str]], runs: dict[str, SimpleNamespace]) -> st
 
 def find_deviation(queues: list[list[str]], runs: dict[str, SimpleNamespace]) -> SimpleNamespace | None:
     """Returns the first run which FishBot would start at another time if each lab's queue were its list."""
-    bot_runs = simulate(queues, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES)
+    bot_runs = simulate(queues, LAB_START_MINUTES, GAME_MINUTES)
     planned_runs = [run for run in runs.values() if run.start < GAME_SECONDS]
     return next((run for run in planned_runs if run.topic.id not in bot_runs or bot_runs[run.topic.id].start != run.start), None)
 

@@ -49,6 +49,7 @@ class CommandCenter {
 		this.MAX_RESEARCH_LABS = 3;
 		this.numLabsReleased = 1;
 		this.labReleasedAt = 0;
+		this.pausedLabIDs = new Set();				// labs left idle because nothing on their list can start yet
 		this.hasReachedTruckCapOnce = false;		// once true, trucks are replenished one at a time, and only while the army can spare them
 		this.hasFilledMPOnce = false;				// once true, MPs are replaced only while the army can spare them
 		this.hasOrderedBaseBuilderEngineer = false;	// one early Combat Engineer joins the base builders, so residual starting trucks can take oil
@@ -1817,7 +1818,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Organises research, using the provided research path.
+	 * Organises research, using the provided research path. A lab is left idle rather than given an off-list topic.
 	 * @param {worldState} state 
 	 */
 	runResearchLogistics(state) {
@@ -1829,17 +1830,23 @@ class CommandCenter {
 			return;
 		}
 
-		for (let i=0; i<LABS_TO_START; i++) {
-			const labIndex = myLabs.findIndex(lab => lab.id === idleLabs[i].id);
-			const proposedResearches = rnd.proposeResearch(this.RESEARCH_PARAMETERS, labIndex);
-			const researchOrder = [...proposedResearches['highPriority'], ...proposedResearches['regularPriority']];
+		let numLabsStarted = 0;
+		for (let i=0; i<idleLabs.length && numLabsStarted<LABS_TO_START; i++) {
+			const lab = idleLabs[i];
+			const labIndex = myLabs.findIndex(myLab => myLab.id === lab.id);
+			const { highPriority, regularPriority } = rnd.proposeResearch(this.RESEARCH_PARAMETERS, labIndex);
 
-			for (let j=0; j<researchOrder.length; j++) {
-				const researchStarted = pursueResearch(idleLabs[i], researchOrder[j].id);
-				if (researchStarted) {		// This check avoids conflicts with allies (shared-research mode)
-					deb(`lab ${labIndex + 1}: ${researchOrder[j].name}`);
-					break;
-				}
+			const startedTopic = highPriority.find(topic => pursueResearch(lab, topic.id));		// tries the next topic if an ally has this one (shared-research mode)
+			if (startedTopic != undefined) {
+				numLabsStarted++;
+				this.pausedLabIDs.delete(lab.id);
+				deb(`lab ${labIndex + 1}: ${startedTopic.name}`);
+				continue;
+			}
+
+			if (regularPriority.length > 0 && !this.pausedLabIDs.has(lab.id)) {
+				this.pausedLabIDs.add(lab.id);
+				deb(`lab ${labIndex + 1}: paused, only off-list research is available (e.g. ${regularPriority[0].name})`);
 			}
 		}
 	}

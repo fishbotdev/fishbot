@@ -23,8 +23,8 @@ PRIORITIES = [
     "R-Wpn-Rocket07-Tank-Killer", "R-Struc-Power", "R-Wpn-Mortar-Damage05", "R-Wpn-Rocket-Damage06", "R-Wpn-Mortar-Damage06",
     "R-Wpn-RocketSlow-Accuracy02", "R-Cyborg-Hvywpn-TK", "R-Wpn-Mortar-ROF", "R-Vehicle-Metals05", "R-Wpn-Rocket-Damage",
     "R-Wpn-Rocket-Accuracy", "R-Vehicle-Metals", "R-Wpn-MG-Damage", "R-Vehicle-Engine",
+    "R-Cyborg-Metals06",    # wasn't on the list, but FishBot still filled idle labs with off-list topics then
 ]
-BLACKLIST = ["Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon"]
 STARTS_IN_GAME = [
     ("5:23", 1, "R-Wpn-Rocket07-Tank-Killer"),
     ("7:35", 1, "R-Struc-Power-Upgrade01c"),
@@ -55,7 +55,7 @@ def test_matches_real_game():
     for time, lab, _ in STARTS_IN_GAME:
         lab_starts.setdefault(lab, to_seconds(time) / 60)
 
-    runs = simulate([PRIORITIES], BLACKLIST, [lab_starts[lab] for lab in sorted(lab_starts)], 20)
+    runs = simulate([PRIORITIES], [lab_starts[lab] for lab in sorted(lab_starts)], 20)
 
     assert list(runs)[:len(STARTS_IN_GAME)] == [topic_id for _, _, topic_id in STARTS_IN_GAME]
     for time, _, topic_id in STARTS_IN_GAME:
@@ -64,8 +64,15 @@ def test_matches_real_game():
 
 def test_each_lab_follows_its_own_list():
     armour, synaptic_link, engine = "R-Vehicle-Metals05", "R-Struc-Research-Upgrade06", "R-Vehicle-Engine05"
-    runs = simulate([[armour, engine], [synaptic_link]], BLACKLIST, [5, 5, 5], 6)
+    runs = simulate([[armour, engine], [synaptic_link]], [5, 5, 5], 6)
     assert {run.lab: topic_id for topic_id, run in runs.items()} == {1: armour, 2: synaptic_link, 3: engine}
+
+
+def test_lab_waits_when_nothing_on_its_list_can_start():
+    needs_both, bullets, synaptic_link = "R-Wpn-MG-Damage08", "R-Wpn-MG-Damage07", "R-Struc-Research-Upgrade06"
+    runs = simulate([[needs_both], [bullets, synaptic_link]], [5, 5], 20)
+    assert set(runs) == {needs_both, bullets, synaptic_link}
+    assert runs[needs_both].lab == 1 and runs[needs_both].start >= max(runs[bullets].done, runs[synaptic_link].done)
 
 
 def test_bot_path_can_be_read():
@@ -76,5 +83,6 @@ def test_bot_path_can_be_read():
 if __name__ == "__main__":
     test_matches_real_game()
     test_each_lab_follows_its_own_list()
+    test_lab_waits_when_nothing_on_its_list_can_start()
     test_bot_path_can_be_read()
     print("All tests passed.")

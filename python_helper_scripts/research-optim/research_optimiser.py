@@ -92,7 +92,7 @@ def get_points_by_topic() -> dict[str, float]:
 def get_score(priorities_by_lab: list[list[str]], points_by_topic: dict[str, float]) -> float:
     """Returns the points held on average over the game."""
     game_end = GAME_MINUTES * 60
-    done_times = {topic_id: run.done for topic_id, run in simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).items()
+    done_times = {topic_id: run.done for topic_id, run in simulate(priorities_by_lab, LAB_START_MINUTES, GAME_MINUTES).items()
                   if run.done is not None}
     score = 0
     for topic_id, done in done_times.items():
@@ -121,7 +121,7 @@ def find_best_order(first_order: list[str], points_by_topic: dict[str, float]) -
 
 
 def get_topics_started(priorities_by_lab: list[list[str]]) -> list[str]:
-    return list(simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES))
+    return list(simulate(priorities_by_lab, LAB_START_MINUTES, GAME_MINUTES))
 
 
 def main():
@@ -140,7 +140,7 @@ def main():
     print("\nPoints  Scourge done")
     for name, priorities_by_lab in [("FishBot's current order", read_bot_path()["researchPrioritiesByLab"]),
                                     ("your order in research_simulator.py", RESEARCH_PRIORITIES_BY_LAB), ("best order found", [best_order])]:
-        scourge = simulate(priorities_by_lab, RESEARCH_BLACKLIST, LAB_START_MINUTES, GAME_MINUTES).get(SCOURGE)
+        scourge = simulate(priorities_by_lab, LAB_START_MINUTES, GAME_MINUTES).get(SCOURGE)
         scourge_done = format_time(scourge.done) if scourge is not None and scourge.done is not None else "never"
         print(f"{get_score(priorities_by_lab, points_by_topic):>6.1f}  {scourge_done:>12}  {name}")
 
