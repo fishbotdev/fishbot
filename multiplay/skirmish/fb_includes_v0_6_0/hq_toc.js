@@ -1032,7 +1032,7 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-	 * Updates unit lists for each battalion in a brigade, and the brigade's strength & average body size.
+	 * Updates unit lists for each battalion in a brigade, and the brigade's average body size.
 	 * @param {worldState} state
 	 * @param {number} brigadeID
      * @param {ProductionParameters} parameters
@@ -1115,13 +1115,6 @@ class TacticalOperationsCenter {
         };
 
         const currBrigade = state.brigades[brigadeID];
-
-        // Strength rises at once with reinforcement but fades gradually, so it does not jitter when single units die and are replaced.
-        const directFireCount = brigadeUnits.filter(unit => !unit.hasIndirect).length;
-        const strengthDecay = parameters.STRENGTH_DECAY_PER_SEC * (gameTime - currBrigade["suppliedAt"]) / 1000;
-        currBrigade["directFireCount"] = directFireCount;
-        currBrigade["strength"] = Math.max(directFireCount, currBrigade["strength"] - strengthDecay);
-        currBrigade["suppliedAt"] = gameTime;
 
         // Update the brigade's average body size (vehicles only), which is used during formation keeping. Defaults to MEDIUM.
         currBrigade["avgBodySize"] = (vehicleCount === 0) ? BODY_WEIGHT.MEDIUM : (bodySizeSum / vehicleCount);
