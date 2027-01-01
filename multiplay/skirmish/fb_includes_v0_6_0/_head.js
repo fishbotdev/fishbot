@@ -282,6 +282,9 @@
  * @typedef {Object} BrigadeMetadata
  * @property {number} id This is the brigade ID (duplicate of the key).
  * @property {PositionInfo} location  
+ * @property {number} strength Recent peak of `directFireCount`; the gap between the two is what the brigade has lost and not had replaced.
+ * @property {number} directFireCount Direct-fire units in the brigade (mortars excluded).
+ * @property {number} suppliedAt `gameTime` of the last supply update.
  * @property {number} avgBodySize Average vehicle BODY_WEIGHT (excludes cyborgs). Affects formation keeping (bigger vehicles need more room to maneuver).
  * @property {NearbyTargets} nearbyTargets
  * @property {FbObject[]} currentDirectFireTargets Previous cycle's ranked target list. Only `[0]` is read today; the rest is stored to be stepped through later.
@@ -388,6 +391,13 @@
  */
 
 /**
+ * @typedef {Object} ForceStructureParameters
+ * @property {number} SPLIT_DWELL_MS
+ * @property {number} MAX_THREAT_RATIO
+ * @property {number} MAX_UNREPLACED_LOSSES
+ */
+
+/**
  * @typedef {Object} ConstructionParameters
  * @property {number} MAX_PARALLEL_BASE_BUILD_TASKS
  * @property {number} MAX_PARALLEL_OIL_CAP_TASKS
@@ -437,6 +447,7 @@
  * 
  * @property {number} VEHICLE_REPAIR_THRESHOLD
  * @property {number} CYBORG_REPAIR_THRESHOLD
+ * @property {number} STRENGTH_DECAY_PER_SEC
  */
 
 /*

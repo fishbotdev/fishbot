@@ -66,11 +66,21 @@ class CommandCenter {
 		this.TARGET_SEARCH_RADIUS = 25;				// how many tiles away from the brigadeLocation to look for enemies (impacts computational performance)
 
 		// Ground targeting
-		this.BRIGADE_DESIGNATIONS = [DIVISION.FIRST_BCT];	// the BCTs in the field
+		this.MAX_BRIGADES = 3;
+		this.BRIGADE_DESIGNATIONS = [DIVISION.FIRST_BCT];	// the BCTs in the field; grows and shrinks as the division can man them
 		this.MP_PLATOON_DESIGNATIONS = [DIVISION.MP_FIRST_PLATOON, DIVISION.MP_SECOND_PLATOON, DIVISION.MP_THIRD_PLATOON, DIVISION.MP_FOURTH_PLATOON, DIVISION.MP_FIFTH_PLATOON];	// one guard post each
 
+		/** @type {ForceStructureParameters} */
+		this.FORCE_STRUCTURE_PARAMETERS = {
+			SPLIT_DWELL_MS: 30000,		// how long the division must stay ready to split before a new BCT is formed
+			MAX_THREAT_RATIO: 0.6,		// nearby ground threats per combat unit, above which a BCT is expecting heavy combat
+			MAX_UNREPLACED_LOSSES: 2,	// direct-fire units a BCT may be down on its recent peak before the division won't split
+		};
+		this.lastNotReadyToSplitAt = 0;
+
 		// Total ground force budget, counted in brigades' worth of units (BCTs + reserve).
-		this.FORCE_BUDGET_BRIGADES = 2;
+		// Each new BCT empties the reserve, so this must exceed MAX_BRIGADES for the reserve to refill after the last split.
+		this.FORCE_BUDGET_BRIGADES = 4;
 		/** @type {DefenceSiteObject[]} */
 		this.mpPosts = [];							// the guard posts in priority order, one per MP platoon
 		this.mpPostsUpdatedAt = -1;
@@ -181,6 +191,8 @@ class CommandCenter {
 		/** @type {Map<number, number>} */
 		const DEFAULT_BRIGADE_WEIGHTS = new Map([
 			[DIVISION.FIRST_BCT, 1000],
+			[DIVISION.SECOND_BCT, 100],
+			[DIVISION.THIRD_BCT, 10],
 			[DIVISION.BCT_RESERVE, 1],
 		]);
 		
@@ -218,6 +230,8 @@ class CommandCenter {
 
 			VEHICLE_REPAIR_THRESHOLD: 30,
 			CYBORG_REPAIR_THRESHOLD: 45,
+
+			STRENGTH_DECAY_PER_SEC: 0.5,	// how fast a brigade's recent peak of direct-fire units fades
 		};
 		
 		// Research parameters
@@ -467,6 +481,8 @@ class CommandCenter {
 		/** @type {Map<number, number>} */
 		const brigadeWeights = new Map([
 			[DIVISION.FIRST_BCT, 1000],
+			[DIVISION.SECOND_BCT, 100],
+			[DIVISION.THIRD_BCT, 10],
 			[DIVISION.BCT_RESERVE, 1],
 		]);
 		
@@ -1557,8 +1573,84 @@ class CommandCenter {
 	}
 
 	/**
+	 * Returns how many healthy combat units a BCT has (anti-air, sensor & repair units are not counted).
+	 * @param {worldState} state
+	 * @param {number} brigadeID
+	 * @returns {number}
+	 */
+	#getBctCombatUnitCount(state, brigadeID) {
+		const EXCLUDED_CATEGORIES = [DIVISION.AIR_DEFENCE_RESERVE, DIVISION.SENSOR_RESERVE, DIVISION.MAINTENANCE_RESERVE];
+
+		let unitCount = 0;
+		for (const [category, btnComposition] of state.brigades[brigadeID]["composition"]) {
+			if (!EXCLUDED_CATEGORIES.includes(category)) {
+				unitCount += btnComposition["count"];
+			}
+		}
+		return unitCount;
+	}
+
+	/**
+	 * Returns whether a brigade (or the reserve) has all its tanks. Mortars & infantry may lag behind without holding up a split.
+	 * @param {worldState} state
+	 * @param {number} brigadeID
+	 * @returns {boolean}
+	 */
+	#isCavalryFullyManned(state, brigadeID) {
+		const brigadeComposition = state.brigades[brigadeID]["composition"];
+		return [DIVISION.HEAVY_CAV_RESERVE, DIVISION.LIGHT_CAV_RESERVE].every(category => brigadeComposition.get(category)["deficit"] <= 0);
+	}
+
+	/**
+	 * Returns whether a BCT has many enemies nearby which can shoot back, for its own size.
+	 * @param {worldState} state
+	 * @param {number} brigadeID
+	 * @returns {boolean}
+	 */
+	#isExpectingHeavyCombat(state, brigadeID) {
+		const nearbyTargets = state.brigades[brigadeID]['nearbyTargets'];
+		const threatCount = ['enemyArmor', 'enemyInfantry', 'enemyIndirectFire', 'enemyDefenses'].reduce((count, targetClass) => count + nearbyTargets[targetClass].length, 0);
+		return threatCount > this.#getBctCombatUnitCount(state, brigadeID) * this.FORCE_STRUCTURE_PARAMETERS.MAX_THREAT_RATIO;
+	}
+
+	/**
+	 * Returns whether a BCT is losing units faster than the reserve replaces them.
+	 * @param {worldState} state
+	 * @param {number} brigadeID
+	 * @returns {boolean}
+	 */
+	#isTakingUnreplacedLosses(state, brigadeID) {
+		const brigade = state.brigades[brigadeID];
+		return brigade['strength'] - brigade['directFireCount'] > this.FORCE_STRUCTURE_PARAMETERS.MAX_UNREPLACED_LOSSES;
+	}
+
+	/**
+	 * Returns whether the division can afford another BCT: every BCT and the reserve have all their tanks, and no BCT is in trouble.
+	 * @param {worldState} state
+	 * @returns {boolean}
+	 */
+	#isReadyToSplit(state) {
+		const AT_BRIGADE_CEILING = this.BRIGADE_DESIGNATIONS.length >= this.MAX_BRIGADES;
+		const FORCE_IS_SUFFICIENT = [...this.BRIGADE_DESIGNATIONS, DIVISION.BCT_RESERVE].every(id => this.#isCavalryFullyManned(state, id));
+		const RESERVE_IS_NEEDED = this.BRIGADE_DESIGNATIONS.some(id => this.#isExpectingHeavyCombat(state, id) || this.#isTakingUnreplacedLosses(state, id));
+		return !AT_BRIGADE_CEILING && FORCE_IS_SUFFICIENT && !RESERVE_IS_NEEDED;
+	}
+
+	/**
+	 * Returns the under-strength BCTs to fold back into the reserve. One is tolerated, so the first BCT is never folded.
+	 * @param {worldState} state
+	 * @returns {number[]}
+	 */
+	#findBCTsToRecombine(state) {
+		const MIN_COMBAT_UNITS = this.PRODUCTION_RESUPPLY_PARAMETERS.TOTAL_UNITS_PER_BRIGADE / 2;
+		const weakBCTs = this.BRIGADE_DESIGNATIONS.filter(id => this.#getBctCombatUnitCount(state, id) <= MIN_COMBAT_UNITS);
+		return weakBCTs.slice(1);
+	}
+
+	/**
 	 * This function:
 	 * - returns repaired units to active duty 
+	 * - splits the division into another BCT, or recombines depleted BCTs
 	 * - assigns reserve units to active brigade combat teams
 	 * - assigns damaged units for repair
 	 * @param {worldState} state 
@@ -1606,6 +1698,24 @@ class CommandCenter {
 			// Units sent for repair have left their category group, but the lists read above still hold them.
 			// Re-read, so that resupply cannot hand a repair-bound unit straight back to a BCT.
 			RESERVE_CATEGORY_GROUP_IDS.forEach(id => {reserveUnits.set(id, state.g.enumGroup(id))});
+		}
+
+		// Count the reserve only once its damaged units have been sent away, so that a split sees the units resupply can hand out
+		this.toc.updateBrigadeSupplyStatus(state, DIVISION.BCT_RESERVE, this.PRODUCTION_RESUPPLY_PARAMETERS);
+
+		// Recombine: the units of a folded BCT rejoin the reserve once repaired
+		const foldedBCTs = this.#findBCTsToRecombine(state);
+		foldedBCTs.forEach(id => this.toc.assignUnitsToBrigade(state, state.g.enumGroup(id), id, DIVISION.RETURNING_FOR_REPAIR));
+		this.BRIGADE_DESIGNATIONS = this.BRIGADE_DESIGNATIONS.filter(id => !foldedBCTs.includes(id));
+
+		// Split: a new BCT starts empty and takes a whole brigade out of the reserve below
+		if (!this.#isReadyToSplit(state)) this.lastNotReadyToSplitAt = gameTime;
+		const SHOULD_SPLIT = gameTime - this.lastNotReadyToSplitAt >= this.FORCE_STRUCTURE_PARAMETERS.SPLIT_DWELL_MS;
+		if (SHOULD_SPLIT) {
+			const newBrigadeID = BRIGADE_IDS.find(id => !this.BRIGADE_DESIGNATIONS.includes(id));
+			this.BRIGADE_DESIGNATIONS.push(newBrigadeID);
+			this.toc.updateBrigadeSupplyStatus(state, newBrigadeID, this.PRODUCTION_RESUPPLY_PARAMETERS);
+			this.lastNotReadyToSplitAt = gameTime;
 		}
 
 		// Reinforce & replace damaged units for existing brigades
