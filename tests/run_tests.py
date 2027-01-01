@@ -31,6 +31,7 @@ The split between the development / production environment is not strictly neces
 """
 import _run_and_save_autogames as test_runner
 import CONSTANTS as C
+from run_result_parser import make_bar
 
 import json
 from collections import Counter
@@ -201,6 +202,19 @@ def filter_completed_tests(
     return remaining
 
 
+def print_progress(run_manifest: dict) -> None:
+    """Redraws the progress bar in place, from the games saved so far."""
+    RUNS_PER_TEST = run_manifest["runs_per_test"]
+    RESULTS_FOLDER_PATH = Path(run_manifest["results_folder_path"])
+
+    total = sum(RUNS_PER_TEST.values())
+    done = sum(
+        min(runs, len(test_runner.read_match_ids(RESULTS_FOLDER_PATH / f"{test_id}.jsonl")))
+        for test_id, runs in RUNS_PER_TEST.items()
+    )
+    print(f"\r[{make_bar(done / total)}] {done}/{total} games ({done / total:.0%})", end="", flush=True)
+
+
 def launch_workers(
     *,
     run_manifest_path: Path,
@@ -225,8 +239,15 @@ def launch_workers(
 
         processes.append(process)
 
-    for process in processes:
-        process.wait()
+    SECONDS_BETWEEN_UPDATES = 10
+    run_manifest = read_json(run_manifest_path)
+
+    while any(process.poll() is None for process in processes):
+        print_progress(run_manifest)
+        time.sleep(SECONDS_BETWEEN_UPDATES)
+
+    print_progress(run_manifest)
+    print()
 
 
 def run_batch_test(commit_sha: str, cpu_core_count: int) -> Path:
@@ -314,6 +335,7 @@ if __name__ == "__main__":
         print(summary)
     else:
         # Orchestrator mode
+        sys.stdout.reconfigure(encoding="utf-8")    # the progress bar's block characters crash other encodings
 
         start_time = time.time()
 
