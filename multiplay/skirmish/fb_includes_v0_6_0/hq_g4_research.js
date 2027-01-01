@@ -61,6 +61,7 @@ class FishBotResearchOrders {
 		];
 		const SUPPORT_PRIORITIES = [      
 			RESEARCHES["Twin Assault Gun"].id,                    
+			RESEARCHES["Heavy Body - Tiger"].id,                    
 			RESEARCHES["Auto-Repair"].id,                         
 			RESEARCHES["Automated VTOL Rearming Mk2"].id,         
 			RESEARCHES["Whirlwind AA Turret"].id,                 
@@ -71,7 +72,8 @@ class FishBotResearchOrders {
 			RESEARCHES["Medium Body - Retribution"].id,           
 			RESEARCHES["Gas Turbine Engine"].id,                  
 			RESEARCHES["Heavy Body - Vengeance"].id,              
-			RESEARCHES["Sensor Upgrade Mk3"].id,                  
+			RESEARCHES["Sensor Upgrade Mk3"].id,
+			RESEARCHES["Neural Synapse Research Brain Mk3"].id,                   
 			RESEARCHES["Automated VTOL Rearming Mk3"].id,         													
 			RESEARCHES["Hardened Base Structure Materials"].id,   													
 			RESEARCHES["Robotic VTOL Rearming"].id,               
