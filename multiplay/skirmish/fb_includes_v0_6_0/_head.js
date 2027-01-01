@@ -397,11 +397,11 @@
  * @property {number} BUILD_SITE_DANGER_RADIUS
  * 
  * @property {number} DYNAMIC_POWER_GENERATOR_CAP 
- * @property {number} DYNAMIC_FACTORY_CAP
- * @property {number} DYNAMIC_VTOL_FACTORY_CAP
  * @property {number} DYNAMIC_RESEARCH_LAB_CAP	how many labs may be built and kept researching
  * @property {number} MAX_VTOL_REARMING_PADS 
  * @property {boolean} SHOULD_BUILD_VTOLS 
+ * @property {Object<string, number>} RUNNING_COSTS	power per minute, by structure name
+ * @property {Object<string, number>} INCOME_CAPS	how many of each structure income can keep running, by structure name
  */
 
 /** 

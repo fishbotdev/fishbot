@@ -44,11 +44,8 @@ class CommandCenter {
 
 		// Oil strategic parameters
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
-		this.FACTORY_POWER_PER_MIN = 450;			// running cost with 2 modules
-		this.VTOL_FACTORY_POWER_PER_MIN = 300;		// running cost without modules
-		this.LAB_POWER_PER_MIN = 120;				// running cost with its module
 		this.SURPLUS_POWER_THRESHOLD = 320;			// net power (bank - queued) above which power counts as surplus
-		this.LASTING_SURPLUS_MS = 60000;			// surplus this long opens the 2nd factory and extra labs whatever the income; shorter spikes only await the next order
+		this.LASTING_SURPLUS_MS = 60000;			// surplus this long lets the next base structure through whatever the income; shorter spikes only await the next order
 		this.lastWithoutSurplusAt = 0;
 		this.LAB_RELEASE_INTERVAL_MS = 120000;		// at most one more lab opens per interval, so income can pay for the last one
 		this.MAX_RESEARCH_LABS = 5;
@@ -169,11 +166,15 @@ class CommandCenter {
 
 			// Structure limits
 			DYNAMIC_POWER_GENERATOR_CAP: 2,
-			DYNAMIC_FACTORY_CAP: 1,
-			DYNAMIC_VTOL_FACTORY_CAP: 0,
 			DYNAMIC_RESEARCH_LAB_CAP: 1,
 			MAX_VTOL_REARMING_PADS: 2, 
 			SHOULD_BUILD_VTOLS: false,
+			RUNNING_COSTS: {						// power per minute while busy; these structures wait for income
+				"Factory": 450,						// with 2 modules
+				"VTOL Factory": 300,				// without modules
+				"Research Facility": 120,			// with its module
+			},
+			INCOME_CAPS: {},
 		};
 
 		// Production parameters
@@ -361,21 +362,13 @@ class CommandCenter {
 		const MAX_GENERATORS = state.getMaxStructureCount("Power Generator");
 		const DYNAMIC_POWER_GENERATOR_CAP = getDynamicPowerGeneratorCap(MY_DERRICK_COUNT, MIN_GENERATORS, MAX_GENERATORS);
 
-		// Each structure opens once income covers its running cost on top of everything before it in the build order
 		const INCOME_PER_MIN = state.oilAccounts.incomePerSec * 60;
-		const VTOL_FACTORY_INCOME = this.FACTORY_POWER_PER_MIN + this.LAB_POWER_PER_MIN + this.VTOL_FACTORY_POWER_PER_MIN;
-		const SECOND_LAB_INCOME = VTOL_FACTORY_INCOME + this.LAB_POWER_PER_MIN;
-		const SECOND_FACTORY_INCOME = SECOND_LAB_INCOME + this.FACTORY_POWER_PER_MIN;
-		const DYNAMIC_VTOL_FACTORY_CAP = INCOME_PER_MIN >= VTOL_FACTORY_INCOME ? state.getMaxStructureCount("VTOL Factory") : 0;
 		const HAS_SURPLUS_POWER = playerPower(me) - queuedPower(me) > this.SURPLUS_POWER_THRESHOLD;
 		if (!HAS_SURPLUS_POWER) this.lastWithoutSurplusAt = gameTime;
 		const HAS_LASTING_SURPLUS = gameTime - this.lastWithoutSurplusAt >= this.LASTING_SURPLUS_MS;
-		const CAN_RUN_SECOND_FACTORY = INCOME_PER_MIN >= SECOND_FACTORY_INCOME || HAS_LASTING_SURPLUS;
-		const DYNAMIC_FACTORY_CAP = CAN_RUN_SECOND_FACTORY ? state.getMaxStructureCount("Factory") : 1;
+		const INCOME_CAPS = engineering.getIncomeCaps(HAS_LASTING_SURPLUS ? Infinity : INCOME_PER_MIN, this.CONSTRUCTION_PARAMETERS.RUNNING_COSTS);
 
-		const LABS_BEFORE_SECOND_FACTORY = INCOME_PER_MIN >= SECOND_LAB_INCOME ? 2 : 1;
-		const LABS_AFTER_SECOND_FACTORY = 2 + Math.floor((INCOME_PER_MIN - SECOND_FACTORY_INCOME) / this.LAB_POWER_PER_MIN);
-		const LABS_AFFORDED = HAS_LASTING_SURPLUS ? this.MAX_RESEARCH_LABS : clampValue(LABS_AFTER_SECOND_FACTORY, LABS_BEFORE_SECOND_FACTORY, this.MAX_RESEARCH_LABS);
+		const LABS_AFFORDED = Math.min(INCOME_CAPS["Research Facility"], this.MAX_RESEARCH_LABS);
 		const RELEASED_LABS_ARE_PLACED = state.playerInfo[me]["researchFacilityFbObjects"].length >= this.numLabsReleased;
 		const RELEASE_INTERVAL_PASSED = gameTime - this.labReleasedAt >= this.LAB_RELEASE_INTERVAL_MS;
 		if (RELEASED_LABS_ARE_PLACED && RELEASE_INTERVAL_PASSED && this.numLabsReleased < LABS_AFFORDED) {
@@ -389,8 +382,7 @@ class CommandCenter {
 		const SHOULD_BUILD_VTOLS = !HAVE_EXCESSIVE_VTOLS;
 
 		this.CONSTRUCTION_PARAMETERS.DYNAMIC_POWER_GENERATOR_CAP = DYNAMIC_POWER_GENERATOR_CAP;
-		this.CONSTRUCTION_PARAMETERS.DYNAMIC_FACTORY_CAP = DYNAMIC_FACTORY_CAP;
-		this.CONSTRUCTION_PARAMETERS.DYNAMIC_VTOL_FACTORY_CAP = DYNAMIC_VTOL_FACTORY_CAP;
+		this.CONSTRUCTION_PARAMETERS.INCOME_CAPS = INCOME_CAPS;
 		this.CONSTRUCTION_PARAMETERS.DYNAMIC_RESEARCH_LAB_CAP = DYNAMIC_RESEARCH_LAB_CAP;
 		this.CONSTRUCTION_PARAMETERS.MAX_VTOL_REARMING_PADS = MY_VTOL_COUNT;
 		this.CONSTRUCTION_PARAMETERS.SHOULD_BUILD_VTOLS = SHOULD_BUILD_VTOLS;

@@ -212,17 +212,11 @@ class armyEngineering {
 	}
 
 	/**
-	 * Yields the next base structure to be constructed.
-	 * @param {worldState} state
-	 * @param {ConstructionParameters} parameters
-	 * @returns 
+	 * Returns every base structure, in the order they are built.
+	 * @returns {Array}
 	 */
-	requestBaseConstruction(state, parameters) {
-
-		const MODULES_PER_FACTORY = 2;		
-		// Note: this function will automatically assign placements of the requested modules.
-				
-		const baseBuildOrder_T2NoBase = [
+	#getBaseBuildOrder_T2NoBase() {
+		return [
 			STRUCTURES["Factory"],
 			STRUCTURES["Command Center"],
 			STRUCTURES["Cyborg Factory"],	
@@ -284,6 +278,42 @@ class armyEngineering {
 			STRUCTURES["VTOL Rearming Pad"],
 			STRUCTURES["VTOL Rearming Pad"],
 		];
+	}
+
+	/**
+	 * Returns how many of each structure may be built: income must cover the running costs of everything up to it in the build order.
+	 * @param {number} incomePerMin
+	 * @param {Object<string, number>} runningCosts
+	 * @returns {Object<string, number>} by structure name
+	 */
+	getIncomeCaps(incomePerMin, runningCosts) {
+		const buildOrder = this.#getBaseBuildOrder_T2NoBase().map(structInfo => structInfo.name);
+		const openingEndsAt = Math.max(buildOrder.indexOf("Factory"), buildOrder.indexOf("Research Facility"));		// paid for by the starting power
+
+		const incomeCaps = {"Factory Module": 0};
+		Object.keys(runningCosts).forEach(name => incomeCaps[name] = 0);
+
+		let runningCost = 0;
+		buildOrder.forEach((name, i) => {
+			runningCost += runningCosts[name] ?? 0;
+			const IS_AFFORDABLE = i <= openingEndsAt || runningCost <= incomePerMin;
+			if (name in incomeCaps && IS_AFFORDABLE) incomeCaps[name] += 1;
+		});
+		return incomeCaps;
+	}
+
+	/**
+	 * Yields the next base structure to be constructed.
+	 * @param {worldState} state
+	 * @param {ConstructionParameters} parameters
+	 * @returns 
+	 */
+	requestBaseConstruction(state, parameters) {
+
+		const MODULES_PER_FACTORY = 2;		
+		// Note: this function will automatically assign placements of the requested modules.
+				
+		const baseBuildOrder_T2NoBase = this.#getBaseBuildOrder_T2NoBase();
 
 		// Put each task into an appropriate format for approval ("buildTask", which is internal to g4_construction)
 		let buildTasks = [];
@@ -321,13 +351,8 @@ class armyEngineering {
 					continue;
 				}	
 			}
-			if (["Factory"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_FACTORY_CAP) {
-					continue;
-				}
-			}
-			if (["VTOL Factory"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_VTOL_FACTORY_CAP) {
+			if (STRUCTURE_NAME in parameters.RUNNING_COSTS) {
+				if (structCount >= parameters.INCOME_CAPS[STRUCTURE_NAME]) {
 					continue;
 				}
 			}
@@ -351,8 +376,8 @@ class armyEngineering {
 
 				const factoryModuleCount = structureCounts.get(STRUCTURES["Factory Module"])['count'];
 
-				const factoriesAllowed = Math.max(factoryCount, parameters.DYNAMIC_FACTORY_CAP);		// else the VTOL factory takes the 2nd factory's modules
-				const MAXIMUM_FACTORY_MODULES_REACHED = (factoryModuleCount >= Math.min(factoryCount + vtolFactoryCount, factoriesAllowed) * MODULES_PER_FACTORY);
+				const modulesAllowed = Math.max(factoryCount * MODULES_PER_FACTORY, parameters.INCOME_CAPS["Factory Module"]);		// else the VTOL factory takes the modules of a factory still waiting for income
+				const MAXIMUM_FACTORY_MODULES_REACHED = (factoryModuleCount >= Math.min((factoryCount + vtolFactoryCount) * MODULES_PER_FACTORY, modulesAllowed));
 				if (MAXIMUM_FACTORY_MODULES_REACHED) {		
 					continue;
 				}
