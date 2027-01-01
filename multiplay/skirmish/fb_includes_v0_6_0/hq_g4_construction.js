@@ -320,6 +320,21 @@ class armyEngineering {
 					continue;
 				}	
 			}
+			if (["Factory"].includes(STRUCTURE_NAME)) {
+				if (structCount >= parameters.DYNAMIC_FACTORY_CAP) {
+					continue;
+				}
+			}
+			if (["VTOL Factory"].includes(STRUCTURE_NAME)) {
+				if (structCount >= parameters.DYNAMIC_VTOL_FACTORY_CAP) {
+					continue;
+				}
+			}
+			if (["Factory Module"].includes(STRUCTURE_NAME)) {
+				if (structCount >= parameters.DYNAMIC_FACTORY_CAP * MODULES_PER_FACTORY) {		// else the VTOL factory takes the 2nd factory's modules
+					continue;
+				}
+			}
 			if (["Research Facility", "Research Module"].includes(STRUCTURE_NAME)) {
 				if (structCount >= parameters.DYNAMIC_RESEARCH_LAB_CAP) {
 					continue;

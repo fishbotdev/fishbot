@@ -664,7 +664,7 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-	 * Logs FishBot's oil income & expenditure since the previous call; expenditure is whatever income did not reach the bank.
+	 * Measures FishBot's oil income & expenditure since the previous call; expenditure is whatever income did not reach the bank.
 	 * @param {worldState} state
 	 * @returns {void}
 	 */

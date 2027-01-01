@@ -44,8 +44,10 @@ class CommandCenter {
 
 		// Oil strategic parameters
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
-		this.SURPLUS_POWER_THRESHOLD = 320;			// net power (bank - queued) above which extra labs open; about one Tank Killer Mantis tank
-		this.LAB_RELEASE_INTERVAL_MS = 150000;		// surplus power opens at most one more lab per interval
+		this.FACTORY_POWER_PER_MIN = 450;			// running cost with 2 modules
+		this.VTOL_FACTORY_POWER_PER_MIN = 300;		// running cost without modules
+		this.LAB_POWER_PER_MIN = 120;				// running cost with its module
+		this.LAB_RELEASE_INTERVAL_MS = 120000;		// income opens at most one more lab per interval, so it can pay for the last one
 		this.MAX_RESEARCH_LABS = 5;
 		this.numLabsReleased = 1;
 		this.labReleasedAt = 0;
@@ -164,6 +166,8 @@ class CommandCenter {
 
 			// Structure limits
 			DYNAMIC_POWER_GENERATOR_CAP: 2,
+			DYNAMIC_FACTORY_CAP: 1,
+			DYNAMIC_VTOL_FACTORY_CAP: 0,
 			DYNAMIC_RESEARCH_LAB_CAP: 1,
 			MAX_VTOL_REARMING_PADS: 2, 
 			SHOULD_BUILD_VTOLS: false,
@@ -354,21 +358,30 @@ class CommandCenter {
 		const MAX_GENERATORS = state.getMaxStructureCount("Power Generator");
 		const DYNAMIC_POWER_GENERATOR_CAP = getDynamicPowerGeneratorCap(MY_DERRICK_COUNT, MIN_GENERATORS, MAX_GENERATORS);
 
-		const NET_POWER = playerPower(me) - queuedPower(me);
-		const HAS_SURPLUS_POWER = NET_POWER > this.SURPLUS_POWER_THRESHOLD;
-		const RELEASED_LABS_ARE_PLACED = state.playerInfo[me]["researchFacilityFbObjects"].length >= this.numLabsReleased;		// also keeps the opening bank from releasing labs
+		// Each structure opens once income covers its running cost on top of everything before it in the build order
+		const INCOME_PER_MIN = state.oilAccounts.incomePerSec * 60;
+		const VTOL_FACTORY_INCOME = this.FACTORY_POWER_PER_MIN + this.LAB_POWER_PER_MIN + this.VTOL_FACTORY_POWER_PER_MIN;
+		const SECOND_FACTORY_INCOME = VTOL_FACTORY_INCOME + this.FACTORY_POWER_PER_MIN;
+		const DYNAMIC_VTOL_FACTORY_CAP = INCOME_PER_MIN >= VTOL_FACTORY_INCOME ? state.getMaxStructureCount("VTOL Factory") : 0;
+		const DYNAMIC_FACTORY_CAP = INCOME_PER_MIN >= SECOND_FACTORY_INCOME ? state.getMaxStructureCount("Factory") : 1;
+
+		const EXTRA_LABS_AFFORDED = Math.floor((INCOME_PER_MIN - SECOND_FACTORY_INCOME) / this.LAB_POWER_PER_MIN);
+		const LABS_AFFORDED = clampValue(1 + EXTRA_LABS_AFFORDED, 1, this.MAX_RESEARCH_LABS);
+		const RELEASED_LABS_ARE_PLACED = state.playerInfo[me]["researchFacilityFbObjects"].length >= this.numLabsReleased;
 		const RELEASE_INTERVAL_PASSED = gameTime - this.labReleasedAt >= this.LAB_RELEASE_INTERVAL_MS;
-		if (HAS_SURPLUS_POWER && RELEASED_LABS_ARE_PLACED && RELEASE_INTERVAL_PASSED && this.numLabsReleased < this.MAX_RESEARCH_LABS) {
+		if (RELEASED_LABS_ARE_PLACED && RELEASE_INTERVAL_PASSED && this.numLabsReleased < LABS_AFFORDED) {
 			this.numLabsReleased += 1;
 			this.labReleasedAt = gameTime;
 		}
-		const DYNAMIC_RESEARCH_LAB_CAP = HAS_SURPLUS_POWER ? this.numLabsReleased : 1;
+		const DYNAMIC_RESEARCH_LAB_CAP = Math.min(this.numLabsReleased, LABS_AFFORDED);
 
 		const MY_VTOL_COUNT = state.playerInfo[me]['numAirUnits'];
 		const HAVE_EXCESSIVE_VTOLS = MY_VTOL_COUNT >= TOTAL_UNITS_PER_BRIGADE;
 		const SHOULD_BUILD_VTOLS = !HAVE_EXCESSIVE_VTOLS;
 
 		this.CONSTRUCTION_PARAMETERS.DYNAMIC_POWER_GENERATOR_CAP = DYNAMIC_POWER_GENERATOR_CAP;
+		this.CONSTRUCTION_PARAMETERS.DYNAMIC_FACTORY_CAP = DYNAMIC_FACTORY_CAP;
+		this.CONSTRUCTION_PARAMETERS.DYNAMIC_VTOL_FACTORY_CAP = DYNAMIC_VTOL_FACTORY_CAP;
 		this.CONSTRUCTION_PARAMETERS.DYNAMIC_RESEARCH_LAB_CAP = DYNAMIC_RESEARCH_LAB_CAP;
 		this.CONSTRUCTION_PARAMETERS.MAX_VTOL_REARMING_PADS = MY_VTOL_COUNT;
 		this.CONSTRUCTION_PARAMETERS.SHOULD_BUILD_VTOLS = SHOULD_BUILD_VTOLS;
@@ -601,7 +614,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Logs FishBot's oil income & expenditure for the accounting period just ended.
+	 * Measures FishBot's oil income & expenditure for the accounting period just ended.
 	 * @param {worldState} state
 	 * @returns {void}
 	 */
