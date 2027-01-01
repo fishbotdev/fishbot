@@ -77,7 +77,7 @@ class CommandCenter {
 			SPLIT_DWELL_MS: 30000,		// how long the division must stay ready to split before a new BCT is formed
 			MAX_THREAT_RATIO: 0.6,		// nearby ground threats per combat unit, above which a BCT is expecting heavy combat
 			MAX_UNREPLACED_LOSSES: 2,	// direct-fire units a BCT may be down on its recent peak before the division won't split
-			ATTACK_AT_STRENGTH: 1.0,	// share of its combat units a BCT needs to go on the attack
+			ATTACK_AT_STRENGTH: 0.9,	// share of its combat units a BCT needs to go on the attack
 			DEFEND_AT_STRENGTH: 0.5,	// an attacking BCT down to this share defends our side of the map
 		};
 		this.lastNotReadyToSplitAt = 0;
