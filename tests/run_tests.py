@@ -231,7 +231,7 @@ def launch_workers(
 
 def run_batch_test(commit_sha: str) -> Path:
 
-    WORKER_COUNT = 6    # match to number of CPU cores
+    WORKER_COUNT = 4    # match to number of CPU cores
 
     COMMIT_SHA = commit_sha
     SHORT_SHA = COMMIT_SHA[:7]
