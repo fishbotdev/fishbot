@@ -247,6 +247,9 @@ class armyEngineering {
 			STRUCTURES["Power Generator"],		
 			STRUCTURES["Power Module"],
 
+			STRUCTURES["Research Facility"],
+			STRUCTURES["Research Module"],
+
 			STRUCTURES["Factory"],
 			STRUCTURES["Factory Module"],
 			STRUCTURES["Factory Module"],
@@ -267,8 +270,6 @@ class armyEngineering {
 			STRUCTURES["Power Generator"],		
 			STRUCTURES["Power Module"],
 
-			STRUCTURES["Research Facility"],
-			STRUCTURES["Research Module"],
 			STRUCTURES["Research Facility"],
 			STRUCTURES["Research Module"],
 			STRUCTURES["Research Facility"],

@@ -364,7 +364,8 @@ class CommandCenter {
 		// Each structure opens once income covers its running cost on top of everything before it in the build order
 		const INCOME_PER_MIN = state.oilAccounts.incomePerSec * 60;
 		const VTOL_FACTORY_INCOME = this.FACTORY_POWER_PER_MIN + this.LAB_POWER_PER_MIN + this.VTOL_FACTORY_POWER_PER_MIN;
-		const SECOND_FACTORY_INCOME = VTOL_FACTORY_INCOME + this.FACTORY_POWER_PER_MIN;
+		const SECOND_LAB_INCOME = VTOL_FACTORY_INCOME + this.LAB_POWER_PER_MIN;
+		const SECOND_FACTORY_INCOME = SECOND_LAB_INCOME + this.FACTORY_POWER_PER_MIN;
 		const DYNAMIC_VTOL_FACTORY_CAP = INCOME_PER_MIN >= VTOL_FACTORY_INCOME ? state.getMaxStructureCount("VTOL Factory") : 0;
 		const HAS_SURPLUS_POWER = playerPower(me) - queuedPower(me) > this.SURPLUS_POWER_THRESHOLD;
 		if (!HAS_SURPLUS_POWER) this.lastWithoutSurplusAt = gameTime;
@@ -372,8 +373,9 @@ class CommandCenter {
 		const CAN_RUN_SECOND_FACTORY = INCOME_PER_MIN >= SECOND_FACTORY_INCOME || HAS_LASTING_SURPLUS;
 		const DYNAMIC_FACTORY_CAP = CAN_RUN_SECOND_FACTORY ? state.getMaxStructureCount("Factory") : 1;
 
-		const EXTRA_LABS_AFFORDED = Math.floor((INCOME_PER_MIN - SECOND_FACTORY_INCOME) / this.LAB_POWER_PER_MIN);
-		const LABS_AFFORDED = HAS_LASTING_SURPLUS ? this.MAX_RESEARCH_LABS : clampValue(1 + EXTRA_LABS_AFFORDED, 1, this.MAX_RESEARCH_LABS);
+		const LABS_BEFORE_SECOND_FACTORY = INCOME_PER_MIN >= SECOND_LAB_INCOME ? 2 : 1;
+		const LABS_AFTER_SECOND_FACTORY = 2 + Math.floor((INCOME_PER_MIN - SECOND_FACTORY_INCOME) / this.LAB_POWER_PER_MIN);
+		const LABS_AFFORDED = HAS_LASTING_SURPLUS ? this.MAX_RESEARCH_LABS : clampValue(LABS_AFTER_SECOND_FACTORY, LABS_BEFORE_SECOND_FACTORY, this.MAX_RESEARCH_LABS);
 		const RELEASED_LABS_ARE_PLACED = state.playerInfo[me]["researchFacilityFbObjects"].length >= this.numLabsReleased;
 		const RELEASE_INTERVAL_PASSED = gameTime - this.labReleasedAt >= this.LAB_RELEASE_INTERVAL_MS;
 		if (RELEASED_LABS_ARE_PLACED && RELEASE_INTERVAL_PASSED && this.numLabsReleased < LABS_AFFORDED) {
