@@ -335,13 +335,29 @@ class armyIntelligence {
 	}
 
 	/**
+	 * Voronoi segmentation of the map by ground path: returns whether a tile is closer to our base than to every living enemy's.
+	 * @param {worldState} state
+	 * @param {number[]} livingEnemyPlayerIDs
+	 * @param {number} x
+	 * @param {number} y
+	 * @returns {boolean}
+	 */
+	isOnOurSide(state, livingEnemyPlayerIDs, x, y) {
+		const {pathStepsFromBase, pathStepsFromStarts} = state.mapData;
+		const tileIndex = y * mapWidth + x;
+		const MY_STEPS = pathStepsFromBase[tileIndex];
+		return MY_STEPS < Infinity && livingEnemyPlayerIDs.every(playerID => MY_STEPS <= pathStepsFromStarts[playerID][tileIndex]);
+	}
+
+	/**
 	 * Returns location of the closest target object.
 	 * @param {worldState} state 
 	 * @param {number} x 
 	 * @param {number} y 
+	 * @param {(x: number, y: number) => boolean} isWithinLeash targets failing this are ignored
 	 * @return {DroidObject | StructureObject | FeatureObject | undefined}
 	 */
-	findClosestTarget(state, x, y) {
+	findClosestTarget(state, x, y, isWithinLeash) {
 
 		const xMax = state.grid.numXCells;
 		const yMax = state.grid.numYCells;
@@ -407,8 +423,11 @@ class armyIntelligence {
 					const potentialTargets = [...grid[ox][oy]['targetStructures'], ...grid[ox][oy]['targetUnits']];
 					for (let j=0; j<potentialTargets.length; j++) {
 						const t = potentialTargets[j];
+						if (!isWithinLeash(t.x, t.y)) {		// stale, but saves fetching every enemy on the map
+							continue;
+						}
 						const obj = getObject(t.type, t.player, t.id);
-						if (obj == null) {
+						if (obj == null || !isWithinLeash(obj.x, obj.y)) {
 							continue;
 						}
 						if (isReachable[obj.x][obj.y]) {		// this is here to handle targets on water terrain / islands. FishBot will ignore these for now.

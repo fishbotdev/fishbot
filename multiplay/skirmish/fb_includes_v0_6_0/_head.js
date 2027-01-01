@@ -91,6 +91,8 @@
  * @property {(number[])[]} heightMap Height map keyed by (x, y). Usage example: `state.mapData.heightMap[x][y]`.
  * @property {(number[])[]} chokepointWidth Corridor width in tiles at (x, y); 0 for non-walkable tiles.
  * @property {(boolean[])[]} isChokepoint Lookup table; true if (x, y) is a narrow chokepoint.
+ * @property {Float32Array} pathStepsFromBase ground path steps from base by tile index (`y * mapWidth + x`); Infinity if unreachable
+ * @property {Float32Array[]} pathStepsFromStarts as `pathStepsFromBase`, from each start position, indexed by player ID
  */
 
 /**
@@ -395,6 +397,8 @@
  * @property {number} SPLIT_DWELL_MS
  * @property {number} MAX_THREAT_RATIO
  * @property {number} MAX_UNREPLACED_LOSSES
+ * @property {number} ATTACK_AT_STRENGTH
+ * @property {number} DEFEND_AT_STRENGTH
  */
 
 /**

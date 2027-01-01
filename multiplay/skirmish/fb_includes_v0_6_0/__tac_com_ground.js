@@ -130,15 +130,15 @@ function returnUnitGroupsToBase(unitGroups) {
 }
 
 /**
- * TAC SOP: HOLD THE RESERVE BEHIND A BRIGADE, READY TO REINFORCE IT
+ * TAC SOP: HOLD GROUPS NEAR A BRIGADE
  *
- * The reserve is held on the same leash as the brigade it shadows: it is given the brigade's own regroup
- * radius, so it sits as close behind a heavy brigade as it does behind a mid-size one.
+ * Holds the reserve behind a brigade, ready to reinforce it, or the brigade itself in place. The groups are given the
+ * brigade's own regroup radius, so they sit as close to a heavy brigade as they do to a mid-size one.
  * @param {worldState} state
- * @param {number[]} reserveGroupIDs 
- * @param {number} anchorBrigadeID the brigade which the reserve is held behind
+ * @param {number[]} groupIDs 
+ * @param {number} anchorBrigadeID the brigade which the groups are held near
  */
-function moveReservesToShadow(state, reserveGroupIDs, anchorBrigadeID) {
+function holdGroupsNearBrigade(state, groupIDs, anchorBrigadeID) {
 
 	const anchorBrigade = state.brigades[anchorBrigadeID];
 	const x = anchorBrigade.location.x;
@@ -148,7 +148,7 @@ function moveReservesToShadow(state, reserveGroupIDs, anchorBrigadeID) {
 
 	const isTooFarAway = (droid) => distSq(droid.x, x, droid.y, y) > REGROUP_RADIUS_SQ;
 
-	const maintainPositionBehind = (droid) => {
+	const maintainPosition = (droid) => {
 		if (isTooFarAway(droid)) {
 			orderDroidLoc(droid, DORDER_MOVE, x, y);
 		} else {
@@ -156,10 +156,7 @@ function moveReservesToShadow(state, reserveGroupIDs, anchorBrigadeID) {
 		}
 	};
 
-	reserveGroupIDs.forEach(id => {
-		const reserveUnits = state.g.enumGroup(id);
-		reserveUnits.forEach(maintainPositionBehind);		
-	});
+	groupIDs.forEach(id => state.g.enumGroup(id).forEach(maintainPosition));
 
 }
 

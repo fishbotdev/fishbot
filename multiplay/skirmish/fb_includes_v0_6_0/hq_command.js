@@ -68,6 +68,8 @@ class CommandCenter {
 		// Ground targeting
 		this.MAX_BRIGADES = 3;
 		this.BRIGADE_DESIGNATIONS = [DIVISION.FIRST_BCT];	// the BCTs in the field; grows and shrinks as the division can man them
+		/** @type {number[]} */
+		this.attackingBCTs = [];					// the BCTs free to attack anywhere; the rest are leashed to our side of the map
 		this.MP_PLATOON_DESIGNATIONS = [DIVISION.MP_FIRST_PLATOON, DIVISION.MP_SECOND_PLATOON, DIVISION.MP_THIRD_PLATOON, DIVISION.MP_FOURTH_PLATOON, DIVISION.MP_FIFTH_PLATOON];	// one guard post each
 
 		/** @type {ForceStructureParameters} */
@@ -75,6 +77,8 @@ class CommandCenter {
 			SPLIT_DWELL_MS: 30000,		// how long the division must stay ready to split before a new BCT is formed
 			MAX_THREAT_RATIO: 0.6,		// nearby ground threats per combat unit, above which a BCT is expecting heavy combat
 			MAX_UNREPLACED_LOSSES: 2,	// direct-fire units a BCT may be down on its recent peak before the division won't split
+			ATTACK_AT_STRENGTH: 0.75,	// share of its combat units a BCT needs to go on the attack
+			DEFEND_AT_STRENGTH: 0.5,	// an attacking BCT down to this share defends our side of the map
 		};
 		this.lastNotReadyToSplitAt = 0;
 
@@ -671,9 +675,10 @@ class CommandCenter {
 	 * @param {worldState} state 
 	 * @param {number} brigadeID 
 	 * @param {GroundForceParameters} parameters
+	 * @param {(x: number, y: number) => boolean} isWithinLeash direct fire targets failing this are ignored
 	 * @returns {BrigadeTargets} Intent: (DroidObject | StructureObject)[]	
 	 */
-	#prioritiseBrigadeTargets(state, brigadeID, parameters) {
+	#prioritiseBrigadeTargets(state, brigadeID, parameters, isWithinLeash) {
 
 		const isReachable = state.mapData.isReachable;
 		const isWalkable = state.mapData.isWalkable;
@@ -772,6 +777,9 @@ class CommandCenter {
 			if (outsideOfRadius(obj, parameters.DIRECT_FIRE_COMMITMENT_RADIUS)) {
 				return null;		// the brigade has been pushed (or has wandered) off this fight
 			}
+			if (!isWithinLeash(obj.x, obj.y)) {
+				return null;
+			}
 			return obj;
 		};
 
@@ -823,6 +831,7 @@ class CommandCenter {
 		/** @param {TargetCandidate[]} candidates */
 		const addDirectFireTargetByProximity = (candidates) => {
 			candidates.forEach(c => {
+				if (!isWithinLeash(c.targetObj.x, c.targetObj.y)) return;
 				if (isCommittedTarget(c)) {		
 					FOUND_COMMITTED_TARGET_IN_RANGE = true;
 					directFireTargetsInRange.push(c);
@@ -1345,6 +1354,7 @@ class CommandCenter {
 
 	/**
 	 * Directs brigades to maneuver to and attack land targets, as well as directing aircraft to support land efforts.
+	 * A leashed brigade only attacks targets on our side of the map. With none left it holds its ground, or is recalled if it is beyond our side.
 	 * @param {worldState} state 
 	 */
 	runCombatOperations(state) {
@@ -1354,22 +1364,34 @@ class CommandCenter {
 			return;
 		}
 
+		const livingEnemyPlayerIDs = state.enumLivingPlayers().filter(isEnemy);
+		const isOnOurSide = (x, y) => intelligence.isOnOurSide(state, livingEnemyPlayerIDs, x, y);
+
 		this.BRIGADE_DESIGNATIONS.forEach(brigadeID => {
 
 			const brigadeLocation = state.brigades[brigadeID]['location'];
 
+			const IS_LEASHED = !this.attackingBCTs.includes(brigadeID);
+			const isWithinLeash = IS_LEASHED ? isOnOurSide : () => true;
+
 			// const CLOSEST_ENEMY_BASE = intelligence.findClosestEnemyBase(state, brigadeLocation.x, brigadeLocation.y); 			
 
-			const groundTargets = this.#prioritiseBrigadeTargets(state, brigadeID, this.GROUND_FORCE_PARAMETERS);
+			const groundTargets = this.#prioritiseBrigadeTargets(state, brigadeID, this.GROUND_FORCE_PARAMETERS, isWithinLeash);
 
 			this.toc.setBrigadeCASStrikeRequests(state, brigadeID, groundTargets['casTargets']);
 
 			this.toc.setBrigadeDirectFireTargets(state, brigadeID, groundTargets['directFireTargetRefs']);
 
-			if (this.#noTargetsAvailable(groundTargets)) {
-				const CLOSEST_TARGET = intelligence.findClosestTarget(state, brigadeLocation.x, brigadeLocation.y); 
+			const NO_TARGET_WITHIN_LEASH = IS_LEASHED && groundTargets['directFireTargets'].length === 0;
+			if (this.#noTargetsAvailable(groundTargets) || NO_TARGET_WITHIN_LEASH) {
+				const CLOSEST_TARGET = intelligence.findClosestTarget(state, brigadeLocation.x, brigadeLocation.y, isWithinLeash); 
 				if (CLOSEST_TARGET == undefined) {
-					moveBrigadeToLocation(state, brigadeID, brigadeLocation.x, brigadeLocation.y);
+					const BEYOND_LEASH = !isWithinLeash(brigadeLocation.x, brigadeLocation.y);
+					if (BEYOND_LEASH) {
+						moveBrigadeToLocation(state, brigadeID, baseLocation.x, baseLocation.y);
+					} else {
+						holdGroupsNearBrigade(state, [brigadeID], brigadeID);
+					}
 					return;
 				} 
 				moveBrigadeToLocation(state, brigadeID, CLOSEST_TARGET.x, CLOSEST_TARGET.y);
@@ -1381,7 +1403,7 @@ class CommandCenter {
 		});
 
 		// Manage reserves: temporary: Move reserves to pre-emptively reinforce BCT0
-		moveReservesToShadow(state, RESERVE_CATEGORY_GROUP_IDS, DIVISION.FIRST_BCT);
+		holdGroupsNearBrigade(state, RESERVE_CATEGORY_GROUP_IDS, DIVISION.FIRST_BCT);
 	}
 
 	/////////////////////////////////////////////////// G4: LOGISTICS ///////////////////////////////////////////////////
@@ -1648,11 +1670,29 @@ class CommandCenter {
 	}
 
 	/**
+	 * Returns the BCTs strong enough to attack: a BCT attacks from `ATTACK_AT_STRENGTH` until it is down to `DEFEND_AT_STRENGTH`.
+	 * @param {worldState} state
+	 * @returns {number[]}
+	 */
+	#findAttackingBCTs(state) {
+		const {ATTACK_AT_STRENGTH, DEFEND_AT_STRENGTH} = this.FORCE_STRUCTURE_PARAMETERS;
+		const {BRIGADE_COMPOSITION, TOTAL_UNITS_PER_BRIGADE} = this.PRODUCTION_RESUPPLY_PARAMETERS;
+		const MAX_COMBAT_UNITS = TOTAL_UNITS_PER_BRIGADE - BRIGADE_COMPOSITION['MAX_ADA'] - BRIGADE_COMPOSITION['MAX_SENSOR'] - BRIGADE_COMPOSITION['MAX_REPAIR'];
+
+		return this.BRIGADE_DESIGNATIONS.filter(id => {
+			const strength = this.#getBctCombatUnitCount(state, id) / MAX_COMBAT_UNITS;
+			const WAS_ATTACKING = this.attackingBCTs.includes(id);
+			return WAS_ATTACKING ? strength > DEFEND_AT_STRENGTH : strength >= ATTACK_AT_STRENGTH;
+		});
+	}
+
+	/**
 	 * This function:
 	 * - returns repaired units to active duty 
 	 * - splits the division into another BCT, or recombines depleted BCTs
 	 * - assigns reserve units to active brigade combat teams
 	 * - assigns damaged units for repair
+	 * - decides which brigades are strong enough to attack
 	 * @param {worldState} state 
 	 * @returns {void}
 	 */
@@ -1750,6 +1790,8 @@ class CommandCenter {
 		[...this.BRIGADE_DESIGNATIONS, DIVISION.BCT_RESERVE].forEach(brigadeID => {
 			this.toc.updateBrigadeSupplyStatus(state, brigadeID, this.PRODUCTION_RESUPPLY_PARAMETERS);
 		});
+
+		this.attackingBCTs = this.#findAttackingBCTs(state);
 
 		this.#resupplyMPPlatoons(state, this.MP_PARAMETERS);
 	}
