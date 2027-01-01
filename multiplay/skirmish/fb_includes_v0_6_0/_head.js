@@ -450,6 +450,7 @@
  * @property {boolean} SHOULD_PRODUCE_LAND_VEHICLES
  * 
  * @property {number} VEHICLE_REPAIR_THRESHOLD
+ * @property {number} DEFENDING_REPAIR_THRESHOLD
  * @property {number} CYBORG_REPAIR_THRESHOLD
  * @property {number} STRENGTH_DECAY_PER_SEC
  */

@@ -1036,9 +1036,10 @@ class TacticalOperationsCenter {
 	 * @param {worldState} state
 	 * @param {number} brigadeID
      * @param {ProductionParameters} parameters
+	 * @param {number} vehicleRepairThreshold
 	 * @returns {void}
 	 */
-    updateBrigadeSupplyStatus(state, brigadeID, parameters) {
+    updateBrigadeSupplyStatus(state, brigadeID, parameters, vehicleRepairThreshold) {
         
 		const brigadeComposition = state.brigades[brigadeID]["composition"];
 		const maxBrigadeComposition = parameters.BRIGADE_COMPOSITION;
@@ -1094,7 +1095,7 @@ class TacticalOperationsCenter {
 				return;
 			}
 			
-            if (needsRepair(unit, category, parameters.CYBORG_REPAIR_THRESHOLD, parameters.VEHICLE_REPAIR_THRESHOLD)) {
+            if (needsRepair(unit, category, parameters.CYBORG_REPAIR_THRESHOLD, vehicleRepairThreshold)) {
                 currBattalion["damagedUnitList"].push(unit);
             } else {
                 currBattalion["healthyUnitList"].push(unit);

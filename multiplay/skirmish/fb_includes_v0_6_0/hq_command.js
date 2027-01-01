@@ -233,6 +233,7 @@ class CommandCenter {
 			SHOULD_PRODUCE_LAND_VEHICLES: false,
 
 			VEHICLE_REPAIR_THRESHOLD: 30,
+			DEFENDING_REPAIR_THRESHOLD: 70,	// units on our side of the map can afford to leave early
 			CYBORG_REPAIR_THRESHOLD: 45,
 
 			STRENGTH_DECAY_PER_SEC: 0.5,	// how fast a brigade's recent peak of direct-fire units fades
@@ -1701,12 +1702,16 @@ class CommandCenter {
 		// Return repaired units back into the reserve force
 		this.#recoverRepairedUnits(state);		
 
-		// Update brigade supply status
-		this.BRIGADE_DESIGNATIONS.forEach(brigadeID => {
-			this.toc.updateBrigadeSupplyStatus(state, brigadeID, this.PRODUCTION_RESUPPLY_PARAMETERS);
-		});
-
 		const REPAIR_FACILITY_AVAILABLE = state.playerInfo[me]["repairFacilityFbObjects"].length > 0;		// this has the potential to be stale, but it is not critical that it is up-to-date
+		const {VEHICLE_REPAIR_THRESHOLD, DEFENDING_REPAIR_THRESHOLD, CYBORG_REPAIR_THRESHOLD} = this.PRODUCTION_RESUPPLY_PARAMETERS;
+
+		const updateSupplyStatus = brigadeID => {
+			const SHOULD_REPAIR_EARLY = REPAIR_FACILITY_AVAILABLE && !this.attackingBCTs.includes(brigadeID);
+			this.toc.updateBrigadeSupplyStatus(state, brigadeID, this.PRODUCTION_RESUPPLY_PARAMETERS, SHOULD_REPAIR_EARLY ? DEFENDING_REPAIR_THRESHOLD : VEHICLE_REPAIR_THRESHOLD);
+		};
+
+		// Update brigade supply status
+		this.BRIGADE_DESIGNATIONS.forEach(updateSupplyStatus);
 
 		// Get reserve force units
 		/** @type {Map<number, DroidObject[]>} */
@@ -1714,8 +1719,6 @@ class CommandCenter {
 		RESERVE_CATEGORY_GROUP_IDS.forEach(id => {reserveUnits.set(id, state.g.enumGroup(id))});
 
 		if (REPAIR_FACILITY_AVAILABLE) {
-			const RESERVE_REPAIR_THRESHOLD = 70;
-
 			// In case reserve units are damaged, send these back for repair (reserves should only be engaged in light combat). 
 			const unitsToBeRepaired = [];
 			for (const [category, unitList] of reserveUnits) {
@@ -1725,7 +1728,7 @@ class CommandCenter {
 
 				unitsToBeRepaired.length = 0;	// reset the list
 				unitList.forEach(droid => {
-					if (droid.health < RESERVE_REPAIR_THRESHOLD) {
+					if (droid.health < DEFENDING_REPAIR_THRESHOLD) {
 						unitsToBeRepaired.push(droid);
 					}
 				});
@@ -1733,7 +1736,7 @@ class CommandCenter {
 				this.toc.assignUnitsToBrigade(state, unitsToBeRepaired, category, DIVISION.RETURNING_FOR_REPAIR);
 			}
 
-			this.#sendDamagedMPsForRepair(state, this.PRODUCTION_RESUPPLY_PARAMETERS.CYBORG_REPAIR_THRESHOLD, RESERVE_REPAIR_THRESHOLD);
+			this.#sendDamagedMPsForRepair(state, CYBORG_REPAIR_THRESHOLD, DEFENDING_REPAIR_THRESHOLD);
 
 			// Units sent for repair have left their category group, but the lists read above still hold them.
 			// Re-read, so that resupply cannot hand a repair-bound unit straight back to a BCT.
@@ -1741,7 +1744,7 @@ class CommandCenter {
 		}
 
 		// Count the reserve only once its damaged units have been sent away, so that a split sees the units resupply can hand out
-		this.toc.updateBrigadeSupplyStatus(state, DIVISION.BCT_RESERVE, this.PRODUCTION_RESUPPLY_PARAMETERS);
+		updateSupplyStatus(DIVISION.BCT_RESERVE);
 
 		// Recombine: the units of a folded BCT rejoin the reserve once repaired
 		const foldedBCTs = this.#findBCTsToRecombine(state);
@@ -1754,7 +1757,7 @@ class CommandCenter {
 		if (SHOULD_SPLIT) {
 			const newBrigadeID = BRIGADE_IDS.find(id => !this.BRIGADE_DESIGNATIONS.includes(id));
 			this.BRIGADE_DESIGNATIONS.push(newBrigadeID);
-			this.toc.updateBrigadeSupplyStatus(state, newBrigadeID, this.PRODUCTION_RESUPPLY_PARAMETERS);
+			updateSupplyStatus(newBrigadeID);
 			this.lastNotReadyToSplitAt = gameTime;
 		}
 
@@ -1787,9 +1790,7 @@ class CommandCenter {
 		}
 
 		// Count after the hand-out (and after damaged units are sent away), so that production sees what each brigade now holds.
-		[...this.BRIGADE_DESIGNATIONS, DIVISION.BCT_RESERVE].forEach(brigadeID => {
-			this.toc.updateBrigadeSupplyStatus(state, brigadeID, this.PRODUCTION_RESUPPLY_PARAMETERS);
-		});
+		[...this.BRIGADE_DESIGNATIONS, DIVISION.BCT_RESERVE].forEach(updateSupplyStatus);
 
 		this.attackingBCTs = this.#findAttackingBCTs(state);
 
