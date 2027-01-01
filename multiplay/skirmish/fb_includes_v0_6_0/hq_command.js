@@ -223,6 +223,10 @@ class CommandCenter {
 		// Research parameters
 		this.DEFAULT_RESEARCH_PATH = rnd.researchOrders.getFocusedT2RocketResearchPath();
 		this.FOCUSED_COMBAT_RESEARCH_PATH = rnd.researchOrders.getFocusedT2RocketResearchPath();
+		this.TEAM_SUPPORT_RESEARCH_PATH = {			// lab 1 and lab 2 swap lists
+			...this.DEFAULT_RESEARCH_PATH,
+			researchPrioritiesByLab: [...this.DEFAULT_RESEARCH_PATH.researchPrioritiesByLab].reverse(),
+		};
 
 		/** @type {ResearchParameters} */
 		this.RESEARCH_PARAMETERS = {
@@ -544,7 +548,12 @@ class CommandCenter {
 			RESEARCH
 		*/
 		const FIGHTING_LAST_OPPONENT = LIVING_ENEMY_COUNT <= 1;
-		const path = FIGHTING_LAST_OPPONENT ? this.FOCUSED_COMBAT_RESEARCH_PATH : this.DEFAULT_RESEARCH_PATH;
+		const soloPath = FIGHTING_LAST_OPPONENT ? this.FOCUSED_COMBAT_RESEARCH_PATH : this.DEFAULT_RESEARCH_PATH;
+
+		// FishBots that share research split the tree: the lowest player number starts with lab 2's list
+		const teamFishBots = livingPlayers.filter(id => !isEnemy(id) && playerData[id].name.startsWith("FishBot"));
+		const IS_TEAM_SUPPORT_RESEARCHER = alliancesType === ALLIANCES_TEAMS && teamFishBots.length > 1 && me === Math.min(...teamFishBots);
+		const path = IS_TEAM_SUPPORT_RESEARCHER ? this.TEAM_SUPPORT_RESEARCH_PATH : soloPath;
 
 		if (this.RESEARCH_PARAMETERS.path !== path) {
 			// deb(`research weights changed to: ${FIGHTING_LAST_OPPONENT ? "focused combat" : "default"} (${LIVING_ENEMY_COUNT} enemies remaining)`);
