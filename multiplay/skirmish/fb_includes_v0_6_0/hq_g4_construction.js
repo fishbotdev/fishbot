@@ -330,11 +330,6 @@ class armyEngineering {
 					continue;
 				}
 			}
-			if (["Factory Module"].includes(STRUCTURE_NAME)) {
-				if (structCount >= parameters.DYNAMIC_FACTORY_CAP * MODULES_PER_FACTORY) {		// else the VTOL factory takes the 2nd factory's modules
-					continue;
-				}
-			}
 			if (["Research Facility", "Research Module"].includes(STRUCTURE_NAME)) {
 				if (structCount >= parameters.DYNAMIC_RESEARCH_LAB_CAP) {
 					continue;
@@ -355,7 +350,8 @@ class armyEngineering {
 
 				const factoryModuleCount = structureCounts.get(STRUCTURES["Factory Module"])['count'];
 
-				const MAXIMUM_FACTORY_MODULES_REACHED = (factoryModuleCount >= (factoryCount + vtolFactoryCount) * MODULES_PER_FACTORY);
+				const factoriesAllowed = Math.max(factoryCount, parameters.DYNAMIC_FACTORY_CAP);		// else the VTOL factory takes the 2nd factory's modules
+				const MAXIMUM_FACTORY_MODULES_REACHED = (factoryModuleCount >= Math.min(factoryCount + vtolFactoryCount, factoriesAllowed) * MODULES_PER_FACTORY);
 				if (MAXIMUM_FACTORY_MODULES_REACHED) {		
 					continue;
 				}
