@@ -31,13 +31,13 @@ class FishBotResearchOrders {
 
 		const LAB1_PRIORITIES = [
 			RESEARCHES["Tank Killer Rocket"].id,               
-			RESEARCHES["Gas Turbine Generator Mk3"].id,        
+			// RESEARCHES["Gas Turbine Generator Mk3"].id,        
 			RESEARCHES["Mortar Autoloader Mk3"].id,            
-			RESEARCHES["HEAT Rocket Warhead Mk3"].id,          
-			RESEARCHES["Thermal Imaging Rockets"].id,          
-			RESEARCHES["HEAP Mortar Shells Mk2"].id,           
-			RESEARCHES["HESH Rocket Warhead"].id,              
 			RESEARCHES["Tungsten-Tipped MG Bullets Mk3"].id,   
+			RESEARCHES["HEAT Rocket Warhead Mk3"].id,          
+			RESEARCHES["HEAP Mortar Shells Mk2"].id,           
+			RESEARCHES["Thermal Imaging Rockets"].id,          
+			RESEARCHES["HESH Rocket Warhead"].id,              
 			RESEARCHES["HEAP Mortar Shells Mk3"].id,           
 			RESEARCHES["HESH Rocket Warhead Mk2"].id,          
 			RESEARCHES["Vapor Turbine Generator"].id,          
