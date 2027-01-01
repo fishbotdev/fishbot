@@ -369,6 +369,8 @@
  * @property {number} BLOCKED_APPROACH_WEIGHT
  * @property {number} EFFECTIVE_FIRE_SUPPORT_RADIUS
  * @property {number} EFFECTIVE_ADA_RADIUS
+ * @property {number} PATROL_FRONTIER_SITES
+ * @property {number} PATROL_STOP_RADIUS
  */
 
 /**

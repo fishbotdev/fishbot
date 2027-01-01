@@ -70,6 +70,9 @@ class CommandCenter {
 		this.BRIGADE_DESIGNATIONS = [DIVISION.FIRST_BCT];	// the BCTs in the field; grows and shrinks as the division can man them
 		/** @type {number[]} */
 		this.attackingBCTs = [];					// the BCTs free to attack anywhere; the rest are leashed to our side of the map
+		/** @type {{x: number, y: number}[]} */
+		this.patrolRoute = [];						// the stops a leashed BCT with nothing to attack moves between
+		this.numPatrolStopsReached = new Map(BRIGADE_IDS.map(id => [id, 0]));
 		this.MP_PLATOON_DESIGNATIONS = [DIVISION.MP_FIRST_PLATOON, DIVISION.MP_SECOND_PLATOON, DIVISION.MP_THIRD_PLATOON, DIVISION.MP_FOURTH_PLATOON, DIVISION.MP_FIFTH_PLATOON];	// one guard post each
 
 		/** @type {ForceStructureParameters} */
@@ -119,6 +122,9 @@ class CommandCenter {
 
 			EFFECTIVE_FIRE_SUPPORT_RADIUS: 12,		// todo: this should be adaptive - when the brigade has a sensor, this is better, without, it is restricted by sight range of the front units
 			EFFECTIVE_ADA_RADIUS: 12,
+
+			PATROL_FRONTIER_SITES: 3,				// how many oil sites a patrol visits: those on our side closest to an enemy's
+			PATROL_STOP_RADIUS: 8,					// how close a patrol gets to a stop before heading for the next one
 		};
 
 		// Military police parameters
@@ -349,6 +355,7 @@ class CommandCenter {
 		}
 
 		this.closestOilDefenceSites = intelligence.findClosestOilDefenceSites(state, livingEnemyPlayerIDs);
+		this.patrolRoute = this.#planPatrolRoute(state, livingEnemyPlayerIDs, this.GROUND_FORCE_PARAMETERS.PATROL_FRONTIER_SITES);
 		const rankedSites = this.#rankOilSites(state);
 		this.rankedHardpointSites = rankedSites['defenceSites'];
 		this.rankedGuardSites = rankedSites['guardSites'];
@@ -1354,8 +1361,36 @@ class CommandCenter {
 	}
 
 	/**
+	 * Plans the patrol along the edge of our side: the oil sites nearest the edge, each followed by the repair centre closest to it.
+	 * @param {worldState} state
+	 * @param {number[]} livingEnemyPlayerIDs
+	 * @param {number} maxNumSites
+	 * @returns {{x: number, y: number}[]}
+	 */
+	#planPatrolRoute(state, livingEnemyPlayerIDs, maxNumSites) {
+		const repairCentres = state.playerInfo[me].repairFacilityFbObjects.filter(f => intelligence.isOnOurSide(state, livingEnemyPlayerIDs, f.x, f.y));
+		const stepsFromEdge = derrick => Math.min(...livingEnemyPlayerIDs.map(playerID => derrick.pathStepsFromStarts[playerID])) - derrick.pathStepsFromBase;
+
+		const frontier = [];
+		state.poi.oilSectors.forEach(sector => sector.defenceSites.forEach(site => {
+			if (this.closestOilDefenceSites.has(site.id)) {
+				frontier.push({'site': site, 'stepsFromEdge': stepsFromEdge(site.centre)});
+			}
+		}));
+		frontier.sort((p, q) => p.stepsFromEdge - q.stepsFromEdge);
+
+		const route = [];
+		frontier.slice(0, maxNumSites).forEach(({site}) => {
+			route.push(site);
+			repairCentres.sort((p, q) => distSq(p.x, site.x, p.y, site.y) - distSq(q.x, site.x, q.y, site.y));
+			if (repairCentres.length > 0) route.push(repairCentres[0]);
+		});
+		return route;
+	}
+
+	/**
 	 * Directs brigades to maneuver to and attack land targets, as well as directing aircraft to support land efforts.
-	 * A leashed brigade only attacks targets on our side of the map. With none left it holds its ground, or is recalled if it is beyond our side.
+	 * A leashed brigade only attacks targets on our side of the map. With none left it patrols the edge of our side.
 	 * @param {worldState} state 
 	 */
 	runCombatOperations(state) {
@@ -1387,12 +1422,18 @@ class CommandCenter {
 			if (this.#noTargetsAvailable(groundTargets) || NO_TARGET_WITHIN_LEASH) {
 				const CLOSEST_TARGET = intelligence.findClosestTarget(state, brigadeLocation.x, brigadeLocation.y, isWithinLeash); 
 				if (CLOSEST_TARGET == undefined) {
-					const BEYOND_LEASH = !isWithinLeash(brigadeLocation.x, brigadeLocation.y);
-					if (BEYOND_LEASH) {
-						moveBrigadeToLocation(state, brigadeID, baseLocation.x, baseLocation.y);
-					} else {
+					const SHOULD_PATROL = IS_LEASHED && this.patrolRoute.length > 0;
+					if (!SHOULD_PATROL) {
 						holdGroupsNearBrigade(state, [brigadeID], brigadeID);
+						return;
 					}
+
+					const numStopsReached = this.numPatrolStopsReached.get(brigadeID);
+					const stop = this.patrolRoute[numStopsReached % this.patrolRoute.length];
+					moveBrigadeToLocation(state, brigadeID, stop.x, stop.y);
+
+					const REACHED_STOP = distSq(brigadeLocation.x, stop.x, brigadeLocation.y, stop.y) <= this.GROUND_FORCE_PARAMETERS.PATROL_STOP_RADIUS ** 2;
+					if (REACHED_STOP) this.numPatrolStopsReached.set(brigadeID, numStopsReached + 1);
 					return;
 				} 
 				moveBrigadeToLocation(state, brigadeID, CLOSEST_TARGET.x, CLOSEST_TARGET.y);
