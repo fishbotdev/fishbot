@@ -46,7 +46,7 @@ class CommandCenter {
 		this.isOilDominant = false;					// reports whether or not FishBot has enough oil (for the time being)
 		this.SURPLUS_POWER_THRESHOLD = 320;			// net power (bank - queued) above which extra labs open; about one Tank Killer Mantis tank
 		this.LAB_RELEASE_INTERVAL_MS = 150000;		// surplus power opens at most one more lab per interval
-		this.MAX_RESEARCH_LABS = 3;
+		this.MAX_RESEARCH_LABS = 5;
 		this.numLabsReleased = 1;
 		this.labReleasedAt = 0;
 		this.pausedLabIDs = new Set();				// labs left idle because nothing on their list can start yet
