@@ -25,89 +25,75 @@ class FishBotResearchOrders {
 	 * @returns {ResearchPath} Research priorities and & blacklist for Rockets @ Tech Level 2 (T2).
 	 */
 	getFocusedT2RocketResearchPath() {
-		const FISHBOT_T2_ROCKET_LAB_1_PRIORITIES = [
-			RESEARCHES["Tank Killer Rocket"].id,
-			"R-Struc-Power",
-			RESEARCHES["HEAP Mortar Shells Mk2"].id,
-			RESEARCHES["HEAT Rocket Warhead Mk3"].id,
-			RESEARCHES["HEAP Mortar Shells Mk3"].id,
-			RESEARCHES["Thermal Imaging Rockets"].id,
-			// RESEARCHES["Super Tank-Killer Cyborg"].id,
-			"R-Wpn-Mortar-ROF",
-			RESEARCHES["Dense Composite Alloys Mk2"].id,
-			"R-Wpn-Rocket-Damage",
-			"R-Wpn-Rocket-Accuracy",
-			"R-Vehicle-Metals",
-			"R-Wpn-MG-Damage",
-			"R-Vehicle-Engine",
-		];
-
-		const FISHBOT_T2_ROCKET_LAB_2_PRIORITIES = [
-			RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
-			"R-Vehicle-Metals",
-			...FISHBOT_T2_ROCKET_LAB_1_PRIORITIES,
-		];
-
 		const FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST = [
-			"Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
+			"Flame", "Rail", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
 		];
 
-		const WEAPON_PRIORITIES = [
-			RESEARCHES["Tank Killer Rocket"].id,
-			RESEARCHES["Gas Turbine Generator Mk3"].id,
-			RESEARCHES["Mortar Autoloader Mk3"].id,
-			RESEARCHES["HEAT Rocket Warhead Mk3"].id,
-			RESEARCHES["Thermal Imaging Rockets"].id,
-			RESEARCHES["HEAP Mortar Shells Mk2"].id,
-			RESEARCHES["HESH Rocket Warhead"].id,
-			RESEARCHES["Tungsten-Tipped MG Bullets Mk3"].id,
-			RESEARCHES["HEAP Mortar Shells Mk3"].id,
-			RESEARCHES["HESH Rocket Warhead Mk2"].id,
-			RESEARCHES["Depleted Uranium MG Bullets"].id,
-			RESEARCHES["HESH Rocket Warhead Mk3"].id,
-			RESEARCHES["Depleted Uranium MG Bullets Mk2"].id,
-			RESEARCHES["Depleted Uranium MG Bullets Mk3"].id,
-		]
-		const ARMOUR_PRIORITIES = [
-			RESEARCHES["Dense Composite Alloys Mk2"].id,
-			RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
-			RESEARCHES["Dense Composite Alloys Mk3"].id,
-			RESEARCHES["Heavy Body - Tiger"].id,
-			RESEARCHES["Turbo-Charged Engine Mk2"].id,
-			RESEARCHES["Neural Synapse Research Brain"].id,
-			RESEARCHES["Vapor Turbine Generator"].id,
-			RESEARCHES["Sensor Upgrade Mk3"].id,
-			RESEARCHES["Superdense Composite Alloys"].id,
-			RESEARCHES["Superdense Composite Alloys Mk2"].id,
-		RESEARCHES["Neural Synapse Research Brain Mk2"].id,
-			RESEARCHES["Superdense Composite Alloys Mk3"].id,
-			RESEARCHES["Turbo-Charged Engine Mk3"].id,
-			RESEARCHES["Light Body - Retaliation"].id,
-			RESEARCHES["Medium Body - Retribution"].id,
-			RESEARCHES["Gas Turbine Engine"].id,
-			RESEARCHES["Heavy Body - Vengeance"].id,
-		]
+		const LAB1_PRIORITIES = [
+			RESEARCHES["Tank Killer Rocket"].id,               
+			RESEARCHES["Gas Turbine Generator Mk3"].id,        
+			RESEARCHES["Mortar Autoloader Mk3"].id,            
+			RESEARCHES["HEAT Rocket Warhead Mk3"].id,          
+			RESEARCHES["Thermal Imaging Rockets"].id,          
+			RESEARCHES["HEAP Mortar Shells Mk2"].id,           
+			RESEARCHES["HESH Rocket Warhead"].id,              
+			RESEARCHES["Tungsten-Tipped MG Bullets Mk3"].id,   
+			RESEARCHES["HEAP Mortar Shells Mk3"].id,           
+			RESEARCHES["HESH Rocket Warhead Mk2"].id,          
+			RESEARCHES["Vapor Turbine Generator"].id,          
+			RESEARCHES["Depleted Uranium MG Bullets"].id,      
+			RESEARCHES["HESH Rocket Warhead Mk3"].id,          
+			RESEARCHES["Depleted Uranium MG Bullets Mk2"].id,  
+			RESEARCHES["Depleted Uranium MG Bullets Mk3"].id,  
+		];
+		const LAB2_PRIORITIES = [
+			RESEARCHES["Dense Composite Alloys Mk2"].id,                          
+			RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,           
+			RESEARCHES["Dense Composite Alloys Mk3"].id,                          
+			RESEARCHES["Cannon Autoloader Mk3"].id,                               
+			RESEARCHES["Mortar Fast Loader"].id,                                  
+			RESEARCHES["Neural Synapse Research Brain"].id,                       
+			RESEARCHES["Neural Synapse Research Brain Mk2"].id,                   
+			RESEARCHES["Superdense Composite Alloys"].id,                         
+			RESEARCHES["Auto-Repair"].id,                                         
+			RESEARCHES["Superdense Composite Alloys Mk2"].id,                     
+    		RESEARCHES["Superdense Composite Alloys Mk3"].id,                     
+		];
 		const SUPPORT_PRIORITIES = [      
-			RESEARCHES["Twin Assault Gun"].id,
-			RESEARCHES["Whirlwind AA Turret"].id,
-			RESEARCHES["Auto-Repair"].id,
-			RESEARCHES["Thermal Armor Mk3"].id,
-			RESEARCHES["Advanced Engineering"].id,
-			RESEARCHES["Advanced Manufacturing"].id,
-			RESEARCHES["Advanced Repair Facility"].id,
-			RESEARCHES["High Intensity Thermal Armor"].id,
-			RESEARCHES["Self-Replicating Manufacturing"].id,
-			RESEARCHES["Vapor Turbine Generator Mk2"].id,
-			RESEARCHES["Vapor Turbine Generator Mk3"].id,
-			RESEARCHES["Hardened Base Structure Materials"].id,
-		]
+			RESEARCHES["Twin Assault Gun"].id,                    
+			RESEARCHES["Auto-Repair"].id,                         
+			RESEARCHES["Automated VTOL Rearming Mk2"].id,         
+			RESEARCHES["Whirlwind AA Turret"].id,                 
+			RESEARCHES["Whirlwind AA Site"].id,                   
+			RESEARCHES["Turbo-Charged Engine Mk2"].id,            
+			RESEARCHES["Turbo-Charged Engine Mk3"].id,            
+			RESEARCHES["Light Body - Retaliation"].id,            
+			RESEARCHES["Medium Body - Retribution"].id,           
+			RESEARCHES["Gas Turbine Engine"].id,                  
+			RESEARCHES["Heavy Body - Vengeance"].id,              
+			RESEARCHES["Sensor Upgrade Mk3"].id,                  
+			RESEARCHES["Automated VTOL Rearming Mk3"].id,         													
+			RESEARCHES["Hardened Base Structure Materials"].id,   													
+			RESEARCHES["Robotic VTOL Rearming"].id,               
+			RESEARCHES["Advanced Repair Facility"].id,            
+			RESEARCHES["Advanced Engineering"].id,                													
+			RESEARCHES["Supercrete Mk2"].id,                      
+			RESEARCHES["Gas Turbine Engine Mk2"].id,              
+			RESEARCHES["Supercrete Mk3"].id,                      
+			RESEARCHES["Plascrete"].id,                           
+			RESEARCHES["Advanced Base Structure Materials"].id,   
+			RESEARCHES["Gas Turbine Engine Mk3"].id,              
+			RESEARCHES["Robotic VTOL Rearming Mk2"].id,           
+			RESEARCHES["Robotic VTOL Rearming Mk3"].id,           
+			RESEARCHES["Advanced Manufacturing"].id,              
+			RESEARCHES["Self-Replicating Manufacturing"].id,      
+		];
 
 		return {
 			'researchPrioritiesByLab': [    
-        [...WEAPON_PRIORITIES, ...ARMOUR_PRIORITIES, ...SUPPORT_PRIORITIES],      
-    	[...ARMOUR_PRIORITIES, ...WEAPON_PRIORITIES, ...SUPPORT_PRIORITIES],
-
-],
+				[...LAB1_PRIORITIES, ...LAB2_PRIORITIES, ...SUPPORT_PRIORITIES],      
+				[...LAB2_PRIORITIES, ...LAB1_PRIORITIES, ...SUPPORT_PRIORITIES],
+			],
 			'researchBlacklist': FISHBOT_T2_ROCKET_RESEARCH_BLACKLIST,
 		};
 	}

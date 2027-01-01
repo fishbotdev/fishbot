@@ -49,6 +49,7 @@ WEAPON_PRIORITIES = [
     RESEARCHES["Tungsten-Tipped MG Bullets Mk3"].id,
     RESEARCHES["HEAP Mortar Shells Mk3"].id,
     RESEARCHES["HESH Rocket Warhead Mk2"].id,
+    RESEARCHES["Vapor Turbine Generator"].id,
     RESEARCHES["Depleted Uranium MG Bullets"].id,
     RESEARCHES["HESH Rocket Warhead Mk3"].id,
     RESEARCHES["Depleted Uranium MG Bullets Mk2"].id,
@@ -58,45 +59,58 @@ ARMOUR_PRIORITIES = [
     RESEARCHES["Dense Composite Alloys Mk2"].id,
     RESEARCHES["Dedicated Synaptic Link Data Analysis Mk3"].id,
     RESEARCHES["Dense Composite Alloys Mk3"].id,
-    RESEARCHES["Heavy Body - Tiger"].id,
-    RESEARCHES["Turbo-Charged Engine Mk2"].id,
+    RESEARCHES["Cannon Autoloader Mk3"].id,
+    RESEARCHES["Mortar Fast Loader"].id,
     RESEARCHES["Neural Synapse Research Brain"].id,
-    RESEARCHES["Vapor Turbine Generator"].id,
-    RESEARCHES["Sensor Upgrade Mk3"].id,
+    RESEARCHES["Neural Synapse Research Brain Mk2"].id,
     RESEARCHES["Superdense Composite Alloys"].id,
+    RESEARCHES["Auto-Repair"].id,
     RESEARCHES["Superdense Composite Alloys Mk2"].id,
-RESEARCHES["Neural Synapse Research Brain Mk2"].id,
     RESEARCHES["Superdense Composite Alloys Mk3"].id,
+]
+SUPPORT_PRIORITIES = [      # most helpful per minute of research first, for a bot with power to spare
+    RESEARCHES["Twin Assault Gun"].id,
+    RESEARCHES["Auto-Repair"].id,
+    RESEARCHES["Automated VTOL Rearming Mk2"].id,
+    RESEARCHES["Whirlwind AA Turret"].id,
+    RESEARCHES["Whirlwind AA Site"].id,
+    RESEARCHES["Turbo-Charged Engine Mk2"].id,
     RESEARCHES["Turbo-Charged Engine Mk3"].id,
     RESEARCHES["Light Body - Retaliation"].id,
     RESEARCHES["Medium Body - Retribution"].id,
     RESEARCHES["Gas Turbine Engine"].id,
     RESEARCHES["Heavy Body - Vengeance"].id,
-]
-SUPPORT_PRIORITIES = [      # most helpful per minute of research first, for a bot with power to spare
-    RESEARCHES["Twin Assault Gun"].id,
-    RESEARCHES["Whirlwind AA Turret"].id,
-    RESEARCHES["Auto-Repair"].id,
-    RESEARCHES["Thermal Armor Mk3"].id,
-    RESEARCHES["Advanced Engineering"].id,
-    RESEARCHES["Advanced Manufacturing"].id,
-    RESEARCHES["Advanced Repair Facility"].id,
-    RESEARCHES["High Intensity Thermal Armor"].id,
-    RESEARCHES["Self-Replicating Manufacturing"].id,
-    RESEARCHES["Vapor Turbine Generator Mk2"].id,
-    RESEARCHES["Vapor Turbine Generator Mk3"].id,
+    RESEARCHES["Sensor Upgrade Mk3"].id,
+    RESEARCHES["Automated VTOL Rearming Mk3"].id,
+
     RESEARCHES["Hardened Base Structure Materials"].id,
+
+    RESEARCHES["Robotic VTOL Rearming"].id,
+    RESEARCHES["Advanced Repair Facility"].id,
+    RESEARCHES["Advanced Engineering"].id,
+
+    RESEARCHES["Supercrete Mk2"].id,
+    RESEARCHES["Gas Turbine Engine Mk2"].id,
+    RESEARCHES["Supercrete Mk3"].id,
+    RESEARCHES["Plascrete"].id,
+    RESEARCHES["Advanced Base Structure Materials"].id,
+    RESEARCHES["Gas Turbine Engine Mk3"].id,
+    RESEARCHES["Robotic VTOL Rearming Mk2"].id,
+    RESEARCHES["Robotic VTOL Rearming Mk3"].id,
+    RESEARCHES["Advanced Manufacturing"].id,
+    RESEARCHES["Self-Replicating Manufacturing"].id,
+    
 ]
 RESEARCH_PRIORITIES_BY_LAB = [
     [*WEAPON_PRIORITIES, *ARMOUR_PRIORITIES, *SUPPORT_PRIORITIES],      # lab 1, and labs 3+ as they have no list of their own
     [*ARMOUR_PRIORITIES, *WEAPON_PRIORITIES, *SUPPORT_PRIORITIES],
 ]
 RESEARCH_BLACKLIST = [      # only hides topics in the timeline and the optimiser, as FishBot researches nothing off its lists
-    "Flame", "Cannon", "Rail", "R-Defense", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
+    "Flame", "Rail", "R-Sys-VTOLStrike-Turret", "R-Wpn-PlasmaCannon",
 ]
 
 GAME_MINUTES = 45
-MAX_LABS = 3
+MAX_LABS = 2
 LAB_START_MINUTES = [4.9, 11.7, 12.4, 14.2, 17.1][:MAX_LABS]      # medians of 6 Little Egypt games
 
 """
