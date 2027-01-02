@@ -120,8 +120,7 @@ class CommandCenter {
 		/** @type {MPParameters} */
 		this.MP_PARAMETERS = {
 			MP_RESERVE_SIZE: 6,
-			MIN_MP_RESERVE: 1,						// the base guards closest to base hold it like a guard post; only the others chase enemies or leave for a platoon
-			REMOTE_POST_SECTORS: 3,					// high priority guard sectors
+			MIN_MP_RESERVE: 1,						// minimum unassigned MPs (guard the base)
 
 			BASE_GUARD_RANGES: BASE_GUARD_RANGES,
 			MP_POST_RANGES: MP_POST_RANGES,
@@ -1079,7 +1078,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns whether an oil at `position` can be left to the base guards: they can walk to it without passing their leash, which would turn them back.
+	 * Returns whether an oil at `position` is within walking distance for the base guards. Accounts for terrain.
 	 * @param {worldState} state
 	 * @param {{x: number, y: number}} position
 	 * @returns {boolean}
@@ -1088,26 +1087,27 @@ class CommandCenter {
 		const base = state.mpPlatoons[DIVISION.MP_RESERVE].location;
 		const {targetRadius, leashRadius} = this.MP_PARAMETERS.BASE_GUARD_RANGES;
 		const pathSteps = this.baseGuardPathSteps?.[position.y * mapWidth + position.x] ?? Infinity;
-		return distSq(position.x, base.x, position.y, base.y) <= targetRadius ** 2 && pathSteps <= leashRadius;
+		return pathSteps <= leashRadius && distSq(position.x, base.x, position.y, base.y) <= targetRadius ** 2;
 	}
 
 	/**
 	 * Ranks the oil sites worth defending, best first: `hardpointSites` for construction & `guardSites` for MPs.
 	 * @param {worldState} state
-	 * @returns {{defenceSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[]}}
+	 * @returns {{defenceSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[], raidSites: {site: DefenceSiteObject}[]}}
 	 */
 	#rankOilSites(state) {
 		const SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
 		const controlStability = state.fields.controlStability;
 		const MAX_CONTROL = 5;
-		const CONTESTED_OIL_WEIGHT = 2;		// contested oil is fortified ahead of quiet oil unless that is less than half as far
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
-
-		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
-		const remoteSite = this.#pickRemoteGuardSite(state, this.MP_PARAMETERS.REMOTE_POST_SECTORS);
+		const CONTESTED_OIL_WEIGHT = 2;		// increases priority of 'contested' oil by N=2x compared to a nearby safe derrick
+		
+		// Picks the furthest oil site on 'our side' with the most oils; this is the priority for early capture
+		const remoteSite = this.#pickRemoteGuardSite(state);
 
 		const defenceSites = [];
 		const guardSites = [];
+		const raidSites = [];
 
 		state.poi.oilSectors.forEach(sector => {
 			const sites = sector.defenceSites;
@@ -1145,24 +1145,25 @@ class CommandCenter {
 				const IS_LEFT_FOR_RAIDERS = HAS_ENEMY_DERRICK_NEARBY && !IS_HELD_BY_ME && !IS_REMOTE_SITE;
 				if (!IS_LEFT_FOR_RAIDERS) {
 					guardSites.push(candidate);
+				} else {
+					raidSites.push(candidate);
 				}
 			}
 		});
 
 		defenceSites.sort((p, q) => p.weightedTravel - q.weightedTravel || p.travelPerOil - q.travelPerOil);
 		guardSites.sort((p, q) => p.guardPriority - q.guardPriority || p.travelPerOil - q.travelPerOil);
+		raidSites.sort((p, q) => p.guardPriority - q.guardPriority || p.travelPerOil - q.travelPerOil);
 
-		return {'defenceSites': defenceSites, 'guardSites': guardSites};
+		return {'defenceSites': defenceSites, 'guardSites': guardSites, 'raidSites': raidSites};
 	}
 
 	/**
-	 * Picks the remote guard post: of the furthest oil sectors on our side beyond the base guards' reach, the one with the most oil
-	 * (the further on a tie), at its defence site covering the most derricks.
+	 * Picks a 'far' oil site on 'our side' with the most oils; this is a priority for early capture.
 	 * @param {worldState} state
-	 * @param {number} sectorsConsidered how many of the furthest sectors on our side to choose from
 	 * @returns {DefenceSiteObject | undefined}
 	 */
-	#pickRemoteGuardSite(state, sectorsConsidered) {
+	#pickRemoteGuardSite(state) {
 		const candidates = [];
 		state.poi.oilSectors.forEach(sector => {
 			const biggestSite = sector.defenceSites[0];
@@ -1173,7 +1174,7 @@ class CommandCenter {
 		});
 
 		candidates.sort((p, q) => q.site.centre.pathStepsFromBase - p.site.centre.pathStepsFromBase);
-		const furthest = candidates.slice(0, sectorsConsidered);
+		const furthest = candidates.slice(0, 3);
 		return furthest.sort((p, q) => q.numOils - p.numOils)[0]?.site;
 	}
 
