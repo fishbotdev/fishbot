@@ -531,10 +531,10 @@ class worldStateBuilder {
 
         const links = new Map(derricks.map(d => [d, new Map()]));
         derricks.forEach((a, i) => {
-            const stepsFromA = getPathStepsToDerricks(mapData, a.x, a.y, LINK_PATH_MAX);
+            const stepsFromA = getPathSteps(mapData, a.x, a.y, LINK_PATH_MAX);
             derricks.slice(i + 1).forEach(b => {
-                const length = stepsFromA.get(b.y * mapWidth + b.x);
-                if (length !== undefined && length <= LINK_DETOUR_RATIO * (Math.abs(a.x - b.x) + Math.abs(a.y - b.y))) {
+                const length = stepsFromA[b.y * mapWidth + b.x];
+                if (length <= LINK_DETOUR_RATIO * (Math.abs(a.x - b.x) + Math.abs(a.y - b.y))) {
                     links.get(a)?.set(b, length);
                     links.get(b)?.set(a, length);
                 }
@@ -1190,15 +1190,15 @@ class worldStateBuilder {
 
         state.poi.derricks = this.#initialiseDerrickLocs(state);   
         const [startX, startY] = getTruckStartingLocation();
-        const stepsFromBase = getPathStepsToDerricks(state.mapData, startX, startY, Infinity);
-        const stepsFromStarts = startPositions.map(start => getPathStepsToDerricks(state.mapData, start.x, start.y, Infinity));
+        const stepsFromBase = getPathSteps(state.mapData, startX, startY, Infinity);
+        const stepsFromStarts = startPositions.map(start => getPathSteps(state.mapData, start.x, start.y, Infinity));
         state.poi.derricks.forEach(d => {
             // Write the same reference to the grid.
             state.grid.grid[d.gx][d.gy].derricks.push(d);
 
             const tileIndex = d.y * mapWidth + d.x;
-            d.pathStepsFromBase = stepsFromBase.get(tileIndex) ?? Infinity;
-            d.pathStepsFromStarts = stepsFromStarts.map(steps => steps.get(tileIndex) ?? Infinity);
+            d.pathStepsFromBase = stepsFromBase[tileIndex];
+            d.pathStepsFromStarts = stepsFromStarts.map(steps => steps[tileIndex]);
         });
 
         const derrickLinks = this.#linkDerricksByPath(state);

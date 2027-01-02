@@ -428,24 +428,23 @@ function getWalkableTiles(isBaseNonReachableTile) {
 }
 
 /**
- * BFS from specified (x, y) to every derrick position within `maxSteps`.
+ * BFS from specified (x, y) to every walkable tile and derrick position within `maxSteps`. Steps count up / down / left / right moves.
  * @param {MapData} mapData
  * @param {number} x
  * @param {number} y
  * @param {number} maxSteps
- * @returns {Map<number, number>} derrick tile index (`y * mapWidth + x`) -> steps
+ * @returns {Float32Array} steps keyed by tile index (`y * mapWidth + x`); Infinity if out of reach
  */
-function getPathStepsToDerricks(mapData, x, y, maxSteps) {
+function getPathSteps(mapData, x, y, maxSteps) {
 	const isWalkable = mapData.isWalkable;
 	const isDerrickPosition = mapData.isDerrickPosition;
 	const DX = [-1, 1, 0, 0], DY = [0, 0, -1, 1];
-	const UNVISITED = -1;
+	const UNVISITED = Infinity;
 
 	// Tiles are held by index in flat arrays: a Map plus an [x, y] pair per tile is 7x slower, about 1 s at start-up on the biggest maps.
 	const startIdx = y * mapWidth + x;
-	const steps = new Int32Array(mapWidth * mapHeight).fill(UNVISITED);
+	const steps = new Float32Array(mapWidth * mapHeight).fill(UNVISITED);
 	steps[startIdx] = 0;
-	const derrickSteps = new Map();
 	const queue = [startIdx];
 
 	for (let head = 0; head < queue.length; head++) {
@@ -463,8 +462,7 @@ function getPathStepsToDerricks(mapData, x, y, maxSteps) {
 
 			steps[idx] = s + 1;
 			queue.push(idx);
-			if (isDerrickPosition[nx][ny]) derrickSteps.set(idx, s + 1);
 		}
 	}
-	return derrickSteps;
+	return steps;
 }

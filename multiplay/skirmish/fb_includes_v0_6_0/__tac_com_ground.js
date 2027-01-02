@@ -166,36 +166,37 @@ function moveReservesToShadow(state, reserveGroupIDs, anchorBrigadeID) {
 /**
  * TAC SOP: GUARD A LOCATION
  *
- * The guards attack the given target, or else wait at (x, y). A guard beyond the leash is recalled every tick,
- * whatever it is doing, so a guard already on its way elsewhere is turned round.
+ * Attack the given target, else wait at (idleX, idleY).
  * @param {DroidObject[]} guards
  * @param {number} x
  * @param {number} y
  * @param {DroidObject | StructureObject | FeatureObject | null} target
  * @param {number} leashRadius in tiles from (x, y)
- * @param {number} idleRadius in tiles from (x, y)
+ * @param {number} idleX
+ * @param {number} idleY
+ * @param {number} idleRadius in tiles from (idleX, idleY)
  */
-function guardLocation(guards, x, y, target, leashRadius, idleRadius) {
-	guards.forEach(guard => {
-		const BEYOND_LEASH = distSq(guard.x, x, guard.y, y) > leashRadius ** 2;
+function guardLocation(guards, x, y, target, leashRadius, idleX, idleY, idleRadius) {
+	for (let i=0; i<guards.length; i++) {
+		const guard = guards[i];
+		const AWAY_FROM_POST = distSq(guard.x, idleX, guard.y, idleY) > idleRadius ** 2;
+		const BEYOND_LEASH = AWAY_FROM_POST && distSq(guard.x, x, guard.y, y) > leashRadius ** 2;		// the post itself may be beyond the leash
 		if (BEYOND_LEASH) {
-			orderDroidLoc(guard, DORDER_MOVE, x, y);
-			return;
+			orderDroidLoc(guard, DORDER_MOVE, idleX, idleY);
+			continue;
 		}
 		if (guard.order === DORDER_ATTACK) {
-			return;
+			continue;
 		}
 		if (target != null) {
-			// temporary: flags enemies raiding, or building near, the guarded location
 			// deb(`guard ${guard.id} at (${x}, ${y}) attacking ${target.name} (player ${target.player}) at (${target.x}, ${target.y})`);
 			attackTarget(guard, target);
-			return;
+			continue;
 		}
-		const AWAY_FROM_POST = distSq(guard.x, x, guard.y, y) > idleRadius ** 2;
 		if (AWAY_FROM_POST && guard.order !== DORDER_MOVE) {
-			orderDroidLoc(guard, DORDER_MOVE, x, y);
+			orderDroidLoc(guard, DORDER_MOVE, idleX, idleY);
 		}
-	});
+	}
 }
 
 const COHESION_RADII = {

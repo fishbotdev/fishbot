@@ -118,8 +118,7 @@ class CommandCenter {
 		/** @type {MPParameters} */
 		this.MP_PARAMETERS = {
 			MP_RESERVE_SIZE: 6,
-			MIN_MP_RESERVE: 1,						// platoons only take MPs beyond this many from the reserve, so the base keeps a guard
-			REMOTE_POST_SECTORS: 3,					// high priority guard sectors
+			MIN_MP_RESERVE: 1,						// minimum unassigned MPs (guard the base)
 
 			BASE_GUARD_RANGES: BASE_GUARD_RANGES,
 			MP_POST_RANGES: MP_POST_RANGES,
@@ -544,7 +543,6 @@ class CommandCenter {
 
 				// Update location(s) & target(s) of the military police
 				const {BASE_GUARD_RANGES, MP_POST_RANGES} = this.MP_PARAMETERS;
-				this.toc.setMPPlatoonLocation(state, DIVISION.MP_RESERVE, groundForces.getMPStagingArea(state));
 				[...this.MP_PLATOON_DESIGNATIONS, DIVISION.MP_RESERVE].forEach(platoonID => {
 					const platoon = state.mpPlatoons[platoonID];
 					if (platoon.post == null && platoonID !== DIVISION.MP_RESERVE) return;
@@ -1070,23 +1068,33 @@ class CommandCenter {
 	}
 
 	/**
-	 * Ranks the oil sites worth defending, best first: `hardpointSites` for construction & `guardSites` for MPs.
+	 * Returns whether `derrick` is within walking distance of `baseLocation` for the base guards. Accounts for terrain.
+	 * @param {DerrickObject} derrick
+	 * @returns {boolean}
+	 */
+	#isWithinBaseGuardReach(derrick) {
+		const {targetRadius, leashRadius} = this.MP_PARAMETERS.BASE_GUARD_RANGES;
+		return derrick.pathStepsFromStarts[me] <= leashRadius && distSq(derrick.x, baseLocation.x, derrick.y, baseLocation.y) <= targetRadius ** 2;
+	}
+
+	/**
+	 * Prioritises the oil sites worth defending.
 	 * @param {worldState} state
-	 * @returns {{defenceSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[]}}
+	 * @returns {{defenceSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[], raidSites: {site: DefenceSiteObject}[]}}
 	 */
 	#rankOilSites(state) {
-		const {BASE_GUARD_RANGES, REMOTE_POST_SECTORS} = this.MP_PARAMETERS;
 		const SITE_RADIUS = this.CONSTRUCTION_PARAMETERS.BUILD_SITE_DANGER_RADIUS;
 		const controlStability = state.fields.controlStability;
 		const MAX_CONTROL = 5;
-		const CONTESTED_OIL_WEIGHT = 2;		// contested oil is fortified ahead of quiet oil unless that is less than half as far
 		const BUILT_DEFENCES = OBJ_FLAGS.DEFENSIVE_STRUCTURE | OBJ_FLAGS.IS_BUILT;
-
-		// A guard reaches the richest remote oil on our side before the enemy's trucks, so it is posted first whoever holds it
-		const remoteSite = this.#pickRemoteGuardSite(state, BASE_GUARD_RANGES.targetRadius, REMOTE_POST_SECTORS);
+		const CONTESTED_OIL_WEIGHT = 2;		// increases priority of 'contested' oil by N=2x compared to a nearby safe derrick
+		
+		// Picks the furthest oil site on 'our side' with the most oils; this is the priority for early capture
+		const remoteSite = this.#pickRemoteGuardSite(state);
 
 		const defenceSites = [];
 		const guardSites = [];
+		const raidSites = [];
 
 		state.poi.oilSectors.forEach(sector => {
 			const sites = sector.defenceSites;
@@ -1094,8 +1102,7 @@ class CommandCenter {
 			for (let i=0; i<sites.length; i++) {
 				const site = sites[i];
 
-				const IS_GUARDED_BY_BASE_GUARDS = distSq(site.x, baseLocation.x, site.y, baseLocation.y) <= BASE_GUARD_RANGES.targetRadius ** 2;
-				if (IS_GUARDED_BY_BASE_GUARDS) continue;
+				if (this.#isWithinBaseGuardReach(site.centre)) continue;
 
 				const gx = Math.floor(site.x / state.grid.cellSize);
 				const gy = Math.floor(site.y / state.grid.cellSize);
@@ -1125,37 +1132,36 @@ class CommandCenter {
 				const IS_LEFT_FOR_RAIDERS = HAS_ENEMY_DERRICK_NEARBY && !IS_HELD_BY_ME && !IS_REMOTE_SITE;
 				if (!IS_LEFT_FOR_RAIDERS) {
 					guardSites.push(candidate);
+				} else {
+					raidSites.push(candidate);
 				}
 			}
 		});
 
 		defenceSites.sort((p, q) => p.weightedTravel - q.weightedTravel || p.travelPerOil - q.travelPerOil);
 		guardSites.sort((p, q) => p.guardPriority - q.guardPriority || p.travelPerOil - q.travelPerOil);
+		raidSites.sort((p, q) => p.guardPriority - q.guardPriority || p.travelPerOil - q.travelPerOil);
 
-		return {'defenceSites': defenceSites, 'guardSites': guardSites};
+		return {'defenceSites': defenceSites, 'guardSites': guardSites, 'raidSites': raidSites};
 	}
 
 	/**
-	 * Picks the remote guard post: of the furthest oil sectors on our side beyond the base guards' reach, the one with the most oil
-	 * (the further on a tie), at its defence site covering the most derricks.
+	 * Picks the highest-value oil-site on 'our side' with the most oils; this is a priority for early capture.
 	 * @param {worldState} state
-	 * @param {number} baseGuardRadius sectors this close to base are left to the base guards
-	 * @param {number} sectorsConsidered how many of the furthest sectors on our side to choose from
 	 * @returns {DefenceSiteObject | undefined}
 	 */
-	#pickRemoteGuardSite(state, baseGuardRadius, sectorsConsidered) {
+	#pickRemoteGuardSite(state) {
 		const candidates = [];
 		state.poi.oilSectors.forEach(sector => {
 			const biggestSite = sector.defenceSites[0];
 
-			const IS_GUARDED_BY_BASE_GUARDS = distSq(biggestSite.x, baseLocation.x, biggestSite.y, baseLocation.y) <= baseGuardRadius ** 2;
-			if (IS_GUARDED_BY_BASE_GUARDS || !this.closestOilDefenceSites.has(biggestSite.id)) return;
+			if (this.#isWithinBaseGuardReach(biggestSite.centre) || !this.closestOilDefenceSites.has(biggestSite.id)) return;
 
 			candidates.push({'site': biggestSite, 'numOils': sector.numOils});
 		});
 
 		candidates.sort((p, q) => q.site.centre.pathStepsFromBase - p.site.centre.pathStepsFromBase);
-		const furthest = candidates.slice(0, sectorsConsidered);
+		const furthest = candidates.slice(0, 3);
 		return furthest.sort((p, q) => q.numOils - p.numOils)[0]?.site;
 	}
 
@@ -1199,7 +1205,7 @@ class CommandCenter {
 			if (state.g.groupSize(platoonID) === 0) unmannedPlatoons.push({'platoonID': platoonID, 'post': currentPost});
 		});
 
-		const reserve = state.g.enumGroup(DIVISION.MP_RESERVE);
+		const reserve = state.g.enumGroup(DIVISION.MP_RESERVE).slice(parameters.MIN_MP_RESERVE);
 		unmannedPlatoons.forEach(({platoonID, post}) => {
 			reserve.sort((p, q) => distSq(p.x, post.x, p.y, post.y) - distSq(q.x, post.x, q.y, post.y));
 			this.toc.assignUnitsToBrigade(state, reserve.splice(0, 1), DIVISION.MP_RESERVE, platoonID);
@@ -1255,6 +1261,7 @@ class CommandCenter {
 	 */
 	runMPOperations(state) {
 		const parameters = this.MP_PARAMETERS;
+		const stagingArea = groundForces.getMPStagingArea(state);
 
 		const POSTS_ARE_STALE = state.grid.lastUpdatedAt !== this.mpPostsUpdatedAt;
 		if (POSTS_ARE_STALE) {
@@ -1273,8 +1280,15 @@ class CommandCenter {
 			const ranges = platoonID === DIVISION.MP_RESERVE ? parameters.BASE_GUARD_RANGES : parameters.MP_POST_RANGES;
 			const mpTargets = this.#prioritiseMPTargets(state, platoonID, ranges, parameters);
 			this.toc.setMPPlatoonCASStrikeRequests(state, platoonID, mpTargets['casTargets']);
-			guardLocation(units, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, ranges.idleRadius);
+			const guards = platoonID === DIVISION.MP_RESERVE ? units.slice(parameters.MIN_MP_RESERVE) : units;
+			const idleLocation = platoonID === DIVISION.MP_RESERVE ? stagingArea : platoon.location;
+			guardLocation(guards, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, idleLocation.x, idleLocation.y, ranges.idleRadius);
 		});
+
+		const homeGuards = state.g.enumGroup(DIVISION.MP_RESERVE).slice(0, parameters.MIN_MP_RESERVE);
+		const {leashRadius, idleRadius} = parameters.MP_POST_RANGES;
+		const {directFireTarget} = this.#prioritiseMPTargets(state, DIVISION.MP_RESERVE, parameters.MP_POST_RANGES, parameters);
+		guardLocation(homeGuards, baseLocation.x, baseLocation.y, directFireTarget, leashRadius, stagingArea.x, stagingArea.y, idleRadius);
 	}
 
 	/**
