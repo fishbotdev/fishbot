@@ -66,8 +66,6 @@ class CommandCenter {
 		/** @type {DefenceSiteObject[]} */
 		this.mpPosts = [];							// the guard posts in priority order, one per MP platoon
 		this.mpPostsUpdatedAt = -1;
-		/** @type {Float32Array | null} */
-		this.baseGuardPathSteps = null;				// path steps from the base guards' location to every tile within their leash
 
 		const DEFAULT_FISHBOT_BRIGADE_COMPOSITION = {
 			'MAX_HEAVY_CAVALRY': 6,
@@ -309,14 +307,6 @@ class CommandCenter {
 			// const derrickCount = `${MY_DERRICK_COUNT} out of ${TOTAL_DERRICKS} (${Math.ceil(MY_DERRICK_COUNT / TOTAL_DERRICKS * 100)}%)`;
 			// deb(`oil dominance changed to: ${oilDominance} (${derrickCount})`);
 			this.isOilDominant = oilDominance;
-		}
-
-		const oldGuardedBase = state.mpPlatoons[DIVISION.MP_RESERVE].location;
-		const guardedBase = groundForces.getMPStagingArea(state);
-		const GUARDED_BASE_HAS_MOVED = guardedBase.x !== oldGuardedBase.x || guardedBase.y !== oldGuardedBase.y;
-		if (this.baseGuardPathSteps == null || GUARDED_BASE_HAS_MOVED) {
-			this.toc.setMPPlatoonLocation(state, DIVISION.MP_RESERVE, guardedBase);
-			this.baseGuardPathSteps = getPathSteps(state.mapData, guardedBase.x, guardedBase.y, this.MP_PARAMETERS.BASE_GUARD_RANGES.leashRadius);
 		}
 
 		this.closestOilDefenceSites = intelligence.findClosestOilDefenceSites(state, livingEnemyPlayerIDs);
@@ -1078,16 +1068,13 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns whether an oil at `position` is within walking distance for the base guards. Accounts for terrain.
-	 * @param {worldState} state
-	 * @param {{x: number, y: number}} position
+	 * Returns whether `derrick` is within walking distance of `baseLocation` for the base guards. Accounts for terrain.
+	 * @param {DerrickObject} derrick
 	 * @returns {boolean}
 	 */
-	#isWithinBaseGuardReach(state, position) {
-		const base = state.mpPlatoons[DIVISION.MP_RESERVE].location;
+	#isWithinBaseGuardReach(derrick) {
 		const {targetRadius, leashRadius} = this.MP_PARAMETERS.BASE_GUARD_RANGES;
-		const pathSteps = this.baseGuardPathSteps?.[position.y * mapWidth + position.x] ?? Infinity;
-		return pathSteps <= leashRadius && distSq(position.x, base.x, position.y, base.y) <= targetRadius ** 2;
+		return derrick.pathStepsFromStarts[me] <= leashRadius && distSq(derrick.x, baseLocation.x, derrick.y, baseLocation.y) <= targetRadius ** 2;
 	}
 
 	/**
@@ -1115,7 +1102,7 @@ class CommandCenter {
 			for (let i=0; i<sites.length; i++) {
 				const site = sites[i];
 
-				if (this.#isWithinBaseGuardReach(state, site.centre)) continue;
+				if (this.#isWithinBaseGuardReach(site.centre)) continue;
 
 				const gx = Math.floor(site.x / state.grid.cellSize);
 				const gy = Math.floor(site.y / state.grid.cellSize);
@@ -1168,7 +1155,7 @@ class CommandCenter {
 		state.poi.oilSectors.forEach(sector => {
 			const biggestSite = sector.defenceSites[0];
 
-			if (this.#isWithinBaseGuardReach(state, biggestSite.centre) || !this.closestOilDefenceSites.has(biggestSite.id)) return;
+			if (this.#isWithinBaseGuardReach(biggestSite.centre) || !this.closestOilDefenceSites.has(biggestSite.id)) return;
 
 			candidates.push({'site': biggestSite, 'numOils': sector.numOils});
 		});
@@ -1198,13 +1185,13 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns the MPs in the reserve, the closest to the base first.
+	 * Returns the MPs in the reserve, the closest to their staging area first.
 	 * @param {worldState} state
 	 * @returns {DroidObject[]}
 	 */
 	#enumBaseGuards(state) {
-		const base = state.mpPlatoons[DIVISION.MP_RESERVE].location;
-		return state.g.enumGroup(DIVISION.MP_RESERVE).sort((p, q) => distSq(p.x, base.x, p.y, base.y) - distSq(q.x, base.x, q.y, base.y));
+		const stagingArea = groundForces.getMPStagingArea(state);
+		return state.g.enumGroup(DIVISION.MP_RESERVE).sort((p, q) => distSq(p.x, stagingArea.x, p.y, stagingArea.y) - distSq(q.x, stagingArea.x, q.y, stagingArea.y));
 	}
 
 	/**
@@ -1284,6 +1271,7 @@ class CommandCenter {
 	 */
 	runMPOperations(state) {
 		const parameters = this.MP_PARAMETERS;
+		const stagingArea = groundForces.getMPStagingArea(state);
 
 		const POSTS_ARE_STALE = state.grid.lastUpdatedAt !== this.mpPostsUpdatedAt;
 		if (POSTS_ARE_STALE) {
@@ -1303,14 +1291,14 @@ class CommandCenter {
 			const mpTargets = this.#prioritiseMPTargets(state, platoonID, ranges, parameters);
 			this.toc.setMPPlatoonCASStrikeRequests(state, platoonID, mpTargets['casTargets']);
 			const guards = platoonID === DIVISION.MP_RESERVE ? this.#enumBaseGuards(state).slice(parameters.MIN_MP_RESERVE) : units;
-			guardLocation(guards, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, ranges.idleRadius);
+			const idleLocation = platoonID === DIVISION.MP_RESERVE ? stagingArea : platoon.location;
+			guardLocation(guards, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, idleLocation.x, idleLocation.y, ranges.idleRadius);
 		});
 
 		const homeGuards = this.#enumBaseGuards(state).slice(0, parameters.MIN_MP_RESERVE);
-		const {location: base} = state.mpPlatoons[DIVISION.MP_RESERVE];
 		const {leashRadius, idleRadius} = parameters.MP_POST_RANGES;
 		const {directFireTarget} = this.#prioritiseMPTargets(state, DIVISION.MP_RESERVE, parameters.MP_POST_RANGES, parameters);
-		guardLocation(homeGuards, base.x, base.y, directFireTarget, leashRadius, idleRadius);
+		guardLocation(homeGuards, baseLocation.x, baseLocation.y, directFireTarget, leashRadius, stagingArea.x, stagingArea.y, idleRadius);
 	}
 
 	/**

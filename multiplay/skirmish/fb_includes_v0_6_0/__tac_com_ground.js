@@ -166,20 +166,23 @@ function moveReservesToShadow(state, reserveGroupIDs, anchorBrigadeID) {
 /**
  * TAC SOP: GUARD A LOCATION
  *
- * The guards attack the given target, or else wait at (x, y). A guard beyond the leash is recalled every tick,
+ * The guards attack the given target, or else wait at (idleX, idleY). A guard beyond the leash is recalled there every tick,
  * whatever it is doing, so a guard already on its way elsewhere is turned round.
  * @param {DroidObject[]} guards
  * @param {number} x
  * @param {number} y
  * @param {DroidObject | StructureObject | FeatureObject | null} target
  * @param {number} leashRadius in tiles from (x, y)
- * @param {number} idleRadius in tiles from (x, y)
+ * @param {number} idleX
+ * @param {number} idleY
+ * @param {number} idleRadius in tiles from (idleX, idleY)
  */
-function guardLocation(guards, x, y, target, leashRadius, idleRadius) {
+function guardLocation(guards, x, y, target, leashRadius, idleX, idleY, idleRadius) {
 	guards.forEach(guard => {
-		const BEYOND_LEASH = distSq(guard.x, x, guard.y, y) > leashRadius ** 2;
+		const AWAY_FROM_POST = distSq(guard.x, idleX, guard.y, idleY) > idleRadius ** 2;
+		const BEYOND_LEASH = AWAY_FROM_POST && distSq(guard.x, x, guard.y, y) > leashRadius ** 2;		// the post itself may be beyond the leash
 		if (BEYOND_LEASH) {
-			orderDroidLoc(guard, DORDER_MOVE, x, y);
+			orderDroidLoc(guard, DORDER_MOVE, idleX, idleY);
 			return;
 		}
 		if (guard.order === DORDER_ATTACK) {
@@ -191,9 +194,8 @@ function guardLocation(guards, x, y, target, leashRadius, idleRadius) {
 			attackTarget(guard, target);
 			return;
 		}
-		const AWAY_FROM_POST = distSq(guard.x, x, guard.y, y) > idleRadius ** 2;
 		if (AWAY_FROM_POST && guard.order !== DORDER_MOVE) {
-			orderDroidLoc(guard, DORDER_MOVE, x, y);
+			orderDroidLoc(guard, DORDER_MOVE, idleX, idleY);
 		}
 	});
 }

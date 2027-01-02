@@ -945,17 +945,6 @@ class TacticalOperationsCenter {
 	}
 
 	/**
-	 * This function writes `location` to `state.mpPlatoons[id].location`.
-	 * @param {worldState} state
-	 * @param {number} platoonID
-	 * @param {PositionInfo} platoonLocation
-	 * @returns {void}
-	 */
-	setMPPlatoonLocation(state, platoonID, platoonLocation) {
-		state.mpPlatoons[platoonID]['location'] = platoonLocation;
-	}
-
-	/**
 	 * This function overwrites `state.mpPlatoons[id].casStrikeRequests` with new CAS strike requests.
 	 * @param {worldState} state
 	 * @param {number} platoonID

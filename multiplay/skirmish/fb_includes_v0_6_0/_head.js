@@ -297,7 +297,7 @@
  * @typedef {Object} MPPlatoonMetadata
  * @property {number} id This is the platoon ID (duplicate of the key).
  * @property {DefenceSiteObject | null} post The guard post it holds; always null for the MP reserve, which guards the base.
- * @property {PositionInfo} location The post, or the base anchor for the MP reserve.
+ * @property {PositionInfo} location The post, or `baseLocation` for the MP reserve.
  * @property {NearbyTargets} nearbyTargets
  * @property {AirStrikeMissionRequest[]} casStrikeRequests
  *
