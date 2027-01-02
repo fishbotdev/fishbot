@@ -1185,16 +1185,6 @@ class CommandCenter {
 	}
 
 	/**
-	 * Returns the MPs in the reserve, the closest to their staging area first.
-	 * @param {worldState} state
-	 * @returns {DroidObject[]}
-	 */
-	#enumBaseGuards(state) {
-		const stagingArea = groundForces.getMPStagingArea(state);
-		return state.g.enumGroup(DIVISION.MP_RESERVE).sort((p, q) => distSq(p.x, stagingArea.x, p.y, stagingArea.y) - distSq(q.x, stagingArea.x, q.y, stagingArea.y));
-	}
-
-	/**
 	 * Mans the top guard posts the MPs can hold while `MIN_MP_RESERVE` stay at base: each unmanned post takes the reserve MP closest to it.
 	 * A platoon whose post falls beyond what the MPs can hold sends its MPs back to the reserve.
 	 * @param {worldState} state
@@ -1215,7 +1205,7 @@ class CommandCenter {
 			if (state.g.groupSize(platoonID) === 0) unmannedPlatoons.push({'platoonID': platoonID, 'post': currentPost});
 		});
 
-		const reserve = this.#enumBaseGuards(state).slice(parameters.MIN_MP_RESERVE);
+		const reserve = state.g.enumGroup(DIVISION.MP_RESERVE).slice(parameters.MIN_MP_RESERVE);
 		unmannedPlatoons.forEach(({platoonID, post}) => {
 			reserve.sort((p, q) => distSq(p.x, post.x, p.y, post.y) - distSq(q.x, post.x, q.y, post.y));
 			this.toc.assignUnitsToBrigade(state, reserve.splice(0, 1), DIVISION.MP_RESERVE, platoonID);
@@ -1290,12 +1280,12 @@ class CommandCenter {
 			const ranges = platoonID === DIVISION.MP_RESERVE ? parameters.BASE_GUARD_RANGES : parameters.MP_POST_RANGES;
 			const mpTargets = this.#prioritiseMPTargets(state, platoonID, ranges, parameters);
 			this.toc.setMPPlatoonCASStrikeRequests(state, platoonID, mpTargets['casTargets']);
-			const guards = platoonID === DIVISION.MP_RESERVE ? this.#enumBaseGuards(state).slice(parameters.MIN_MP_RESERVE) : units;
+			const guards = platoonID === DIVISION.MP_RESERVE ? units.slice(parameters.MIN_MP_RESERVE) : units;
 			const idleLocation = platoonID === DIVISION.MP_RESERVE ? stagingArea : platoon.location;
 			guardLocation(guards, platoon.location.x, platoon.location.y, mpTargets['directFireTarget'], ranges.leashRadius, idleLocation.x, idleLocation.y, ranges.idleRadius);
 		});
 
-		const homeGuards = this.#enumBaseGuards(state).slice(0, parameters.MIN_MP_RESERVE);
+		const homeGuards = state.g.enumGroup(DIVISION.MP_RESERVE).slice(0, parameters.MIN_MP_RESERVE);
 		const {leashRadius, idleRadius} = parameters.MP_POST_RANGES;
 		const {directFireTarget} = this.#prioritiseMPTargets(state, DIVISION.MP_RESERVE, parameters.MP_POST_RANGES, parameters);
 		guardLocation(homeGuards, baseLocation.x, baseLocation.y, directFireTarget, leashRadius, stagingArea.x, stagingArea.y, idleRadius);
