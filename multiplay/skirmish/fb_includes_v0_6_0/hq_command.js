@@ -1091,7 +1091,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Ranks the oil sites worth defending, best first: `hardpointSites` for construction & `guardSites` for MPs.
+	 * Prioritises the oil sites worth defending.
 	 * @param {worldState} state
 	 * @returns {{defenceSites: {site: DefenceSiteObject}[], guardSites: {site: DefenceSiteObject}[], raidSites: {site: DefenceSiteObject}[]}}
 	 */
@@ -1159,7 +1159,7 @@ class CommandCenter {
 	}
 
 	/**
-	 * Picks a 'far' oil site on 'our side' with the most oils; this is a priority for early capture.
+	 * Picks the highest-value oil-site on 'our side' with the most oils; this is a priority for early capture.
 	 * @param {worldState} state
 	 * @returns {DefenceSiteObject | undefined}
 	 */
